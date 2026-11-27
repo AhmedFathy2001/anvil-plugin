@@ -445,6 +445,8 @@ public class AnvilPlugin extends Plugin {
 	killCounts = new HashMap<>(), announcedLevel = new HashMap<>(),
 	// The last absolute KC seen this session per boss — what a KC line is a delta against.
 	lastSeenKc = new ConcurrentHashMap<>();
+	/** Bumped (under sentProgress) by the logout reset: a send still in flight then records nothing. */
+	volatile int sentGen;
 	/** Finished-quest count behind the list the site last accepted — the list is re-sent when it moves. */
 	volatile Integer sentQuests,
 	/** CA points behind the task list the site last accepted — the list is re-read when it moves. */
@@ -1382,10 +1384,13 @@ public class AnvilPlugin extends Plugin {
 					var joined = none ? null : self.getJoinDate();
 					var fingerprint = none ? "" : name + "|" + rankOut + "|" + titleOut + "|" + joined;
 					if (fingerprint.equals(lastSentGameClan)) return;
+					int gen = sentGen;
 					submit(() -> {
 						try {
 							apiClient.submitGameClan(name, rankOut, titleOut, joined);
-							lastSentGameClan = fingerprint;
+							synchronized (sentProgress) {
+								if (gen == sentGen) lastSentGameClan = fingerprint;
+							}
 						} catch (IOException e) {
 							gameClanRetryAt = now() + 5 * 60_000L;
 						}
@@ -1414,7 +1419,11 @@ public class AnvilPlugin extends Plugin {
 			var sampled = AccountProgress.sample(client);
 			if (sampled.isEmpty()) return;
 			var changed = new LinkedHashMap<String, Integer>();
-			for (var e : sampled.entrySet()) if (!e.getValue().equals(sentProgress.get(e.getKey()))) changed.put(e.getKey(), e.getValue());
+			int gen;
+			synchronized (sentProgress) {
+				gen = sentGen;
+				for (var e : sampled.entrySet()) if (!e.getValue().equals(sentProgress.get(e.getKey()))) changed.put(e.getKey(), e.getValue());
+			}
 
 			// The quest LIST rides along whenever the number of finished quests moves — that's the
 			// only thing that can change what the list says, and hashing 200 names every half minute
@@ -1440,11 +1449,16 @@ public class AnvilPlugin extends Plugin {
 					// One request each: the endpoint takes a category at a time, and these two move
 					// independently.
 					apiClient.submitProgress(changed, quests != null ? "quest" : null, quests);
-					sentProgress.putAll(changed);
-					if (quests != null) sentQuests = questsNow;
+					synchronized (sentProgress) {
+						if (gen != sentGen) return;
+						sentProgress.putAll(changed);
+						if (quests != null) sentQuests = questsNow;
+					}
 					if (!empty(caVarps)) {
 						apiClient.submitProgress(emptyMap(), null, null, caVarps, caNow); // non-empty varps: caNow is set
-						sentCaPoints = caNow;
+						synchronized (sentProgress) {
+							if (gen == sentGen) sentCaPoints = caNow;
+						}
 					}
 				} catch (IOException e) {
 				}
@@ -1548,7 +1562,10 @@ public class AnvilPlugin extends Plugin {
 		keyManager.unregisterKeyListener(eventChatKey);
 		keyManager.unregisterKeyListener(clipKey);
 		clientThread.invokeLater(this::unflairAll);
-		invokeLater(() -> watch(null));
+		invokeLater(() -> {
+			watch(null);
+			GifIcon.stopAll();
+		});
 		List.of(overlay, clogBanner, startProofOverlay, tripOverlay).forEach(overlayManager::remove);
 		if (flairTip != null) {
 			overlayManager.remove(flairTip);
@@ -2567,7 +2584,10 @@ public class AnvilPlugin extends Plugin {
 			resetCoffer(false);
 			// Progress is per ACCOUNT: the next login may be an alt, whose quest points are not
 			// this one's — so the diff starts from nothing again.
-			sentProgress.clear();
+			synchronized (sentProgress) {
+				sentGen++;
+				sentProgress.clear();
+			}
 			clogFullSync.reset();
 			recentClogUnlocks.clear();
 			// Nothing is attacking a logged-out player, and whatever was is not attacking the next
@@ -2635,9 +2655,16 @@ public class AnvilPlugin extends Plugin {
 	}
 
 
+	/** The name and hash are read on the client thread (the player object is the game's), the rest on the executor. */
 	void stampAndGreet() {
-		var rsn = ownName();
-		var accountHash = client.getAccountHash();
+		clientThread.invoke(() -> {
+			var rsn = ownName();
+			var hash = client.getAccountHash();
+			submit(() -> stamp(rsn, hash));
+		});
+	}
+
+	void stamp(String rsn, long accountHash) {
 		// Right after the LOGGED_IN transition the local player name (and account hash) can still be
 		// unpopulated. Firing the first resolve with no X-RSN leaves the server unable to scope the
 		// token to a clan_member; firing it with no account hash turns a safe first-use merge into a
@@ -2743,7 +2770,9 @@ public class AnvilPlugin extends Plugin {
 
 	String runAccountAction(AccountRow.Action action) {
 		var rsn = curRsn();
-		var hash = client.getAccountHash();
+		// The stamped hash: the one that goes with that name, and no client read off its thread.
+		var stamped = apiClient.getAccountHash();
+		long hash = stamped == null ? -1L : Long.parseLong(stamped);
 		if (rsn == null) return "Log in to the account first.";
 		switch (action) {
 			case NOT_MINE: {
@@ -10138,9 +10167,11 @@ public class AnvilPlugin extends Plugin {
 		var own = who.isEmpty() || !flairOn() ? null : chatFlair.paintNameFor(w, lastChatboxOpaque);
 		var name = own != null ? own : grad != null ? grad : whoColor != null ? "<col=" + whoColor + ">" + w + "</col>" : w;
 		var fe = own == null ? null : chatFlair.entry(w);
-		var lead = who.isEmpty() ? null : (fe != null && fe.t != null ? tenureIcon(fe, lastChatboxOpaque, -1, 0) : star ? chatStar() : "") + name;
 		var tone = Tone.of(m.has("tone") ? m.get("tone").getAsString() : null);
-		sendChatLine(tag.isEmpty() ? "Anvil" : "Anvil \u00B7 " + tag, text, tone, lead, null);
+		// The icons on the client thread: a push arrives on the executor, and their caches and the
+		// client's icon list are the chat repaint's too.
+		clientThread.invokeLater(() -> sendChatLine(tag.isEmpty() ? "Anvil" : "Anvil \u00B7 " + tag, text, tone,
+				who.isEmpty() ? null : (fe != null && fe.t != null ? tenureIcon(fe, lastChatboxOpaque, -1, 0) : star ? chatStar() : "") + name, null));
 	}
 
 	synchronized void flushFeedHeld() {

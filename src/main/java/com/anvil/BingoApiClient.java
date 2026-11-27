@@ -872,8 +872,20 @@ public class BingoApiClient {
 	/** Decoded panel pictures by path and size, least recently used first. */
 	Map<String, Icon> thumbs = synchronizedMap(new LinkedHashMap<String, Icon>(16, 0.75f, true) {
 		protected boolean removeEldestEntry(Map.Entry<String, Icon> e) {
-			// Animated pictures hold every frame (megabytes each): no more than 8 of them either.
-			return size() > 50 || values().stream().filter(v -> v instanceof GifIcon).count() > 8;
+			return size() > 50;
+		}
+
+		// Animated pictures hold every frame (up to ~24 MB each): no more than 8 of them either. Their
+		// own oldest goes, not the map's: evicting the eldest entry of any kind let GIFs pile up to 50.
+		public Icon put(String k, Icon v) {
+			var old = super.put(k, v);
+			int gifs = 0;
+			for (var i : values()) if (i instanceof GifIcon) gifs++;
+			for (var it = values().iterator(); gifs > 8 && it.hasNext(); ) if (it.next() instanceof GifIcon) {
+				it.remove();
+				gifs--;
+			}
+			return old;
 		}
 	});
 
