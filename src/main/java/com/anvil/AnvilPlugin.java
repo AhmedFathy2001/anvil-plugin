@@ -3887,6 +3887,16 @@ public class AnvilPlugin extends Plugin {
 	void adoptFacts(JsonObject reply) {
 		if (reply == null) return;
 		say(rules.adopt(reply));
+		// A Boss Rush kill the hiscores cannot vouch for (the 1st at a target, every 25th after) asks for
+		// a picture: taken now, while the kill is still on screen, and sent under the reply's key.
+		if (reply.has("rushShots")) {
+			int slot = DEATH_SHOT + 1;
+			for (var el : reply.getAsJsonArray("rushShots")) {
+				int s = slot++;
+				huntReady(s, el.getAsString(), null);
+				clientThread.invokeLater(() -> shotThen(img -> later(() -> huntJpeg(s, img), 0)));
+			}
+		}
 		List<String> done = new ArrayList<>(), no = new ArrayList<>();
 		if (reply.has("credits")) for (var el : reply.getAsJsonArray("credits")) {
 			var c = el.getAsJsonObject();
