@@ -56,7 +56,7 @@ class FeedList extends JPanel {
 	final Consumer<JsonObject> act;
 	final int cap;
 	RowModel model = new RowModel();
-	JList<JsonObject> list = new JList<JsonObject>(model) {
+	JList<JsonObject> list = new JList<>(model) {
 		public boolean getScrollableTracksViewportWidth() {
 			return true;
 		}
@@ -120,10 +120,10 @@ class FeedList extends JPanel {
 		setOpaque(false);
 		chat = (send = obj(n, "send")) != null;
 		me = host == null ? null : host.myName();
-		if (arr(n, "mine") != null) for (var e : arr(n, "mine")) if (e.isJsonPrimitive()) mineNames.add(ChatFlair.normalize(e.getAsString()));
+		for (var e : all(n, "mine")) if (e.isJsonPrimitive()) mineNames.add(ChatFlair.normalize(e.getAsString()));
 
-		List<JsonObject> kept = new ArrayList<>();
-		if (arr(n, "rows") != null) for (var e : arr(n, "rows")) if (e.isJsonObject() && kept.size() < cap) kept.add(e.getAsJsonObject());
+		var kept = new ArrayList<JsonObject>();
+		for (var e : all(n, "rows")) if (e.isJsonObject() && kept.size() < cap) kept.add(e.getAsJsonObject());
 		// The site sends newest first; a chat reads top to bottom.
 		if (chat) Collections.reverse(kept);
 		model.reset(kept);
@@ -142,7 +142,7 @@ class FeedList extends JPanel {
 		ToolTipManager.sharedInstance().registerComponent(list);
 		list.addMouseListener(new Clicks());
 		// Over a pill you can press: a hand cursor and the pill lights, so reactions read as buttons.
-		MouseAdapter hover = new MouseAdapter() {
+		var hover = new MouseAdapter() {
 			public void mouseMoved(MouseEvent e) {
 				int i = rowAt(e), chip = -1;
 				if (i >= 0) {
@@ -341,7 +341,7 @@ class FeedList extends JPanel {
 		lockSub.setText(plainText(sub));
 		lockSub.setVisible(sub != null && !sub.isEmpty());
 		lockBox.setBorder(createCompoundBorder(
-			createLineBorder(warn ? new Color(0x6A_3A_34) : new Color(0x4A_4A_4A)),
+			createLineBorder(new Color(warn ? 0x6A_3A_34 : 0x4A_4A_4A)),
 			createEmptyBorder(6, 8, 6, 8)));
 		revalidate();
 	}
@@ -404,7 +404,7 @@ class FeedList extends JPanel {
 				int px = x + fm.stringWidth(text) + 3, py = (h - 14) / 2;
 				g.setColor(blue ? new Color(0x1B_2A_3A) : BRAND_ORANGE);
 				g.fillRoundRect(px, py, pw, 14, 14, 14);
-				g.setColor(blue ? new Color(0x8C_C8_FF) : new Color(0x1E_1E_1E));
+				g.setColor(new Color(blue ? 0x8C_C8_FF : 0x1E_1E_1E));
 				g.drawString(pill, px + (pw - fm.stringWidth(pill)) / 2, base);
 			}
 			g.dispose();
@@ -433,7 +433,7 @@ class FeedList extends JPanel {
 	}
 
 	void slideVisible() {
-		if (!list.isShowing() || !GradientLabel.animate || !GradientLabel.clientActive()) return;
+		if (!list.isShowing() || !GradientLabel.animate || !GradientLabel.active) return;
 		for (int i = max(0, list.getFirstVisibleIndex()), last = list.getLastVisibleIndex(); i >= 0 && i <= last && i < model.getSize(); i++) {
 			if (moves(model.getElementAt(i))) repaintRow(i);
 		}
@@ -459,7 +459,7 @@ class FeedList extends JPanel {
 			syncEmpty();
 			return;
 		}
-		List<JsonObject> fresh = new ArrayList<>();
+		var fresh = new ArrayList<JsonObject>();
 		// A row that arrived twice inside one flush window (the push and a poll) is still one row.
 		var seen = new HashSet<String>();
 		for (int i = pending.size() - 1; i >= 0; i--) {
@@ -592,7 +592,7 @@ class FeedList extends JPanel {
 	/** An action's answer: null when it went through, else the line to show. */
 	static String errorOf(JsonObject v) {
 		var ui = obj(v, "ui");
-		if (ui == null) return "Couldn't reach Anvil — try again in a moment.";
+		if (ui == null) return OFFLINE;
 		return "text".equals(str(ui, "t")) && "error".equals(str(ui, "color")) ? str(ui, "s") : null;
 	}
 
@@ -1021,7 +1021,7 @@ class FeedList extends JPanel {
 	static Color[] stops(JsonObject r) {
 		var a = arr(r, "grad");
 		if (a == null || a.size() < 2) return null;
-		List<Color> out = new ArrayList<>();
+		var out = new ArrayList<Color>();
 		for (var e : a) {
 			var hex = ChatPalette.nameColor(e.isJsonPrimitive() ? e.getAsString() : null);
 			if (hex == null) return null;
@@ -1082,7 +1082,7 @@ class FeedList extends JPanel {
 
 	/** Words into lines no wider than {@code width}; a word longer than a line is broken where it must be. */
 	static List<String> wrap(String text, FontMetrics fm, int width) {
-		List<String> out = new ArrayList<>();
+		var out = new ArrayList<String>();
 		var line = new StringBuilder();
 		for (var word : text.split(" ")) {
 			if (word.isEmpty()) continue;
@@ -1303,10 +1303,8 @@ class FeedList extends JPanel {
 	}
 
 	static long millis(String at) {
-		var iso = at.trim().replace(' ', 'T');
-		if (!iso.endsWith("Z") && !HAS_OFFSET.matcher(iso).matches()) iso += "Z";
 		try {
-			return java.time.Instant.parse(iso).toEpochMilli();
+			return instant(at).toEpochMilli();
 		} catch (RuntimeException e) {
 			return 0;
 		}

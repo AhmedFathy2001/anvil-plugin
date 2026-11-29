@@ -171,7 +171,7 @@ class RuleEngine {
 		var out = new Out();
 		var t = table;
 		if (t == null) return out;
-		Map<KillRule, Integer> byRule = new IdentityHashMap<>();
+		var byRule = new IdentityHashMap<KillRule, Integer>();
 		for (var e : moved.entrySet()) {
 			for (var r : t.kills.getOrDefault(e.getKey().toLowerCase(Locale.ROOT), List.of())) byRule.merge(r, e.getValue(), Math::max);
 		}
@@ -583,7 +583,7 @@ class RuleEngine {
 
 	/** {@code maxBoards}: past this many boards one kind becomes a single "… on N boards" line. */
 	static List<String> fold(List<String> lines, int maxBoards) {
-		Map<String, Map<String, List<String>>> by = new LinkedHashMap<>();
+		var by = new LinkedHashMap<String, Map<String, List<String>>>();
 		for (var s : lines) {
 			int c = s.indexOf(": "), b = s.lastIndexOf(" \u00b7 ");
 			by.computeIfAbsent(c < 0 ? s : s.substring(0, c), k -> new LinkedHashMap<>())

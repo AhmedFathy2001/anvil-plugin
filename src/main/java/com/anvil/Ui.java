@@ -258,10 +258,8 @@ class Ui {
 
 	static String ago(String at, Instant now) {
 		if (at == null || at.isEmpty()) return "";
-		var iso = at.trim().replace(' ', 'T');
-		if (!iso.endsWith("Z") && !HAS_OFFSET.matcher(iso).matches()) iso += "Z";
 		try {
-			var minutes = Math.max(0, Duration.between(Instant.parse(iso), now).toMinutes());
+			var minutes = Math.max(0, Duration.between(instant(at), now).toMinutes());
 			if (minutes < 60) return minutes <= 1 ? "just now" : minutes + "m ago";
 			var hours = minutes / 60;
 			if (hours < 24) return hours + "h ago";
@@ -273,6 +271,13 @@ class Ui {
 		} catch (DateTimeParseException e) {
 			return "";
 		}
+	}
+
+	/** A site timestamp, either format, as an instant (UTC when it carries no offset); throws when unparseable. */
+	static Instant instant(String at) {
+		var iso = at.trim().replace(' ', 'T');
+		if (!iso.endsWith("Z") && !HAS_OFFSET.matcher(iso).matches()) iso += "Z";
+		return Instant.parse(iso);
 	}
 
 	/** JTextField has no placeholder API; paint one without putting fake text into the query. */

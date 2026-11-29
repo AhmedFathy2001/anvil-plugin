@@ -119,7 +119,7 @@ public class PendingSubmissionStore {
 	 * neighbours looking for JSON. An empty or truncated file reads as nothing and is skipped.
 	 */
 	List<PendingSubmission> loadAll() {
-		List<PendingSubmission> result = new ArrayList<>();
+		var result = new ArrayList<PendingSubmission>();
 		var now = AnvilPlugin.now();
 		for (var f : listFiles(dir(), n -> n.endsWith(".json"))) {
 			var sub = readJson(gson, f, PendingSubmission.class);

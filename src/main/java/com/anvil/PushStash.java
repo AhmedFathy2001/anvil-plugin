@@ -61,7 +61,7 @@ class PushStash {
 		mergeMax(out.kc, older.kc, newer.kc);
 		mergeMax(out.xp, older.xp, newer.xp);
 		mergeMax(out.activity, older.activity, newer.activity);
-		Map<String, AnvilMoments.Moment> byKey = new LinkedHashMap<>();
+		var byKey = new LinkedHashMap<String, AnvilMoments.Moment>();
 		for (var list : Arrays.asList(older.moments, newer.moments)) if (list != null) for (var m : list) if (m != null && m.key != null) byKey.put(m.key, m);
 		out.moments = new ArrayList<>(byKey.values());
 		// Facts are events, not totals: both sides' in order — only the newer sign-in's when the two
