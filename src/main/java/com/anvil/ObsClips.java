@@ -12,6 +12,9 @@ import lombok.extern.slf4j.*;
 import net.runelite.client.util.OSType;
 import okhttp3.*;
 
+import static com.anvil.BingoApiClient.obj;
+import static com.anvil.UiView.str;
+
 /**
  * Our own minimal obs-websocket v5 client: Hello, Identify (SHA-256 auth when OBS asks), then
  * GetReplayBufferStatus, subscribed to Outputs (and Vendors) for ReplayBufferStateChanged and ReplayBufferSaved.
@@ -62,7 +65,7 @@ class ObsClips extends WebSocketListener {
 		if (!perWin && SR.equals(warn)) warn = null;
 		if (!on) close();
 		else if (host == null || host.isBlank()) warn = "Anvil clips: set the OBS host in RuneLite (Anvil, Clips (OBS))";
-		else if (ws == null && System.currentTimeMillis() >= nextTry) try {
+		else if (ws == null && AnvilPlugin.now() >= nextTry) try {
 			pw = password;
 			up = noSR = false;
 			src = null;
@@ -76,7 +79,7 @@ class ObsClips extends WebSocketListener {
 	/** Asks for every input's settings, to find the one capturing our window. */
 	void find(WebSocket w) {
 		src = null;
-		if (name != null) send(w, 6, BingoApiClient.obj("requestType", "GetInputList", "requestId", "a"));
+		if (name != null) ask(w, "GetInputList", "a");
 	}
 
 	synchronized void close() {
@@ -90,7 +93,7 @@ class ObsClips extends WebSocketListener {
 	synchronized void failed(String why) {
 		ws = null;
 		warn = why != null ? why : "Anvil clips: OBS isn't reachable";
-		nextTry = System.currentTimeMillis() + 5_000;
+		nextTry = AnvilPlugin.now() + 5_000;
 	}
 
 	/** Executor, at the clip's saveAt. */
@@ -99,7 +102,7 @@ class ObsClips extends WebSocketListener {
 			say.accept("Clip not saved, OBS isn't reachable");
 			return;
 		}
-		var now = System.currentTimeMillis();
+		var now = AnvilPlugin.now();
 		if (batch != null && now - batchAt < 5_000) {
 			if (path == null) batch.add(token);
 			else saved.accept(path, token);
@@ -110,7 +113,7 @@ class ObsClips extends WebSocketListener {
 		batchAt = now;
 		path = null;
 		vend = perWin && src != null && !noSR;
-		if (vend) send(ws, 6, BingoApiClient.obj("requestType", "CallVendorRequest", "requestId", "a", "requestData", BingoApiClient.obj("vendorName", "source-record", "requestType", "replay_buffer_save", "requestData", BingoApiClient.obj("source", src, "filter", F))));
+		if (vend) ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_save", "requestData", obj("source", src, "filter", F));
 		else main(ws);
 	}
 
@@ -118,25 +121,25 @@ class ObsClips extends WebSocketListener {
 	void filter(WebSocket w, String s) {
 		src = s;
 		if (!perWin || noSR) return;
-		var set = BingoApiClient.obj("replay_buffer", true, "replay_duration", 20, "record_mode", 0, "stream_mode", 0);
+		var set = obj("replay_buffer", true, "replay_duration", 20, "record_mode", 0, "stream_mode", 0);
 		// One folder per character: clips/<name>.
 		var who = name == null ? null : name.replace('\u00a0', ' ');
 		if (dir != null && who != null && mk != null) {
 			mk.accept(who);
 			set.addProperty("path", dir + File.separator + who);
 		}
-		send(w, 6, BingoApiClient.obj("requestType", "CreateSourceFilter", "requestId", "a", "requestData", BingoApiClient.obj("sourceName", s, "filterName", F, "filterKind", "source_record_filter", "filterSettings", set)));
-		send(w, 6, BingoApiClient.obj("requestType", "SetSourceFilterSettings", "requestId", "a", "requestData", BingoApiClient.obj("sourceName", s, "filterName", F, "filterSettings", set)));
+		ask(w, "CreateSourceFilter", "a", "sourceName", s, "filterName", F, "filterKind", "source_record_filter", "filterSettings", set);
+		ask(w, "SetSourceFilterSettings", "a", "sourceName", s, "filterName", F, "filterSettings", set);
 		// A running buffer keeps its old folder until restarted.
-		send(w, 6, BingoApiClient.obj("requestType", "CallVendorRequest", "requestId", "r", "requestData", BingoApiClient.obj("vendorName", "source-record", "requestType", "replay_buffer_start", "requestData", BingoApiClient.obj("source", s, "filter", F, "stop_existing", true))));
+		ask(w, "CallVendorRequest", "r", "vendorName", "source-record", "requestType", "replay_buffer_start", "requestData", obj("source", s, "filter", F, "stop_existing", true));
 	}
 
 	/** No capture of this client in OBS. On Windows, per-window: a scene of its own (never shown) with a window capture by title. */
 	void none(WebSocket w) {
 		if (!perWin || noSR || name == null || OSType.getOSType() != OSType.Windows) return;
-		send(w, 6, BingoApiClient.obj("requestType", "CreateScene", "requestId", "a", "requestData", BingoApiClient.obj("sceneName", "Anvil captures")));
-		send(w, 6, BingoApiClient.obj("requestType", "CreateInput", "requestId", "a", "requestData", BingoApiClient.obj("sceneName", "Anvil captures", "inputName", "Anvil " + name, "inputKind", "window_capture",
-			"inputSettings", BingoApiClient.obj("window", "RuneLite - " + name + ":SunAwtFrame:", "priority", 1))));
+		ask(w, "CreateScene", "a", "sceneName", "Anvil captures");
+		ask(w, "CreateInput", "a", "sceneName", "Anvil captures", "inputName", "Anvil " + name, "inputKind", "window_capture",
+			"inputSettings", obj("window", "RuneLite - " + name + ":SunAwtFrame:", "priority", 1));
 	}
 
 	/** A file in our clips folder (no way out of it through .. or a link). */
@@ -151,7 +154,8 @@ class ObsClips extends WebSocketListener {
 	/** The main buffer; with our input known, only once OBS says it's live (else the clip shows another client). */
 	void main(WebSocket w) {
 		vend = false;
-		send(w, 6, src == null ? BingoApiClient.obj("requestType", "SaveReplayBuffer", "requestId", "a") : BingoApiClient.obj("requestType", "GetSourceActive", "requestId", "a", "requestData", BingoApiClient.obj("sourceName", src)));
+		if (src == null) ask(w, "SaveReplayBuffer", "a");
+		else ask(w, "GetSourceActive", "a", "sourceName", src);
 	}
 
 	void got(String p) {
@@ -161,7 +165,7 @@ class ObsClips extends WebSocketListener {
 	}
 
 	static boolean ok(JsonObject d) {
-		return "true".equals(UiView.str(UiView.obj(d, "requestStatus"), "result"));
+		return "true".equals(str(UiView.obj(d, "requestStatus"), "result"));
 	}
 
 	public synchronized void onMessage(WebSocket w, String text) {
@@ -169,10 +173,10 @@ class ObsClips extends WebSocketListener {
 			var m = new JsonParser().parse(text).getAsJsonObject();
 			var d = m.getAsJsonObject("d");
 			var op = m.get("op").getAsInt();
-			var type = UiView.str(d, op == 5 ? "eventType" : "requestType");
+			var type = str(d, op == 5 ? "eventType" : "requestType");
 			var data = UiView.obj(d, op == 5 ? "eventData" : "responseData");
 			if (op == 0) {
-				var id = BingoApiClient.obj("rpcVersion", 1, "eventSubscriptions", 64 | 512);
+				var id = obj("rpcVersion", 1, "eventSubscriptions", 64 | 512);
 				var a = UiView.obj(d, "authentication");
 				if (a != null && (pw == null || pw.isEmpty())) {
 					// OBS wants a password and none is set: say which, not "refused".
@@ -180,32 +184,32 @@ class ObsClips extends WebSocketListener {
 					w.close(1000, null);
 					return;
 				}
-				if (a != null) id.addProperty("authentication", auth(pw, UiView.str(a, "salt"), UiView.str(a, "challenge")));
+				if (a != null) id.addProperty("authentication", auth(pw, str(a, "salt"), str(a, "challenge")));
 				send(w, 1, id);
 			} else if (op == 2) {
 				up = true;
 				find(w);
-				send(w, 6, BingoApiClient.obj("requestType", "GetReplayBufferStatus", "requestId", "a"));
+				ask(w, "GetReplayBufferStatus", "a");
 			} else if ("GetInputList".equals(type)) {
 				var all = data.getAsJsonArray("inputs");
 				left = all.size();
 				if (left == 0) none(w);
 				for (var i : all) {
-					var n = UiView.str(i.getAsJsonObject(), "inputName");
-					send(w, 6, BingoApiClient.obj("requestType", "GetInputSettings", "requestId", n, "requestData", BingoApiClient.obj("inputName", n)));
+					var n = str(i.getAsJsonObject(), "inputName");
+					ask(w, "GetInputSettings", n, "inputName", n);
 				}
 			} else if ("GetInputSettings".equals(type)) {
 				// Window/game capture keep the title in "window" (Windows) or "capture_window" (Linux); Bob mustn't match Bob2.
-				if (src == null && name != null && Pattern.compile("RuneLite - " + Pattern.quote(name.replace('\u00a0', ' ')) + "(?![\\w -])").matcher(String.valueOf(UiView.obj(data, "inputSettings")).replace('\u00a0', ' ')).find()) filter(w, UiView.str(d, "requestId"));
+				if (src == null && name != null && Pattern.compile("RuneLite - " + Pattern.quote(name.replace('\u00a0', ' ')) + "(?![\\w -])").matcher(String.valueOf(UiView.obj(data, "inputSettings")).replace('\u00a0', ' ')).find()) filter(w, str(d, "requestId"));
 				else if (--left == 0 && src == null) none(w);
-			} else if ("CreateInput".equals(type) && ok(d)) filter(w, "Anvil " + name); else if ("CreateSourceFilter".equals(type) && !ok(d) && !"601".equals(UiView.str(UiView.obj(d, "requestStatus"), "code"))) {
+			} else if ("CreateInput".equals(type) && ok(d)) filter(w, "Anvil " + name); else if ("CreateSourceFilter".equals(type) && !ok(d) && !"601".equals(str(UiView.obj(d, "requestStatus"), "code"))) {
 				// 601: it's there from before. Anything else: no Source Record, so the main buffer it is.
 				noSR = true;
 				if (w == ws && warn == null) warn = SR;
-			} else if ("CallVendorRequest".equals(type) && !ok(d) && !"r".equals(UiView.str(d, "requestId"))) main(w);
+			} else if ("CallVendorRequest".equals(type) && !ok(d) && !"r".equals(str(d, "requestId"))) main(w);
 			else if ("GetSourceActive".equals(type)) {
 				if (!ok(d)) src = null;
-				if (src == null || "true".equals(UiView.str(data, "videoActive"))) send(w, 6, BingoApiClient.obj("requestType", "SaveReplayBuffer", "requestId", "a"));
+				if (src == null || "true".equals(str(data, "videoActive"))) ask(w, "SaveReplayBuffer", "a");
 				else {
 					say.accept("Clip skipped, this client isn't showing in OBS");
 					batch = null;
@@ -213,20 +217,20 @@ class ObsClips extends WebSocketListener {
 			} else if ("VendorEvent".equals(type)) {
 				// Source Record tells every client of every save; ours names our input.
 				var e = UiView.obj(data, "eventData");
-				if (vend && src != null && "source-record".equals(UiView.str(data, "vendorName")) && "replay_buffer_saved".equals(UiView.str(data, "eventType")) && src.equals(UiView.str(e, "source"))) {
-					if (ours(UiView.str(e, "path"))) got(UiView.str(e, "path"));
+				if (vend && src != null && "source-record".equals(str(data, "vendorName")) && "replay_buffer_saved".equals(str(data, "eventType")) && src.equals(str(e, "source"))) {
+					if (ours(str(e, "path"))) got(str(e, "path"));
 					else say.accept("Clip saved outside Anvil's folder, restart OBS so it saves there");
 				}
 			} else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
 				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.
-				var on = "true".equals(UiView.str(data, "outputActive"));
+				var on = "true".equals(str(data, "outputActive"));
 				if (w == ws) warn = !on ? "Anvil clips: OBS replay buffer is off" : perWin && noSR ? SR : null;
-				if (!on && op == 7) send(w, 6, BingoApiClient.obj("requestType", "StartReplayBuffer", "requestId", "a"));
+				if (!on && op == 7) ask(w, "StartReplayBuffer", "a");
 			} else if ("StartReplayBuffer".equals(type) && !ok(d)) {
 				if (w == ws) warn = "Anvil clips: turn on Replay Buffer in OBS (Settings, Output)";
 			} else if ("ReplayBufferSaved".equals(type)) {
 				// OBS tells every client it has; only a save we asked for is ours.
-				if (!vend) got(UiView.str(data, "savedReplayPath"));
+				if (!vend) got(str(data, "savedReplayPath"));
 			} else if ("SaveReplayBuffer".equals(type) && !ok(d)) {
 				batch = null;
 				say.accept("OBS couldn't save the replay buffer (is it running?)");
@@ -247,7 +251,14 @@ class ObsClips extends WebSocketListener {
 	}
 
 	static void send(WebSocket w, int op, JsonObject d) {
-		w.send(BingoApiClient.obj("op", op, "d", d).toString());
+		w.send(obj("op", op, "d", d).toString());
+	}
+
+	/** An op-6 request: its type, its id, and its requestData as key/value pairs (none: no requestData). */
+	static void ask(WebSocket w, String type, String id, Object... data) {
+		var d = obj("requestType", type, "requestId", id);
+		if (data.length > 0) d.add("requestData", obj(data));
+		send(w, 6, d);
 	}
 
 	/** obs-websocket v5: base64(sha256(base64(sha256(password + salt)) + challenge)). */
@@ -276,7 +287,7 @@ class ObsClips extends WebSocketListener {
 		}
 		var f = new File(path);
 		try {
-			if (!f.isFile() || java.nio.file.Files.isSymbolicLink(f.toPath()) || System.currentTimeMillis() - f.lastModified() > 120_000) return null;
+			if (!f.isFile() || java.nio.file.Files.isSymbolicLink(f.toPath()) || AnvilPlugin.now() - f.lastModified() > 120_000) return null;
 		} catch (Exception e) {
 			return null;
 		}
