@@ -76,4 +76,102 @@ public class ObsClipsTest
 		assertNull(ObsClips.warn);
 		obs.close();
 	}
+
+	static WebSocket fake(List<String> sent)
+	{
+		return (WebSocket) Proxy.newProxyInstance(ObsClipsTest.class.getClassLoader(), new Class<?>[]{WebSocket.class},
+			(p, m, a) -> {
+				if (m.getName().equals("send")) sent.add((String) a[0]);
+				return m.getReturnType() == boolean.class ? true : null;
+			});
+	}
+
+	static String res(String type, String id, boolean ok, String data)
+	{
+		return "{\"op\":7,\"d\":{\"requestType\":\"" + type + "\",\"requestId\":\"" + id + "\",\"requestStatus\":{\"result\":" + ok + ",\"code\":" + (ok ? 100 : 605) + "},\"responseData\":" + data + "}}";
+	}
+
+	/** Connected and identified, the inputs listed: "Game" captures Bob2's client, "RL" ours (Bob). */
+	static ObsClips identified(List<String> sent, List<String> got, boolean perWin)
+	{
+		ObsClips obs = new ObsClips(null, (path, token) -> got.add(path + "|" + token));
+		obs.ws = fake(sent);
+		obs.tick(true, perWin, "Bob", "localhost", 4455, "");
+		obs.onMessage(obs.ws, "{\"op\":2,\"d\":{}}");
+		assertTrue(sent.get(0).contains("GetInputList"));
+		obs.onMessage(obs.ws, res("GetInputList", "a", true, "{\"inputs\":[{\"inputName\":\"Game\"},{\"inputName\":\"RL\"},{\"inputName\":\"Mic\"}]}"));
+		assertTrue(sent.get(2).contains("\"requestType\":\"GetInputSettings\"") && sent.get(2).contains("\"inputName\":\"Game\""));
+		obs.onMessage(obs.ws, res("GetInputSettings", "Game", true, "{\"inputSettings\":{\"window\":\"RuneLite - Bob2:SunAwtFrame:java.exe\"}}"));
+		obs.onMessage(obs.ws, res("GetInputSettings", "Mic", true, "{\"inputSettings\":{\"device_id\":\"default\"}}"));
+		assertNull(obs.src);
+		obs.onMessage(obs.ws, res("GetInputSettings", "RL", true, "{\"inputSettings\":{\"capture_window\":\"123\\r\\nRuneLite - Bob\\r\\nRuneLite\"}}"));
+		assertEquals("RL", obs.src);
+		return obs;
+	}
+
+	@Test
+	public void perWindowSavesOurSourceRecordBufferAndTakesOnlyOurFile()
+	{
+		List<String> sent = new ArrayList<>(), got = new ArrayList<>();
+		ObsClips obs = identified(sent, got, true);
+		String f = sent.get(sent.size() - 1);
+		assertTrue(f, f.contains("CreateSourceFilter") && f.contains("\"sourceName\":\"RL\"") && f.contains("source_record_filter") && f.contains("\"replay_buffer\":true"));
+		obs.onMessage(obs.ws, res("CreateSourceFilter", "a", false, "{}").replace("605", "601"));
+		assertFalse("already there is fine", obs.noSR);
+		obs.save("t");
+		String v = sent.get(sent.size() - 1);
+		assertTrue(v, v.contains("CallVendorRequest") && v.contains("\"vendorName\":\"source-record\"") && v.contains("\"requestType\":\"replay_buffer_save\"") && v.contains("{\"source\":\"RL\",\"filter\":\"Anvil clips\"}"));
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferSaved\",\"eventData\":{\"savedReplayPath\":\"/main.mp4\"}}}");
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"VendorEvent\",\"eventData\":{\"vendorName\":\"source-record\",\"eventType\":\"replay_buffer_saved\",\"eventData\":{\"path\":\"/other.mp4\",\"filter\":\"Anvil clips\",\"source\":\"Game\"}}}}");
+		assertEquals(List.of(), got);
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"VendorEvent\",\"eventData\":{\"vendorName\":\"source-record\",\"eventType\":\"replay_buffer_saved\",\"eventData\":{\"path\":\"/rl.mp4\",\"filter\":\"Anvil clips\",\"source\":\"RL\"}}}}");
+		assertEquals(List.of("/rl.mp4|t"), got);
+
+		// A failed vendor request falls back to the main buffer, checked live first.
+		obs.batch = null;
+		obs.save("u");
+		obs.onMessage(obs.ws, res("CallVendorRequest", "a", false, "{}"));
+		assertTrue(sent.get(sent.size() - 1).contains("GetSourceActive"));
+		obs.close();
+	}
+
+	@Test
+	public void fallbackSkipsTheSaveWhenOurClientIsNotLive()
+	{
+		List<String> sent = new ArrayList<>(), got = new ArrayList<>();
+		ObsClips obs = identified(sent, got, false);
+		int n = sent.size();
+		obs.save("t");
+		String q = sent.get(n);
+		assertTrue(q, q.contains("GetSourceActive") && q.contains("\"sourceName\":\"RL\""));
+		obs.onMessage(obs.ws, res("GetSourceActive", "a", true, "{\"videoActive\":false,\"videoShowing\":true}"));
+		assertEquals("nothing saved", n + 1, sent.size());
+		assertNull(obs.batch);
+		obs.save("u");
+		obs.onMessage(obs.ws, res("GetSourceActive", "a", true, "{\"videoActive\":true,\"videoShowing\":true}"));
+		assertTrue(sent.get(sent.size() - 1).contains("SaveReplayBuffer"));
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferSaved\",\"eventData\":{\"savedReplayPath\":\"/main.mp4\"}}}");
+		assertEquals(List.of("/main.mp4|u"), got);
+		// Another character logs in: find our input again.
+		obs.tick(true, false, "Carl", "localhost", 4455, "");
+		assertNull(obs.src);
+		assertTrue(sent.get(sent.size() - 1).contains("GetInputList"));
+		obs.close();
+	}
+
+	@Test
+	public void noSourceRecordWarnsAndClipsTheMainBuffer()
+	{
+		List<String> sent = new ArrayList<>(), got = new ArrayList<>();
+		ObsClips obs = identified(sent, got, true);
+		ObsClips.warn = null;
+		obs.onMessage(obs.ws, res("CreateSourceFilter", "a", false, "{}").replace("605", "607"));
+		assertTrue(obs.noSR);
+		assertEquals(ObsClips.SR, ObsClips.warn);
+		obs.save("t");
+		assertTrue(sent.get(sent.size() - 1).contains("GetSourceActive"));
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":true}}}");
+		assertEquals("the buffer turning on keeps it", ObsClips.SR, ObsClips.warn);
+		obs.close();
+	}
 }
