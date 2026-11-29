@@ -217,4 +217,25 @@ public class ObsClipsTest
 		assertFalse(obs.ours("/home/x/.runelite/anvil/clipsX/a.mp4"));
 		assertFalse(obs.ours(null));
 	}
+
+	@Test
+	public void aMissingHostOrPasswordSaysWhichNotJustUnreachable()
+	{
+		ObsClips obs = new ObsClips(null, (p, t) -> {});
+		obs.tick(true, false, "Bob", " ", 4455, "");
+		assertEquals("Anvil clips: set the OBS host in RuneLite (Anvil, Clips (OBS))", ObsClips.warn);
+		List<String> sent = new ArrayList<>();
+		WebSocket ws = (WebSocket) Proxy.newProxyInstance(WebSocket.class.getClassLoader(), new Class<?>[]{WebSocket.class},
+			(p, m, a) -> {
+				if (m.getName().equals("send")) sent.add((String) a[0]);
+				return m.getReturnType() == boolean.class ? true : null;
+			});
+		obs.ws = ws;
+		obs.pw = "";
+		obs.onMessage(ws, "{\"op\":0,\"d\":{\"rpcVersion\":1,\"authentication\":{\"salt\":\"s\",\"challenge\":\"c\"}}}");
+		assertEquals("Anvil clips: OBS has a password, put it in RuneLite (Anvil, Clips (OBS))", ObsClips.warn);
+		assertTrue("no Identify sent", sent.isEmpty());
+		assertNull(obs.ws);
+		obs.close();
+	}
 }

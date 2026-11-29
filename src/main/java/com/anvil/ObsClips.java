@@ -61,6 +61,7 @@ class ObsClips extends WebSocketListener {
 		// Per-window switched off: its "install Source Record" warning goes with it.
 		if (!perWin && SR.equals(warn)) warn = null;
 		if (!on) close();
+		else if (host == null || host.isBlank()) warn = "Anvil clips: set the OBS host in RuneLite (Anvil, Clips (OBS))";
 		else if (ws == null && System.currentTimeMillis() >= nextTry) try {
 			pw = password;
 			up = noSR = false;
@@ -173,6 +174,12 @@ class ObsClips extends WebSocketListener {
 			if (op == 0) {
 				var id = BingoApiClient.obj("rpcVersion", 1, "eventSubscriptions", 64 | 512);
 				var a = UiView.obj(d, "authentication");
+				if (a != null && (pw == null || pw.isEmpty())) {
+					// OBS wants a password and none is set: say which, not "refused".
+					failed("Anvil clips: OBS has a password, put it in RuneLite (Anvil, Clips (OBS))");
+					w.close(1000, null);
+					return;
+				}
 				if (a != null) id.addProperty("authentication", auth(pw, UiView.str(a, "salt"), UiView.str(a, "challenge")));
 				send(w, 1, id);
 			} else if (op == 2) {
