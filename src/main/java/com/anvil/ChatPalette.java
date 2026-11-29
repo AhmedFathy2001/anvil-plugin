@@ -18,11 +18,7 @@ class ChatPalette {
 		DONE, NEAR, DROP, FEED, WARN, INFO;
 
 		static Tone of(String s) {
-			if (s != null) {
-				for (var t : values()) {
-					if (t.name().equalsIgnoreCase(s)) return t;
-				}
-			}
+			for (var t : values()) if (t.name().equalsIgnoreCase(s)) return t; // a null s matches none
 			return INFO;
 		}
 	}
@@ -53,11 +49,9 @@ class ChatPalette {
 	static ChatPalette from(String palette, Map<String, String> colors) {
 		if ("plain".equals(palette)) return new ChatPalette(null, false);
 		var m = new EnumMap<>(ANVIL.colors);
-		if (colors != null) {
-			for (var e : colors.entrySet()) {
-				var v = nameColor(e.getValue());
-				if (v != null) m.put(Tone.of(e.getKey()), v);
-			}
+		if (colors != null) for (var e : colors.entrySet()) {
+			var v = nameColor(e.getValue());
+			if (v != null) m.put(Tone.of(e.getKey()), v);
 		}
 		return new ChatPalette(m, "custom".equals(palette));
 	}
