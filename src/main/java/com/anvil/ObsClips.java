@@ -43,6 +43,8 @@ class ObsClips extends WebSocketListener {
 	volatile String dir;
 	/** Makes the character's folder inside it (the plugin's file API). */
 	volatile Consumer<String> mk;
+	/** A chat line for the player (why a clip didn't happen). */
+	volatile Consumer<String> say = s -> {};
 	int left;
 
 	ObsClips(OkHttpClient http, BiConsumer<String, String> saved) {
@@ -92,7 +94,10 @@ class ObsClips extends WebSocketListener {
 
 	/** Executor, at the clip's saveAt. */
 	synchronized void save(String token) {
-		if (ws == null) return;
+		if (ws == null) {
+			say.accept("Anvil: clip not saved, OBS isn't reachable");
+			return;
+		}
 		var now = System.currentTimeMillis();
 		if (batch != null && now - batchAt < 5_000) {
 			if (path == null) batch.add(token);
@@ -193,7 +198,7 @@ class ObsClips extends WebSocketListener {
 				if (!ok(d)) src = null;
 				if (src == null || "true".equals(UiView.str(data, "videoActive"))) send(w, 6, BingoApiClient.obj("requestType", "SaveReplayBuffer", "requestId", "a"));
 				else {
-					log.debug("clip skipped: {} isn't live in OBS", src);
+					say.accept("Anvil: clip skipped, this client isn't showing in OBS");
 					batch = null;
 				}
 			} else if ("VendorEvent".equals(type)) {
@@ -211,7 +216,10 @@ class ObsClips extends WebSocketListener {
 			} else if ("ReplayBufferSaved".equals(type)) {
 				// OBS tells every client it has; only a save we asked for is ours.
 				if (!vend) got(UiView.str(data, "savedReplayPath"));
-			} else if ("SaveReplayBuffer".equals(type) && !ok(d)) batch = null;
+			} else if ("SaveReplayBuffer".equals(type) && !ok(d)) {
+				batch = null;
+				say.accept("Anvil: OBS couldn't save the replay buffer (is it running?)");
+			}
 		} catch (RuntimeException ignored) {
 		}
 	}

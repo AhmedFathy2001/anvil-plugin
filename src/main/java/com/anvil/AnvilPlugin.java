@@ -348,6 +348,8 @@ public class AnvilPlugin extends Plugin {
 
 	ScheduledExecutorService executor;
 	ObsClips obs;
+	/** The clip hotkey's last press, until the moments reply says whether it made a clip. */
+	volatile String clipPress;
 	/** Where per-client clips go (Source Record is pointed here): inside the plugin's own folder, on each machine. */
 	net.runelite.client.util.Filepath clipsDir;
 	// The startup retries and the 30s loop, cancelled explicitly on shutdown.
@@ -1204,6 +1206,7 @@ public class AnvilPlugin extends Plugin {
 		obs = new ObsClips(apiClient.pushClient, (p, t) -> {
 			if (t != null) apiClient.interactiveExecutor().execute(() -> postClip(p, t));
 		});
+		obs.say = s -> sendChatMessage(WARN, s);
 		var cd = clipsDir;
 		// Our clips folder (one per character inside) exists, OBS is told its path for this machine, clips over 7 days old go.
 		if (cd != null) executor.execute(() -> {
@@ -7764,10 +7767,19 @@ public class AnvilPlugin extends Plugin {
 			if (o.has("huntProofs")) for (var el : o.getAsJsonArray("huntProofs")) huntReady(el.getAsJsonObject().get("itemId").getAsInt(), el.getAsJsonObject().get("key").getAsString(), null);
 			if (o.has("deathProofs")) for (var el : o.getAsJsonArray("deathProofs")) huntReady(DEATH_SHOT, el.getAsString(), null);
 			// Clips to save: the site's token for posting each (null: kept in the OBS folder), at saveAt.
+			var k = clipPress;
+			var mine = false;
 			if (o.has("clips")) for (var el : o.getAsJsonArray("clips")) {
 				var c = el.getAsJsonObject();
 				var t = c.get("token") == null || c.get("token").isJsonNull() ? null : c.get("token").getAsString();
+				if (t == null) sendChatMessage(WARN, "Anvil: clip kept in your OBS folder, nowhere to post it (set a clips channel or webhook)");
+				mine |= k != null && k.equals(UiView.str(c, "key"));
 				later(() -> obs.save(t), max(0, c.get("saveAt").getAsLong() - now()));
+			}
+			// The hotkey's press went up in this batch and made no clip of its own.
+			if (k != null && batch.stream().anyMatch(m -> k.equals(m.key))) {
+				clipPress = null;
+				if (!mine) sendChatMessage(WARN, "Anvil: no new clip (one was just made, or the 6 per 10 minutes limit is reached)");
 			}
 		} catch (RuntimeException ignored) {
 		}
@@ -7781,13 +7793,15 @@ public class AnvilPlugin extends Plugin {
 	/** Off the client thread: post a saved clip under its token; one retry on a network failure, else it stays in the OBS folder. */
 	void postClip(String path, String token) {
 		var f = ObsClips.clip(config.obsHost(), path);
+		if (f == null) sendChatMessage(WARN, "Anvil: couldn't read the clip OBS saved");
 		for (int i = 0; f != null && i < 2; i++) try {
 			var code = apiClient.postClip(f, token);
-			if (code == 200) sendChatMessage(DONE, "Anvil: clip posted");
-			if (code == 413) sendChatMessage(WARN, "Anvil: clip too big to post, saved in your OBS folder");
+			sendChatMessage(code == 200 ? DONE : WARN, code == 200 ? "Anvil: clip posted" : code == 413 ? "Anvil: clip too big to post, kept in your OBS folder"
+				: code == 204 ? "Anvil: clip kept in your OBS folder, nowhere to post it" : code == 503 ? "Anvil is busy, clip kept in your OBS folder" : "Anvil: clip not posted (" + code + "), kept in your OBS folder");
 			return;
 		} catch (IOException e) {
 			log.debug("Clip upload: {}", e.toString());
+			if (i == 1) sendChatMessage(WARN, "Anvil: couldn't reach Anvil, clip kept in your OBS folder");
 		}
 	}
 
@@ -9533,8 +9547,10 @@ public class AnvilPlugin extends Plugin {
 					return;
 				}
 				var foe = lastCombatTarget != null && now - lastCombatTargetAt <= 30_000 ? lastCombatTarget : null;
-				moments.record(placed(new Moment("clip", null, null, 1, null, foe, null, null, now, "clip|" + now)));
+				clipPress = "clip|" + now;
+				moments.record(placed(new Moment("clip", null, null, 1, null, foe, null, null, now, clipPress)));
 				scheduleMomentPush(500);
+				sendChatMessage("Anvil: clipping...");
 			});
 		}
 	};
