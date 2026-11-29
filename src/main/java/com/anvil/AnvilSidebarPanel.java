@@ -292,7 +292,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 
 		onClick(accountLink, this::onAccountButton);
 		accountStatus.setVisible(false);
-		styleLink(accountMenuLink, "Account: View my profile, Not my account, Sign out", () -> showAccountMenu(accountMenuLink));
+		styleLink(accountMenuLink, msg("accountMenuTip"), () -> showAccountMenu(accountMenuLink));
 		// One strip for who you are here: the character being tracked on the left, and everything
 		// about the sign-in itself behind the ⋯ menu on the right. BorderLayout, not FlowLayout: every
 		// label is centred on the same line, where FlowLayout sat the link on its own baseline.
@@ -688,7 +688,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		var me = data.myRsn();
 		if (me == null) {
 			youRsn = null;
-			youView.say("Log in to a character to see your card.");
+			youView.say(msg("youLogIn"));
 			return;
 		}
 		var same = Rsn.same(me, youRsn);
@@ -825,10 +825,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			WHITE, () -> data.importSounds(MISSION))));
 		addCard(bannerCard);
 		addAll(settingsPanel, bold("On the Anvil website"), gap(6));
-		siteRow("Discord posts & screenshot privacy", "What you post to your clan's Discord", "/settings/announcements");
-		siteRow("All your Anvil settings", "Profile, characters, name colours and more", "/settings");
-		siteRow("Help & plugin docs", "The side panel, events, proofs, Supporter perks", "/guide");
-		siteRow("What's new", "Everything new on Anvil, for your roles", "/whats-new");
+		for (var path : List.of("/settings/announcements", "/settings", "/guide", "/whats-new")) siteRow(msg("site" + path), msg("siteSub" + path), path);
 		settingsPanel.add(gap(6));
 		settingsPanel.add(linkRow(DARKER_GRAY_COLOR, small(isSupporter() ? "★ Your Supporter perks" : "★ Become a Supporter", new Color(0xFF_D3_5C)), null,
 			SUPPORTER_TIP, this::openSupporter));
@@ -999,14 +996,14 @@ public class AnvilSidebarPanel extends PluginPanel {
 		var row = shownAccountRow;
 		var tracking = row != null && row.state == AccountRow.State.TRACKING;
 		// "View my profile": your own card.
-		if (tracking) item(menu, "View my profile on Anvil", "Open " + row.rsn + "'s Anvil profile in your browser", () -> {
+		if (tracking) item(menu, "View my profile on Anvil", msg("viewProfileTip", row.rsn), () -> {
 			if (tabsOn) {
 				invokeLater(() -> selectTab(YOU));
 			} else ProfileLookup.open(row.rsn);
 		});
 		item(menu, isSupporter() ? "Your Supporter perks" : "Become a Supporter", SUPPORTER_TIP, this::openSupporter);
 		if (tracking && !accountActionInFlight) {
-			item(menu, "Not my account…", "Someone else plays " + row.rsn + " here — stop tracking it on this computer", this::onAccountButton);
+			item(menu, "Not my account…", msg("notMineTip", row.rsn), this::onAccountButton);
 			menu.addSeparator();
 		}
 		item(menu, "Sign out…", null, this::signOut);
@@ -1494,8 +1491,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			card.setBorder(createEmptyBorder(8, 0, 0, 0));
 			card.add(note(msg("newHere")));
 			card.add(gap(6));
-			card.add(note("You don't need a clan: your profile is your own. If you run one, starting it"
-				+ " there is free too."));
+			card.add(note(msg("noClanNeeded")));
 			var site = styleLink(new ClipLabel(BingoApiClient.site().replaceFirst("^https?://", "")), "Open Anvil in your browser",
 				() -> LinkBrowser.browse(BingoApiClient.site()));
 			site.setIcon(new GlyphIcon(EXTERNAL, 11));
@@ -1660,7 +1656,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			};
 		}
 
-		if ("rejected".equals(proof.status)) addAll(card, gap(2), small("Your last shot was rejected — take another.", PROGRESS_ERROR_COLOR));
+		if ("rejected".equals(proof.status)) addAll(card, gap(2), small(msg("startShotRejected"), PROGRESS_ERROR_COLOR));
 
 		// WHY it matters, which the card never said. A player who reads "starting shot needed" and
 		// carries on has no way to know their drops are landing in a review queue meanwhile.

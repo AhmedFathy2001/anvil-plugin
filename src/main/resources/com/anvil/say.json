@@ -118,6 +118,27 @@
   ["oops", "Something went wrong — try again."],
   ["sendFailed", "Couldn't send that — try again."],
   ["rosterAdminsOnly", "Only clan admins can sync the roster."],
-  ["rosterBusy", "Already syncing the roster."]
+  ["rosterBusy", "Already syncing the roster."],
+  ["http.token", "your account token isn't valid for this clan's site"],
+  ["http.404", "this clan's site doesn't have that endpoint yet"],
+  ["http.413", "that was too large for the site to accept"],
+  ["http.429", "the site is asking us to slow down"],
+  ["http.5xx", "the clan's site is having trouble"],
+  ["http.other", "the site refused it (HTTP {})"],
+  ["pausedIo", "Anvil is off for this account on this computer (Not my account)."],
+  ["noClanNeeded", "You don't need a clan: your profile is your own. If you run one, starting it there is free too."],
+  ["accountMenuTip", "Account: View my profile, Not my account, Sign out"],
+  ["site/settings/announcements", "Discord posts & screenshot privacy"],
+  ["siteSub/settings/announcements", "What you post to your clan's Discord"],
+  ["site/settings", "All your Anvil settings"],
+  ["siteSub/settings", "Profile, characters, name colours and more"],
+  ["site/guide", "Help & plugin docs"],
+  ["siteSub/guide", "The side panel, events, proofs, Supporter perks"],
+  ["site/whats-new", "What's new"],
+  ["siteSub/whats-new", "Everything new on Anvil, for your roles"],
+  ["viewProfileTip", "Open {}'s Anvil profile in your browser"],
+  ["notMineTip", "Someone else plays {} here — stop tracking it on this computer"],
+  ["startShotRejected", "Your last shot was rejected — take another."],
+  ["youLogIn", "Log in to a character to see your card."]
  ]
 }

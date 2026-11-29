@@ -2,6 +2,7 @@ package com.anvil;
 
 import static java.lang.Math.*;
 import static com.anvil.AnvilPlugin.empty;
+import static com.anvil.AnvilPlugin.msg;
 import static java.util.Collections.*;
 import static com.anvil.NotifyOutbox.Result.*;
 import lombok.*;
@@ -82,7 +83,7 @@ public class BingoApiClient {
 		// The pause gate: see accountPaused.
 		httpClient = client.newBuilder().addInterceptor(chain -> {
 			var r = chain.request();
-			if (accountPaused && r.header("Authorization") != null && r.tag(AccountAction.class) == null) throw new IOException("Anvil is off for this account on this computer (Not my account).");
+			if (accountPaused && r.header("Authorization") != null && r.tag(AccountAction.class) == null) throw new IOException(msg("pausedIo"));
 			return chain.proceed(r);
 		}).connectTimeout(10, TimeUnit.SECONDS)
 			.readTimeout(90, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS).build();
@@ -1230,11 +1231,7 @@ public class BingoApiClient {
 		// Not JSON, or not the shape we expect — fall through to the generic wording.
 		var serverSaid = jsonString(jsonObject(body), "error");
 		if (!empty(serverSaid)) return serverSaid;
-		return code == 401 || code == 403 ? "your account token isn't valid for this clan's site"
-			: code == 404 ? "this clan's site doesn't have that endpoint yet"
-			: code == 413 ? "that was too large for the site to accept"
-			: code == 429 ? "the site is asking us to slow down"
-			: code >= 500 ? "the clan's site is having trouble" : "the site refused it (HTTP " + code + ")";
+		return msg(code == 401 || code == 403 ? "http.token" : code == 404 || code == 413 || code == 429 ? "http." + code : code >= 500 ? "http.5xx" : "http.other", code);
 	}
 
 	/** Milliseconds the server asked us to wait, or 0 when it didn't say. */
