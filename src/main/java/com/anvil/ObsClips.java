@@ -50,6 +50,8 @@ class ObsClips extends WebSocketListener {
 		var again = !Objects.equals(name, this.name) || perWin && !this.perWin;
 		this.perWin = perWin;
 		this.name = name;
+		// Per-window switched off: its "install Source Record" warning goes with it.
+		if (!perWin && SR.equals(warn)) warn = null;
 		if (!on) close();
 		else if (ws == null && System.currentTimeMillis() >= nextTry) try {
 			pw = password;

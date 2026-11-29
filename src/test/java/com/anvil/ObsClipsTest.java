@@ -174,4 +174,17 @@ public class ObsClipsTest
 		assertEquals("the buffer turning on keeps it", ObsClips.SR, ObsClips.warn);
 		obs.close();
 	}
+
+	@Test
+	public void turningPerWindowOffClearsTheSourceRecordWarning()
+	{
+		ObsClips obs = new ObsClips(null, (p, t) -> {});
+		obs.nextTry = Long.MAX_VALUE; // no connection attempt
+		ObsClips.warn = ObsClips.SR;
+		obs.tick(true, true, "Bob", "localhost", 4455, "");
+		assertEquals(ObsClips.SR, ObsClips.warn);
+		obs.tick(true, false, "Bob", "localhost", 4455, "");
+		assertNull(ObsClips.warn);
+		obs.close();
+	}
 }
