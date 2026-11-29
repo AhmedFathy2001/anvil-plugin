@@ -709,7 +709,6 @@ public class AnvilSidebarPanel extends PluginPanel {
 			for (var v : new UiView[] {lookupView, youView}) {
 				var l = v.lastLoads.get("null");
 				if (l == null || !ITEM_VIEWS.contains(l[0]) || !v.isShowing() && !("trip".equals(l[0]) && data.fromPlugin(p -> p.tripOverlay.red(), false))) continue;
-				log.debug("Anvil: reloading {} after an item push", l[0]);
 				quietTrip = "trip".equals(l[0]);
 				v.refresh(true);
 			}

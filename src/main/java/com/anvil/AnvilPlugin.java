@@ -1230,7 +1230,6 @@ public class AnvilPlugin extends Plugin {
 					try {
 						cd.join(n).createDirectories();
 					} catch (Exception e) {
-						log.debug("clip folder {}: {}", n, e.toString());
 					}
 				};
 				obs.dir = cd.toString();
@@ -1239,7 +1238,6 @@ public class AnvilPlugin extends Plugin {
 						if (f.isFile() && now() - f.getLastModifiedTime().toMillis() > 7 * 86_400_000L) f.deleteIfExists();
 				}
 			} catch (Exception e) {
-				log.debug("clips dir: {}", e.toString());
 			}
 		});
 		pushSocket = new PushSocket(apiClient, executor, gson, m -> {
@@ -4207,7 +4205,6 @@ public class AnvilPlugin extends Plugin {
 				tripArmed = apiClient.postJson("/api/plugin/items", body, "Items push failed", false).contains("\"armed\":true");
 				if (body.remove("state") != null) stateSent = state;
 				for (var k : SHARED.values()) if (body.has(k)) itemsSent.put(k, body.getAsJsonObject(k).getAsJsonArray("items"));
-				log.debug("Items pushed: {}", body.keySet());
 				var sp = sidebarPanel;
 				if (sp != null && body.size() > 0) sp.itemsPushed();
 				if (sp != null && body.has("equipment")) sp.wornGearSent();
@@ -4310,7 +4307,6 @@ public class AnvilPlugin extends Plugin {
 		// Why not, for the card ("held" arg) and the log; "1" = pushed.
 		var no = shareBlock();
 		if (no != null) {
-			log.debug("Trip check: push skipped, {}", no);
 			return no;
 		}
 		var body = new JsonObject();
@@ -4322,10 +4318,8 @@ public class AnvilPlugin extends Plugin {
 		body.addProperty("region", region);
 		try {
 			apiClient.postJson("/api/plugin/items", body, "Items push failed", false);
-			log.debug("Trip check: pushed what is held first");
 			return "1";
 		} catch (Exception e) {
-			log.debug("Trip check: push failed", e);
 			return "failed";
 		}
 	}
@@ -4348,7 +4342,6 @@ public class AnvilPlugin extends Plugin {
 				tab.setIconItemId(ItemID.BANK_FILLER);
 				tabManager.add(tab);
 			}
-			log.debug("Bank filter: {} ids, layout {}", set.size(), at == null ? 0 : at.length);
 			bankTags.openBankTag("anvil trip", at == null ? 4 /* OPTION_NO_LAYOUT */ : 0);
 		});
 	}
@@ -4369,7 +4362,6 @@ public class AnvilPlugin extends Plugin {
 		var w = f != null && f.isJsonObject() ? f.getAsJsonObject() : null;
 		if (w != null) tripFight = w;
 		if (v == null || !config.tripWarning() || quiet && !tripOverlay.red()) return;
-		log.debug("Trip check: answered");
 		tripOverlay.show(w);
 	}
 
@@ -4439,7 +4431,6 @@ public class AnvilPlugin extends Plugin {
 	void creditLootingBagGain(String source, Map<Integer, Integer> before, Map<Integer, Integer> after) {
 		var gained = lootingBagGains(before, after);
 		if (gained.isEmpty()) return;
-		log.info("{}: {} stack(s) into the looting bag", source, gained.size());
 		processLoot(source, gained, "event");
 		processValueTiles(source, gained, "event");
 		recordEventLoot(source, gained, "event");
@@ -6760,7 +6751,6 @@ public class AnvilPlugin extends Plugin {
 		if (!p.live() || p.relayOk || now() - relayRetried < relayRenewMs) return;
 		relayRetried = now();
 		relayRenewMs = min(relayRenewMs * 2, 300_000);
-		log.debug("relay renew: a socket without the relay");
 		p.renew();
 	}
 
@@ -7116,7 +7106,6 @@ public class AnvilPlugin extends Plugin {
 				// IS a player in a live bingo — but the account/token isn't linked to it, so
 				// tracking is silently OFF. Distinct from a genuine "not enrolled anywhere" below.
 				if (!empty(fresh.unlinkedActiveEvent)) log.warn("{} plays in {} unlinked; tracking off", getLocalPlayerName(), fresh.unlinkedActiveEvent);
-				else log.info("No active event");
 				var un = fresh.unlinkedActiveEvent;
 				if (un != null && !un.equals(unlinkedWarnedFor)) {
 					unlinkedWarnedFor = un;
@@ -7827,7 +7816,6 @@ public class AnvilPlugin extends Plugin {
 			sendChatMessage(code == 200 ? DONE : WARN, msg(Set.of(200, 204, 413, 503).contains(code) ? "clip." + code : "clip.other", code));
 			return;
 		} catch (IOException e) {
-			log.debug("Clip upload: {}", e.toString());
 			if (i == 1) sendChatMessage(WARN, msg("clip.offline"));
 		}
 	}
@@ -7871,7 +7859,6 @@ public class AnvilPlugin extends Plugin {
 			try {
 				apiClient.postProof((String) e[1], (byte[]) e[0], new JsonObject());
 			} catch (IOException x) {
-				log.debug("Hunt screenshot not sent: {}", x.getMessage());
 			}
 		});
 	}
@@ -8996,7 +8983,6 @@ public class AnvilPlugin extends Plugin {
 		var key = skill.toLowerCase();
 		if (at <= announcedLevel.getOrDefault(key, 0)) return;
 		announcedLevel.put(key, at);
-		log.info("Announcing {} {}.", skill, at);
 		// How far along they are. A level post is about skills rather than total, so it counts those —
 		// and a build not chasing max still gets it, because "12 of 23 skills at 99" is a fact about
 		// what they have done rather than a distance from somebody else's goal.
@@ -10246,7 +10232,6 @@ public class AnvilPlugin extends Plugin {
 
 		int adopted = personalBests.seed(imported, now());
 		cfgSet(accountKey(CFG_PB_IMPORTED, rsnKey), signature);
-		log.info("Imported {} PB(s) ({} probed)", adopted, imported.size());
 		if (adopted > 0) sendChatMessage(msg(adopted == 1 ? "pbImportedOne" : "pbImportedSome", adopted));
 	}
 
@@ -10332,7 +10317,6 @@ public class AnvilPlugin extends Plugin {
 		lastClogFingerprint = fingerprint;
 		if (profileSyncRsn != null) cfgSet(accountKey(CFG_CLOG_FINGERPRINT, profileSyncRsn), "" + fingerprint);
 		clogFullSync.onSent();
-		log.info("Collection log synced: {} items", count);
 		if (manual) {
 			// The game's own slot count, as the log's title shows it: the transmit can carry a few more item
 			// ids than slots (the same slot under two ids), and "497" beside a log reading 493 looked wrong.

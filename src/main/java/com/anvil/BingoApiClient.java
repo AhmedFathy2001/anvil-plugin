@@ -606,7 +606,6 @@ public class BingoApiClient {
 			return execute(httpClient, authedRequest(it.url, it.rsn, null, it.accountHash)
 				.post(notifyBody(it.payload, png, it.filename)), (r, body) -> {
 				if (r.isSuccessful()) {
-					log.info("Queued {} notification sent", it.channel);
 					return SENT;
 				}
 				return RetryPolicy.isPermanent(r.code()) ? PERMANENT : RETRY;
@@ -1342,7 +1341,6 @@ public class BingoApiClient {
 		}
 		if (loginAt != null) payload.addProperty("loginAt", loginAt);
 		postJson("/api/events/" + eventId + "/start-proof", payload, "Starting shot failed", true);
-		log.info("Starting shot filed for event {}", eventId);
 	}
 
 	/** What a client could see of its company at kill time. Both halves are best-effort. */

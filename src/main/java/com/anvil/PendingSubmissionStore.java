@@ -109,7 +109,6 @@ public class PendingSubmissionStore {
 			return null;
 		}
 
-		log.info("Saved proof {}", id);
 		return id;
 	}
 
@@ -176,7 +175,6 @@ public class PendingSubmissionStore {
 		try {
 			dir.joinSegment(sub.screenshotFile).deleteIfExists();
 			dir.joinSegment(baseName + ".json").deleteIfExists();
-			log.info("Removed proof {}", baseName);
 		} catch (Exception e) {
 			log.warn("Can't remove proof {}: {}", baseName, e.getMessage());
 		}
