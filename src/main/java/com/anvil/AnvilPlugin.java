@@ -7773,7 +7773,11 @@ public class AnvilPlugin extends Plugin {
 				var c = el.getAsJsonObject();
 				var t = c.get("token") == null || c.get("token").isJsonNull() ? null : c.get("token").getAsString();
 				if (t == null) sendChatMessage(WARN, "Anvil: clip kept in your OBS folder, nowhere to post it (set a clips channel or webhook)");
-				mine |= k != null && k.equals(UiView.str(c, "key"));
+				var me = k != null && k.equals(UiView.str(c, "key"));
+				// An automatic clip says what it's clipping (the hotkey already said "clipping...").
+				var what = UiView.str(c, "label");
+				if (!me && t != null && what != null) sendChatMessage("Anvil: clipping: " + what);
+				mine |= me;
 				later(() -> obs.save(t), max(0, c.get("saveAt").getAsLong() - now()));
 			}
 			// The hotkey's press went up in this batch and made no clip of its own: the site says why.
