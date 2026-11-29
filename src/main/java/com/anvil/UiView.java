@@ -20,6 +20,7 @@ import net.runelite.client.ui.components.*;
 import net.runelite.client.util.*;
 
 import static com.anvil.Ui.*;
+import static com.anvil.AnvilPlugin.now;
 import static com.anvil.GlyphIcon.Shape.*;
 import java.awt.image.*;
 import javax.swing.Timer;
@@ -302,7 +303,7 @@ class UiView extends JPanel {
 		if (seq.getOrDefault(key, 0) != n) return;
 		// A press older than PRESS_STALE_MS is over: a redraw under it can swallow its release, and the
 		// flag would otherwise hold every later background refresh off for good.
-		var sincePress = System.currentTimeMillis() - pressedAt;
+		var sincePress = now() - pressedAt;
 		if (background && ((pressing && sincePress < 2_000 /* PRESS_STALE_MS */) || sincePress < CLICK_SETTLE_MS)) {
 			// Redrawing now would swap the row out from under the press, and the click would be lost.
 			once((int) CLICK_SETTLE_MS, e -> land(into, n, answer, true));
@@ -1324,7 +1325,7 @@ class UiView extends JPanel {
 	void warm(JsonObject on) {
 		if (on == null || !"load".equals(str(on, "a"))) return;
 		var key = str(on, "v") + on.get("args");
-		var now = System.currentTimeMillis();
+		var now = now();
 		var last = warmed.get(key);
 		if (last == null || now - last >= 60_000 /* WARM_EVERY_MS */) {
 			warmed.put(key, now);
@@ -1420,9 +1421,9 @@ class UiView extends JPanel {
 		var at = utcMillis(str(n, "at"));
 		// A clock that runs out while on screen asks for the page again: what it counted down to (a
 		// start, an end) has changed it. Once, a few seconds on, so the site's own clock has turned too.
-		var armed = new boolean[]{at > System.currentTimeMillis()};
+		var armed = new boolean[]{at > now()};
 		Runnable paint = () -> {
-			var secs = max(0, (at - System.currentTimeMillis()) / 1000);
+			var secs = max(0, (at - now()) / 1000);
 			if (armed[0] && secs == 0) {
 				armed[0] = false;
 				once(3_000 /* DUE_REFRESH_MS */, e -> refresh(true));
@@ -1483,7 +1484,7 @@ class UiView extends JPanel {
 
 			public void mouseReleased(MouseEvent e) {
 				pressing = false;
-				pressedAt = System.currentTimeMillis();
+				pressedAt = now();
 			}
 
 			public void mouseEntered(MouseEvent e) {

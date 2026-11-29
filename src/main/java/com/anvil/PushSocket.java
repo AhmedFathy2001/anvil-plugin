@@ -143,7 +143,7 @@ class PushSocket extends WebSocketListener {
 
 	public void onFailure(WebSocket ws, Throwable t, Response response) {
 		// Why it failed, in the client log, at most every five minutes: "stuck reconnecting" needs a cause.
-		var now = System.currentTimeMillis();
+		var now = AnvilPlugin.now();
 		if (ws == socket && now - warnedAt > 5 * 60_000) {
 			warnedAt = now;
 			log.warn("Anvil live connection failed: {}", response != null ? "HTTP " + response.code() : String.valueOf(t));

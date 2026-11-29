@@ -120,7 +120,7 @@ public class PendingSubmissionStore {
 	 */
 	List<PendingSubmission> loadAll() {
 		List<PendingSubmission> result = new ArrayList<>();
-		var now = System.currentTimeMillis();
+		var now = AnvilPlugin.now();
 		for (var f : listFiles(dir(), n -> n.endsWith(".json"))) {
 			var sub = readJson(gson, f, PendingSubmission.class);
 			if (sub == null) {

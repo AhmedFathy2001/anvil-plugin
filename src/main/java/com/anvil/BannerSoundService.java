@@ -136,7 +136,7 @@ public class BannerSoundService {
 		synchronized (this) {
 			cached = listed.getOrDefault(kind, Collections.emptyList());
 			var at = listedAt.get(kind);
-			stale = at == null || System.currentTimeMillis() - at >= 10_000L /* LISTING_TTL_MS */;
+			stale = at == null || AnvilPlugin.now() - at >= 10_000L /* LISTING_TTL_MS */;
 		}
 		if (stale) relist(kind);
 		return cached;
@@ -164,7 +164,7 @@ public class BannerSoundService {
 		synchronized (this) {
 			relisting.remove(kind);
 			before = listed.put(kind, names);
-			listedAt.put(kind, System.currentTimeMillis());
+			listedAt.put(kind, AnvilPlugin.now());
 		}
 		if (!names.equals(before == null ? List.of() : before)) onClipsChanged.run();
 

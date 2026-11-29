@@ -44,7 +44,7 @@ public class AnvilOverlay extends OverlayPanel {
 		if (pluginConfig != builtFor) build(pluginConfig);
 
 		// Don't show overlay if event isn't active
-		var now = System.currentTimeMillis();
+		var now = AnvilPlugin.now();
 		if (!within(window, Instant.ofEpochMilli(now))) return null;
 
 		var c = panelComponent.getChildren();

@@ -84,7 +84,7 @@ class ResponseDiskCache {
 		var f = file(kind, acct);
 		if (f == null) return;
 		try {
-			writeAtomic(f, gson.toJson(new Entry(url, etag, body, rsn, System.currentTimeMillis())));
+			writeAtomic(f, gson.toJson(new Entry(url, etag, body, rsn, AnvilPlugin.now())));
 			written.put(kind, marker);
 		} catch (Exception ex) {
 		}

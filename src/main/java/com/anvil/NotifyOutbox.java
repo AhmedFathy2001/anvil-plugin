@@ -1,6 +1,7 @@
 package com.anvil;
 
 import static com.anvil.DiskFiles.*;
+import static com.anvil.AnvilPlugin.now;
 import static java.lang.Math.*;
 import lombok.*;
 import com.google.gson.*;
@@ -124,7 +125,7 @@ class NotifyOutbox {
 		synchronized (this) {
 			for (var it : found) if (items.stream().noneMatch(x -> x.id.equals(it.id))) items.add(it);
 			items.sort(Comparator.comparingLong(x -> x.createdAt));
-			prune(System.currentTimeMillis());
+			prune(now());
 			log.info("{} notification(s) waiting", items.size());
 			schedule(FIRST_RETRY_MS);
 		}
@@ -145,8 +146,8 @@ class NotifyOutbox {
 		}
 		synchronized (this) {
 			items.add(item);
-			prune(System.currentTimeMillis());
-			if (task == null || task.isDone()) schedule(max(0, item.nextAttemptAt - System.currentTimeMillis()));
+			prune(now());
+			if (task == null || task.isDone()) schedule(max(0, item.nextAttemptAt - now()));
 		}
 	}
 
@@ -210,7 +211,7 @@ class NotifyOutbox {
 		synchronized (this) {
 			if (pumping || s == null) return;
 			pumping = true;
-			var now = System.currentTimeMillis();
+			var now = now();
 			prune(now);
 			due = items.stream().filter(it -> it.nextAttemptAt <= now).collect(Collectors.toList());
 		}
@@ -229,7 +230,7 @@ class NotifyOutbox {
 					continue;
 				}
 				// Still down. Push this one back, and don't dial again for the rest — same wait for all.
-				var now = System.currentTimeMillis();
+				var now = now();
 				synchronized (this) {
 					var next = now + RetryPolicy.backoffMs(++it.attempts, FIRST_RETRY_MS, MAX_RETRY_MS, random());
 					for (var x : due.subList(i, due.size())) x.nextAttemptAt = max(x.nextAttemptAt, next);
@@ -247,7 +248,7 @@ class NotifyOutbox {
 			synchronized (this) {
 				pumping = false;
 				var soonest = items.stream().mapToLong(it -> it.nextAttemptAt).min().orElse(-1);
-				if (soonest >= 0) schedule(soonest - System.currentTimeMillis());
+				if (soonest >= 0) schedule(soonest - now());
 			}
 		}
 	}

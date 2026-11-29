@@ -250,7 +250,7 @@ public class TileTracker {
 	void show(int event, int tileId, Widget w, Progress p) {
 		w.progress = p;
 		w.label = p.label;
-		int step = afterFetch(w, p, System.currentTimeMillis());
+		int step = afterFetch(w, p, AnvilPlugin.now());
 		if (step == UNPIN) synchronized (this) {
 			if (pins.get(tileId) == w) {
 				unpin(tileId);

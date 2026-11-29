@@ -26,17 +26,17 @@ class TripWarnOverlay extends OverlayPanel {
 
 	void show(JsonObject w) {
 		var ok = UiView.str(w, "ok");
-		until = System.currentTimeMillis() + ("true".equals(ok) ? 5_000 : "?".equals(ok) ? 20_000 : 120_000);
+		until = AnvilPlugin.now() + ("true".equals(ok) ? 5_000 : "?".equals(ok) ? 20_000 : 120_000);
 		warn = w;
 	}
 
 	boolean red() {
-		return "false".equals(UiView.str(warn, "ok")) && System.currentTimeMillis() < until;
+		return "false".equals(UiView.str(warn, "ok")) && AnvilPlugin.now() < until;
 	}
 
 	public Dimension render(Graphics2D g) {
 		var w = warn;
-		if (w == null || System.currentTimeMillis() > until) {
+		if (w == null || AnvilPlugin.now() > until) {
 			// Otherwise ObsClips' standing warning, if any.
 			if (ObsClips.warn == null || AnvilPlugin.capturing) return null;
 			panelComponent.getChildren().add(LineComponent.builder().left(ObsClips.warn).leftColor(StartProofOverlay.ORANGE).build());

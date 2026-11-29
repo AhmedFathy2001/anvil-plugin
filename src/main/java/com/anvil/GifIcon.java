@@ -64,7 +64,7 @@ class GifIcon implements Icon {
 		if (c != null && frames.length > 1) {
 			hosts.put(c, Boolean.TRUE);
 			if (LIVE.add(this) && !TICK.isRunning()) {
-				lastTick = System.currentTimeMillis();
+				lastTick = AnvilPlugin.now();
 				TICK.start();
 			}
 		}
@@ -73,7 +73,7 @@ class GifIcon implements Icon {
 
 	/** EDT: advance every icon some showing label holds, while the client window is in front. */
 	static void tick() {
-		var now = System.currentTimeMillis();
+		var now = AnvilPlugin.now();
 		// Clamped, so a stalled EDT or a long idle never fast-forwards: playback resumes where it was.
 		var dt = Math.max(0, Math.min(100, now - lastTick));
 		lastTick = now;

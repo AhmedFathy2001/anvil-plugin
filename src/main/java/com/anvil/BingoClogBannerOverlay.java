@@ -96,7 +96,7 @@ public class BingoClogBannerOverlay extends Overlay {
 	public Dimension render(Graphics2D g) {
 		if (background == null || AnvilPlugin.capturing) return null;
 
-		var now = System.currentTimeMillis();
+		var now = AnvilPlugin.now();
 		var hEnd = H_EXPAND_MS;
 		var vEnd = hEnd + V_EXPAND_MS;
 		var holdEnd = vEnd + 2500 /* HOLD_MS */;
@@ -110,7 +110,7 @@ public class BingoClogBannerOverlay extends Overlay {
 			if (active == null) return null;
 			startedAt = now;
 			wrapped = null;
-			now = System.currentTimeMillis();
+			now = AnvilPlugin.now();
 		}
 
 		long e = now - startedAt;

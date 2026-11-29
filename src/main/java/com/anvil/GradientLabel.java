@@ -69,7 +69,7 @@ class GradientLabel extends JLabel {
 	 */
 	static synchronized long animationTimeMillis() {
 		if (!animate) return 0;
-		var now = System.currentTimeMillis();
+		var now = AnvilPlugin.now();
 		var dt = now - lastWallMs;
 		lastWallMs = now;
 		// Clamped: a long gap between frames (a stall, a hidden panel) never fast-forwards.

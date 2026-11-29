@@ -44,7 +44,7 @@ class StartProofOverlay extends OverlayPanel {
 			return super.render(graphics);
 		}
 		var filedAt = plugin.startProofFiledAt();
-		if (filedAt > 0 && System.currentTimeMillis() - filedAt < 10_000 /* DONE_SHOWN_MS */) {
+		if (filedAt > 0 && AnvilPlugin.now() - filedAt < 10_000 /* DONE_SHOWN_MS */) {
 			title("You're tracked", Color.GREEN);
 			line("Starting shot filed — drops and tiles count now", "", Color.WHITE);
 			return super.render(graphics);

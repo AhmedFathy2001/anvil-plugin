@@ -88,7 +88,7 @@ public class DeviceSignIn {
 		status.accept("Approve code " + start.user_code + " in your browser. If it didn't open: " + url);
 
 		var intervalMs = Math.max(1, start.interval > 0 ? start.interval : 5 /* DEFAULT_INTERVAL_S */) * 1000L;
-		var deadline = System.currentTimeMillis()
+		var deadline = AnvilPlugin.now()
 			+ (start.expires_in > 0 ? start.expires_in : 600 /* DEFAULT_EXPIRES_S */) * 1000L;
 		poll(start.device_code, intervalMs, deadline);
 	}
@@ -96,7 +96,7 @@ public class DeviceSignIn {
 	/** One scheduled approval poll; reschedules itself (server {@code slow_down} stretches the delay)
 	 * until a terminal status or the deadline. */
 	void poll(String deviceCode, long intervalMs, long deadline) {
-		if (System.currentTimeMillis() >= deadline) {
+		if (AnvilPlugin.now() >= deadline) {
 			fail("The code expired — try again.", Outcome.EXPIRED);
 			return;
 		}
