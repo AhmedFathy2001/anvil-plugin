@@ -2778,8 +2778,8 @@ public class AnvilPlugin extends Plugin {
 		if (problem != TOKEN && now - connFailingSinceMs < 90_000 /* CONN_WARN_GRACE_MS */ || connLastWarnedMs != 0L && now - connLastWarnedMs < 5 * 60_000 /* CONN_WARN_INTERVAL_MS */ // throttled
 				|| !loggedIn()) return; // no chat to read yet — hold the nag until they're in-game
 		connLastWarnedMs = now;
-		if (problem == TOKEN) sendChatMessage(WARN, "Anvil: your Account Token was rejected — tracking is OFF. Press Sign out in the Anvil side panel, then Sign in again.");
-		else sendChatMessage(WARN, "Anvil: can't reach the site (" + CANONICAL_SITE.replaceFirst("^https?://", "") + ") — tracking is OFF. Check your connection.");
+		if (problem == TOKEN) sendChatMessage(WARN, "Your Account Token was rejected — tracking is OFF. Press Sign out in the Anvil side panel, then Sign in again.");
+		else sendChatMessage(WARN, "Can't reach the site (" + CANONICAL_SITE.replaceFirst("^https?://", "") + ") — tracking is OFF. Check your connection.");
 	}
 
 	static ConnProblem classifyConnProblem(IOException e) {
@@ -7078,7 +7078,7 @@ public class AnvilPlugin extends Plugin {
 			// connection-failure streak and announce recovery if we'd nagged.
 			// A config refresh succeeded — token + URL are good. Clear the streak, announce recovery once.
 			if (connProblem != NONE) {
-				if (connLastWarnedMs != 0L && loggedIn()) sendChatMessage(DONE, "Anvil: reconnected — tracking is back on.");
+				if (connLastWarnedMs != 0L && loggedIn()) sendChatMessage(DONE, "Reconnected — tracking is back on.");
 				connProblem = NONE;
 				connFailingSinceMs = 0L;
 				connLastWarnedMs = 0L;
@@ -7772,11 +7772,11 @@ public class AnvilPlugin extends Plugin {
 			if (o.has("clips")) for (var el : o.getAsJsonArray("clips")) {
 				var c = el.getAsJsonObject();
 				var t = c.get("token") == null || c.get("token").isJsonNull() ? null : c.get("token").getAsString();
-				if (t == null) sendChatMessage(WARN, "Anvil: clip kept in your OBS folder, nowhere to post it (set a clips channel or webhook)");
+				if (t == null) sendChatMessage(WARN, "Clip kept in your OBS folder, nowhere to post it (set a clips channel or webhook)");
 				var me = k != null && k.equals(UiView.str(c, "key"));
 				// An automatic clip says what it's clipping (the hotkey already said "clipping...").
 				var what = UiView.str(c, "label");
-				if (!me && t != null && what != null) sendChatMessage("Anvil: clipping: " + what);
+				if (!me && t != null && what != null) sendChatMessage("Clipping: " + what);
 				mine |= me;
 				// RuneLite's shared scheduler, not ours: the save is one socket message and must land on time,
 				// never queued behind a slow upload (the buffer only holds the last 20 seconds).
@@ -7793,8 +7793,8 @@ public class AnvilPlugin extends Plugin {
 					why = UiView.str(c, "why");
 					wait = c.has("retryIn") ? c.get("retryIn").getAsInt() : 0;
 				}
-				if (!mine) sendChatMessage(WARN, "joined".equals(why) ? "Anvil: added to the clip you just made"
-					: "limit".equals(why) ? "Anvil: clip limit reached, try again in " + max(1, (wait + 59) / 60) + " min" : "Anvil: no new clip");
+				if (!mine) sendChatMessage(WARN, "joined".equals(why) ? "Added to the clip you just made"
+					: "limit".equals(why) ? "Clip limit reached, try again in " + max(1, (wait + 59) / 60) + " min" : "No new clip");
 			}
 		} catch (RuntimeException ignored) {
 		}
@@ -7808,15 +7808,15 @@ public class AnvilPlugin extends Plugin {
 	/** Off the client thread: post a saved clip under its token; one retry on a network failure, else it stays in the OBS folder. */
 	void postClip(String path, String token) {
 		var f = ObsClips.clip(config.obsHost(), path);
-		if (f == null) sendChatMessage(WARN, "Anvil: couldn't read the clip OBS saved");
+		if (f == null) sendChatMessage(WARN, "Couldn't read the clip OBS saved");
 		for (int i = 0; f != null && i < 2; i++) try {
 			var code = apiClient.postClip(f, token);
-			sendChatMessage(code == 200 ? DONE : WARN, code == 200 ? "Anvil: clip posted" : code == 413 ? "Anvil: clip too big to post, kept in your OBS folder"
-				: code == 204 ? "Anvil: clip kept in your OBS folder, nowhere to post it" : code == 503 ? "Anvil is busy, clip kept in your OBS folder" : "Anvil: clip not posted (" + code + "), kept in your OBS folder");
+			sendChatMessage(code == 200 ? DONE : WARN, code == 200 ? "Clip posted" : code == 413 ? "Clip too big to post, kept in your OBS folder"
+				: code == 204 ? "Clip kept in your OBS folder, nowhere to post it" : code == 503 ? "Anvil is busy, clip kept in your OBS folder" : "Clip not posted (" + code + "), kept in your OBS folder");
 			return;
 		} catch (IOException e) {
 			log.debug("Clip upload: {}", e.toString());
-			if (i == 1) sendChatMessage(WARN, "Anvil: couldn't reach Anvil, clip kept in your OBS folder");
+			if (i == 1) sendChatMessage(WARN, "Couldn't reach Anvil, clip kept in your OBS folder");
 		}
 	}
 
@@ -9561,14 +9561,14 @@ public class AnvilPlugin extends Plugin {
 				var me = me();
 				var now = now();
 				if (me == null || !me.clips || !momentsEnabled()) {
-					sendChatMessage(WARN, "Anvil: turn Clips on in your Anvil settings to clip.");
+					sendChatMessage(WARN, "Turn Clips on in your Anvil settings to clip.");
 					return;
 				}
 				var foe = lastCombatTarget != null && now - lastCombatTargetAt <= 30_000 ? lastCombatTarget : null;
 				clipPress = "clip|" + now;
 				moments.record(placed(new Moment("clip", null, null, 1, null, foe, null, null, now, clipPress)));
 				scheduleMomentPush(500);
-				sendChatMessage("Anvil: clipping...");
+				sendChatMessage("Clipping...");
 			});
 		}
 	};

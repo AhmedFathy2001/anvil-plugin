@@ -96,7 +96,7 @@ class ObsClips extends WebSocketListener {
 	/** Executor, at the clip's saveAt. */
 	synchronized void save(String token) {
 		if (ws == null) {
-			say.accept("Anvil: clip not saved, OBS isn't reachable");
+			say.accept("Clip not saved, OBS isn't reachable");
 			return;
 		}
 		var now = System.currentTimeMillis();
@@ -207,7 +207,7 @@ class ObsClips extends WebSocketListener {
 				if (!ok(d)) src = null;
 				if (src == null || "true".equals(UiView.str(data, "videoActive"))) send(w, 6, BingoApiClient.obj("requestType", "SaveReplayBuffer", "requestId", "a"));
 				else {
-					say.accept("Anvil: clip skipped, this client isn't showing in OBS");
+					say.accept("Clip skipped, this client isn't showing in OBS");
 					batch = null;
 				}
 			} else if ("VendorEvent".equals(type)) {
@@ -215,7 +215,7 @@ class ObsClips extends WebSocketListener {
 				var e = UiView.obj(data, "eventData");
 				if (vend && src != null && "source-record".equals(UiView.str(data, "vendorName")) && "replay_buffer_saved".equals(UiView.str(data, "eventType")) && src.equals(UiView.str(e, "source"))) {
 					if (ours(UiView.str(e, "path"))) got(UiView.str(e, "path"));
-					else say.accept("Anvil: clip saved outside Anvil's folder, restart OBS so it saves there");
+					else say.accept("Clip saved outside Anvil's folder, restart OBS so it saves there");
 				}
 			}
 			else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
@@ -230,7 +230,7 @@ class ObsClips extends WebSocketListener {
 				if (!vend) got(UiView.str(data, "savedReplayPath"));
 			} else if ("SaveReplayBuffer".equals(type) && !ok(d)) {
 				batch = null;
-				say.accept("Anvil: OBS couldn't save the replay buffer (is it running?)");
+				say.accept("OBS couldn't save the replay buffer (is it running?)");
 			}
 		} catch (RuntimeException ignored) {
 		}
