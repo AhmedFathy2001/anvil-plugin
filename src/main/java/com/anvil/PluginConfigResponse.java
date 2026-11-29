@@ -318,7 +318,7 @@ public class PluginConfigResponse {
 
 	/** What this person's posts do, resolved by the site (lib/notifyPrefs): their /settings choices AND the clan's channels. */
 	static class Me {
-		boolean drops, pets, deaths, pvp, clog, levels, levelsClan, diaries;
+		boolean drops, pets, deaths, pvp, clog, levels, levelsClan, diaries, clips;
 		/** Screenshot gates: the site judges the post itself. */
 		long dropMin, keyMin;
 		/**

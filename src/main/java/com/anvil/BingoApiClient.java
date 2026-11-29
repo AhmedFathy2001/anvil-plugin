@@ -1072,6 +1072,12 @@ public class BingoApiClient {
 		});
 	}
 
+	/** POST /api/plugin/clip: an OBS clip, posted under the site's one-use token for it. The status. */
+	int postClip(File f, String token) throws IOException {
+		return execute(httpClient, authedRequest(clanUrl("/api/plugin/clip")).post(form().addFormDataPart("payload_json", obj("token", token).toString())
+			.addFormDataPart("file", f.getName(), RequestBody.create(MediaType.parse(ObsClips.TYPES.get(ObsClips.ext(f.getName()))), f)).build()), (r, b) -> r.code());
+	}
+
 	/**
 	 * POST /api/plugin/hello — self-register as a guest clan member. Unauthenticated.
 	 * Returns {knownMember}. Never throws — failures become a null return + log.

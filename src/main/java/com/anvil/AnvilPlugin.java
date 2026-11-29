@@ -347,6 +347,7 @@ public class AnvilPlugin extends Plugin {
 	final DeathAttribution deathAttribution = new DeathAttribution();
 
 	ScheduledExecutorService executor;
+	ObsClips obs;
 	// The startup retries and the 30s loop, cancelled explicitly on shutdown.
 	final List<ScheduledFuture<?>> loopTasks = new ArrayList<>();
 
@@ -1196,6 +1197,9 @@ public class AnvilPlugin extends Plugin {
 
 		resetCompletionBaseline();
 		executor = Executors.newSingleThreadScheduledExecutor();
+		obs = new ObsClips(apiClient.pushClient, (p, t) -> {
+			if (t != null) apiClient.interactiveExecutor().execute(() -> postClip(p, t));
+		});
 		pushSocket = new PushSocket(apiClient, executor, gson, m -> {
 			// A view from the live push (docs/PLUGIN_WIRE.md), applied off the socket's thread.
 			// A relayed line goes straight to the client thread: queued behind the executor's other work (a
@@ -1284,6 +1288,7 @@ public class AnvilPlugin extends Plugin {
 				safely("tileTracker", tileTracker::poll);
 			}
 			safely("retryPendingSubmissions", this::retryPendingSubmissions);
+			safely("obs", () -> obs.tick(me() != null && me().clips, config.obsHost(), config.obsPort(), config.obsPassword()));
 
 			safely("pruneDedupMap", () -> {
 				var cutoff = now() - DEDUP_WINDOW_MS;
@@ -1521,6 +1526,7 @@ public class AnvilPlugin extends Plugin {
 		var save = stashPushes();
 		if (save != null) sharedExecutor.submit(save);
 		if (pushSocket != null) pushSocket.scope(null);
+		if (obs != null) obs.close();
 		if (executor != null) {
 			executor.shutdownNow();
 			executor = null;
@@ -1740,6 +1746,7 @@ public class AnvilPlugin extends Plugin {
 			cfgSet("itemsWiped", config.shareItems() ? "" : "|");
 			if (config.shareItems()) clientThread.invoke(() -> SHARED.keySet().forEach(id -> seeItems(id, client.getItemContainer(id))));
 		}
+		if (key.startsWith("obs") && obs != null) obs.close();
 		if (isInternalStateKey(key)) return;
 		configureApiClient();
 		if ("profileLookupMenu".equals(key) || "lookupPlayers".equals(key)) profileLookup.syncPlayerItem();
@@ -7729,6 +7736,12 @@ public class AnvilPlugin extends Plugin {
 			var o = reply == null ? new JsonObject() : gson.fromJson(reply, JsonObject.class);
 			if (o.has("huntProofs")) for (var el : o.getAsJsonArray("huntProofs")) huntReady(el.getAsJsonObject().get("itemId").getAsInt(), el.getAsJsonObject().get("key").getAsString(), null);
 			if (o.has("deathProofs")) for (var el : o.getAsJsonArray("deathProofs")) huntReady(DEATH_SHOT, el.getAsString(), null);
+			// Clips to save: the site's token for posting each (null: kept in the OBS folder), at saveAt.
+			if (o.has("clips")) for (var el : o.getAsJsonArray("clips")) {
+				var c = el.getAsJsonObject();
+				var t = c.get("token") == null || c.get("token").isJsonNull() ? null : c.get("token").getAsString();
+				later(() -> obs.save(t), max(0, c.get("saveAt").getAsLong() - now()));
+			}
 		} catch (RuntimeException ignored) {
 		}
 		// A death can take points off (Boss Rush), a hunt drop adds them: show the new score and the
@@ -7736,6 +7749,19 @@ public class AnvilPlugin extends Plugin {
 		if (batch.stream().anyMatch(m -> "death".equals(m.kind)) || (reply != null && reply.contains("\"huntProofs\""))) boardChanged();
 		// More than one batch's worth waiting (a long offline stretch) — keep going.
 		if (!moments.isEmpty()) scheduleMomentPush();
+	}
+
+	/** Off the client thread: post a saved clip under its token; one retry on a network failure, else it stays in the OBS folder. */
+	void postClip(String path, String token) {
+		var f = ObsClips.clip(config.obsHost(), path);
+		for (int i = 0; f != null && i < 2; i++) try {
+			var code = apiClient.postClip(f, token);
+			if (code == 200) sendChatMessage(DONE, "Anvil: clip posted");
+			if (code == 413) sendChatMessage(WARN, "Anvil: clip too big to post, saved in your OBS folder");
+			return;
+		} catch (IOException e) {
+			log.debug("Clip upload: {}", e.toString());
+		}
 	}
 
 	/** Item hunt drops: item id → {screenshot, the site's key for it, when}. Whichever lands second sends it. */

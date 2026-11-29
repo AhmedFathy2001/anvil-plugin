@@ -29,6 +29,9 @@ public interface AnvilConfig extends Config {
 	@ConfigSection(name = "Event chat", description = "Your boards' event chat in the game chatbox. Which boards show here is set on the Anvil website: Settings > In-game chat.", position = 8, closedByDefault = true)
 	String eventSection = "eventSection";
 
+	@ConfigSection(name = "Clips (OBS)", description = "Where OBS is, for clips. Whether clips are taken is set on the Anvil website. OBS: Tools > WebSocket Server Settings, and a running Replay Buffer.", position = 10, closedByDefault = true)
+	String obsSection = "obsSection";
+
 	@ConfigItem(keyName = "chatFeed", name = "Anvil messages in chat", description = "Print the feed in your game chatbox as it happens: big drops, pets and achievements from boards whose host turned it on and clans you guest in, your teammates' tile progress, and other teams' finished tiles. The side panel's Feed tab works either way. Pick what shows on your Anvil profile.", position = 1, section = chatSection)
 	default boolean chatFeed() { return true; }
 
@@ -158,4 +161,13 @@ public interface AnvilConfig extends Config {
 
 	@ConfigItem(keyName = "tripAutoOpen", name = "Open the pre-trip check in the panel", description = "Closing the bank before a boss or raid opens the check in the Anvil panel. Off, it stays in Lookup > Guides and on the You tab.", position = 9, section = profileSection)
 	default boolean tripAutoOpen() { return true; }
+
+	@ConfigItem(keyName = "obsHost", name = "OBS host", description = "Clips are only read from OBS on this computer.", position = 0, section = obsSection)
+	default String obsHost() { return "localhost"; }
+
+	@ConfigItem(keyName = "obsPort", name = "OBS port", description = "OBS WebSocket server port.", position = 1, section = obsSection)
+	default int obsPort() { return 4455; }
+
+	@ConfigItem(keyName = "obsPassword", name = "OBS password", description = "OBS WebSocket server password, if set.", position = 2, section = obsSection, secret = true)
+	default String obsPassword() { return ""; }
 }
