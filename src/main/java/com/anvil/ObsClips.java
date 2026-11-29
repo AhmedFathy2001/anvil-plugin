@@ -126,6 +126,8 @@ class ObsClips extends WebSocketListener {
 		}
 		send(w, 6, BingoApiClient.obj("requestType", "CreateSourceFilter", "requestId", "a", "requestData", BingoApiClient.obj("sourceName", s, "filterName", F, "filterKind", "source_record_filter", "filterSettings", set)));
 		send(w, 6, BingoApiClient.obj("requestType", "SetSourceFilterSettings", "requestId", "a", "requestData", BingoApiClient.obj("sourceName", s, "filterName", F, "filterSettings", set)));
+		// A running buffer keeps its old folder until restarted.
+		send(w, 6, BingoApiClient.obj("requestType", "CallVendorRequest", "requestId", "r", "requestData", BingoApiClient.obj("vendorName", "source-record", "requestType", "replay_buffer_start", "requestData", BingoApiClient.obj("source", s, "filter", F, "stop_existing", true))));
 	}
 
 	/** No capture of this client in OBS. On Windows, per-window: a scene of its own (never shown) with a window capture by title. */
@@ -193,7 +195,7 @@ class ObsClips extends WebSocketListener {
 				// 601: it's there from before. Anything else: no Source Record, so the main buffer it is.
 				noSR = true;
 				if (w == ws && warn == null) warn = SR;
-			} else if ("CallVendorRequest".equals(type) && !ok(d)) main(w);
+			} else if ("CallVendorRequest".equals(type) && !ok(d) && !"r".equals(UiView.str(d, "requestId"))) main(w);
 			else if ("GetSourceActive".equals(type)) {
 				if (!ok(d)) src = null;
 				if (src == null || "true".equals(UiView.str(data, "videoActive"))) send(w, 6, BingoApiClient.obj("requestType", "SaveReplayBuffer", "requestId", "a"));
@@ -204,7 +206,10 @@ class ObsClips extends WebSocketListener {
 			} else if ("VendorEvent".equals(type)) {
 				// Source Record tells every client of every save; ours names our input.
 				var e = UiView.obj(data, "eventData");
-				if (vend && src != null && "source-record".equals(UiView.str(data, "vendorName")) && "replay_buffer_saved".equals(UiView.str(data, "eventType")) && src.equals(UiView.str(e, "source")) && ours(UiView.str(e, "path"))) got(UiView.str(e, "path"));
+				if (vend && src != null && "source-record".equals(UiView.str(data, "vendorName")) && "replay_buffer_saved".equals(UiView.str(data, "eventType")) && src.equals(UiView.str(e, "source"))) {
+					if (ours(UiView.str(e, "path"))) got(UiView.str(e, "path"));
+					else say.accept("Anvil: clip saved outside Anvil's folder, restart OBS so it saves there");
+				}
 			}
 			else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
 				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.
@@ -257,7 +262,9 @@ class ObsClips extends WebSocketListener {
 	 */
 	static File clip(String host, String path) {
 		try {
-			if (!InetAddress.getByName(host.replaceAll("[\\[\\]]", "")).isLoopbackAddress()) return null;
+			// OBS on this computer: localhost, or one of its own network addresses.
+			var a = InetAddress.getByName(host.replaceAll("[\\[\\]]", ""));
+			if (!a.isLoopbackAddress() && NetworkInterface.getByInetAddress(a) == null) return null;
 		} catch (Exception e) {
 			return null;
 		}

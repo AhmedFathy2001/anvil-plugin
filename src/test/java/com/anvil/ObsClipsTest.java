@@ -114,8 +114,10 @@ public class ObsClipsTest
 	{
 		List<String> sent = new ArrayList<>(), got = new ArrayList<>();
 		ObsClips obs = identified(sent, got, true);
-		String f = sent.get(sent.size() - 2);
-		assertTrue(sent.get(sent.size() - 1).contains("SetSourceFilterSettings"));
+		String f = sent.get(sent.size() - 3);
+		assertTrue(sent.get(sent.size() - 2).contains("SetSourceFilterSettings"));
+		String r = sent.get(sent.size() - 1);
+		assertTrue(r, r.contains("\"replay_buffer_start\"") && r.contains("\"stop_existing\":true") && r.contains("\"requestId\":\"r\""));
 		assertTrue(f, f.contains("CreateSourceFilter") && f.contains("\"sourceName\":\"RL\"") && f.contains("source_record_filter") && f.contains("\"replay_buffer\":true"));
 		obs.onMessage(obs.ws, res("CreateSourceFilter", "a", false, "{}").replace("605", "601"));
 		assertFalse("already there is fine", obs.noSR);
@@ -208,8 +210,8 @@ public class ObsClipsTest
 		obs.mk = made::add;
 		obs.filter(obs.ws, "RL");
 		assertEquals(List.of("Bob Two"), made);
-		assertEquals(2, sent.size());
-		for (var s : sent) assertTrue(s, s.contains("\"path\":\"/home/x/.runelite/anvil/clips" + java.io.File.separator + "Bob Two\"") && s.contains("\"record_mode\":0"));
+		assertEquals(3, sent.size());
+		for (var s : sent.subList(0, 2)) assertTrue(s, s.contains("\"path\":\"/home/x/.runelite/anvil/clips" + java.io.File.separator + "Bob Two\"") && s.contains("\"record_mode\":0"));
 		assertTrue(obs.ours("/home/x/.runelite/anvil/clips/Bob Two/a.mp4"));
 		assertFalse(obs.ours("/home/x/.runelite/anvil/clips/../../x.mp4"));
 		assertFalse(obs.ours("/home/x/.runelite/anvil/clipsX/a.mp4"));
