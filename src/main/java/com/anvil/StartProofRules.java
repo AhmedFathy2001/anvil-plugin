@@ -51,15 +51,11 @@ class StartProofRules {
 				return AnvilPlugin.msg("relogFirst");
 			}
 			var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
-			if (minutes > proof.maxSessionMinutes) {
-				return AnvilPlugin.msg("relogTooLong", describeMinutes(minutes), proof.maxSessionMinutes);
-			}
+			if (minutes > proof.maxSessionMinutes) return AnvilPlugin.msg("relogTooLong", describeMinutes(minutes), proof.maxSessionMinutes);
 		}
 
 		int away = distance(proof, x, y);
-		if (away >= 0 && away > proof.spot.radius) {
-			return AnvilPlugin.msg("goToStart", away, proof.location != null ? proof.location : "the start spot");
-		}
+		if (away >= 0 && away > proof.spot.radius) return AnvilPlugin.msg("goToStart", away, proof.location != null ? proof.location : "the start spot");
 
 		return null;
 	}

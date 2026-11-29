@@ -217,8 +217,7 @@ class ObsClips extends WebSocketListener {
 					if (ours(UiView.str(e, "path"))) got(UiView.str(e, "path"));
 					else say.accept("Clip saved outside Anvil's folder, restart OBS so it saves there");
 				}
-			}
-			else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
+			} else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
 				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.
 				var on = "true".equals(UiView.str(data, "outputActive"));
 				if (w == ws) warn = !on ? "Anvil clips: OBS replay buffer is off" : perWin && noSR ? SR : null;

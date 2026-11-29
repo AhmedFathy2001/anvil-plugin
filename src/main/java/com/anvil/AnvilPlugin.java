@@ -60,6 +60,7 @@ import java.util.concurrent.atomic.*;
 import java.util.function.*;
 import java.util.regex.*;
 import java.util.concurrent.locks.*;
+import net.runelite.client.util.Filepath;
 
 @Slf4j
 @PluginDescriptor(
@@ -351,7 +352,7 @@ public class AnvilPlugin extends Plugin {
 	/** The clip hotkey's last press, until the moments reply says whether it made a clip. */
 	volatile String clipPress;
 	/** Where per-client clips go (Source Record is pointed here): inside the plugin's own folder, on each machine. */
-	net.runelite.client.util.Filepath clipsDir;
+	Filepath clipsDir;
 	// The startup retries and the 30s loop, cancelled explicitly on shutdown.
 	final List<ScheduledFuture<?>> loopTasks = new ArrayList<>();
 
@@ -1234,7 +1235,7 @@ public class AnvilPlugin extends Plugin {
 				};
 				obs.dir = cd.toString();
 				try (var s = cd.walk(2)) {
-					for (var f : (Iterable<net.runelite.client.util.Filepath>) s::iterator)
+					for (var f : (Iterable<Filepath>) s::iterator)
 						if (f.isFile() && now() - f.getLastModifiedTime().toMillis() > 7 * 86_400_000L) f.deleteIfExists();
 				}
 			} catch (Exception e) {
@@ -1947,9 +1948,7 @@ public class AnvilPlugin extends Plugin {
 		}
 		if (id == ScriptID.FRIENDS_UPDATE || id == ScriptID.FRIENDS_CHAT_CHANNEL_REBUILD || id == ScriptID.CLAN_SIDEPANEL_DRAW) {
 			flairNameLists();
-			if (id == ScriptID.CLAN_SIDEPANEL_DRAW) {
-				flairClanTitles();
-			}
+			if (id == ScriptID.CLAN_SIDEPANEL_DRAW) flairClanTitles();
 			return;
 		}
 		if (id == ScriptID.COLLECTION_DRAW_LIST || id == COLLECTION_LOG_SETUP) {
