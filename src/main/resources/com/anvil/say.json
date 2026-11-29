@@ -1,6 +1,10 @@
 {
  "_about": ["Chat and side-panel wording the plugin says, as [key, text] rows: AnvilPlugin.msg(key, args) fills each {} in the text with the next arg, in order. Plain text only, no logic."],
  "rows": [
+  ["clipNoObs", "Clip not saved, OBS isn't reachable"],
+  ["clipNotShown", "Clip skipped, this client isn't showing in OBS"],
+  ["clipOutside", "Clip saved outside Anvil's folder, restart OBS so it saves there"],
+  ["clipObsFailed", "OBS couldn't save the replay buffer (is it running?)"],
   ["clogSyncOff", "Collection log sync is off — turn it on in Configuration → Anvil → Profile sync."],
   ["signInFirst", "Sign in first — open the Anvil panel (the anvil icon on the right) and press \"Sign in with Discord\"."],
   ["clogSyncWait", "Your log was synced less than a minute ago — try again in {}s."],

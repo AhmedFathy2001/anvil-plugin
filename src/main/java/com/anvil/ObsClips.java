@@ -8,6 +8,7 @@ import java.security.*;
 import java.util.*;
 import java.util.function.*;
 import java.util.regex.*;
+import lombok.*;
 import lombok.extern.slf4j.*;
 import net.runelite.client.util.OSType;
 import okhttp3.*;
@@ -24,6 +25,7 @@ import static com.anvil.UiView.str;
  * its own Source Record buffer ({@code me.clipsPerWindow}) or save the main one only while it's live.
  */
 @Slf4j
+@RequiredArgsConstructor
 class ObsClips extends WebSocketListener {
 	/** What TripWarnOverlay shows while clips are on and OBS can't take one; null when fine. */
 	static volatile String warn;
@@ -49,11 +51,6 @@ class ObsClips extends WebSocketListener {
 	/** A chat line for the player (why a clip didn't happen). */
 	volatile Consumer<String> say = s -> {};
 	int left;
-
-	ObsClips(OkHttpClient http, BiConsumer<String, String> saved) {
-		this.http = http;
-		this.saved = saved;
-	}
 
 	/** Executor, every 5s: connect while {@code on} (a failure waits 5s: OBS opened later is found quickly), close when not. */
 	synchronized void tick(boolean on, boolean perWin, String name, String host, int port, String password) {
@@ -99,7 +96,7 @@ class ObsClips extends WebSocketListener {
 	/** Executor, at the clip's saveAt. */
 	synchronized void save(String token) {
 		if (ws == null) {
-			say.accept("Clip not saved, OBS isn't reachable");
+			say.accept(AnvilPlugin.msg("clipNoObs"));
 			return;
 		}
 		var now = AnvilPlugin.now();
@@ -211,7 +208,7 @@ class ObsClips extends WebSocketListener {
 				if (!ok(d)) src = null;
 				if (src == null || "true".equals(str(data, "videoActive"))) ask(w, "SaveReplayBuffer", "a");
 				else {
-					say.accept("Clip skipped, this client isn't showing in OBS");
+					say.accept(AnvilPlugin.msg("clipNotShown"));
 					batch = null;
 				}
 			} else if ("VendorEvent".equals(type)) {
@@ -219,7 +216,7 @@ class ObsClips extends WebSocketListener {
 				var e = UiView.obj(data, "eventData");
 				if (vend && src != null && "source-record".equals(str(data, "vendorName")) && "replay_buffer_saved".equals(str(data, "eventType")) && src.equals(str(e, "source"))) {
 					if (ours(str(e, "path"))) got(str(e, "path"));
-					else say.accept("Clip saved outside Anvil's folder, restart OBS so it saves there");
+					else say.accept(AnvilPlugin.msg("clipOutside"));
 				}
 			} else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
 				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.
@@ -233,7 +230,7 @@ class ObsClips extends WebSocketListener {
 				if (!vend) got(str(data, "savedReplayPath"));
 			} else if ("SaveReplayBuffer".equals(type) && !ok(d)) {
 				batch = null;
-				say.accept("OBS couldn't save the replay buffer (is it running?)");
+				say.accept(AnvilPlugin.msg("clipObsFailed"));
 			}
 		} catch (RuntimeException ignored) {
 		}
