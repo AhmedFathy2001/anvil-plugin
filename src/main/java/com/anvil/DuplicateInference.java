@@ -33,11 +33,9 @@ class DuplicateInference {
 	static String onlyPet(PluginConfigResponse.DropFacts facts, String want, Predicate<PluginConfigResponse.DropFacts.Pet> test) {
 		if (facts == null || facts.pets == null || want.isEmpty()) return null;
 		String found = null;
-		for (var e : facts.pets.entrySet()) {
-			if (e.getValue() != null && test.test(e.getValue())) {
-				if (found != null) return null;
-				found = e.getKey();
-			}
+		for (var e : facts.pets.entrySet()) if (e.getValue() != null && test.test(e.getValue())) {
+			if (found != null) return null;
+			found = e.getKey();
 		}
 		return found;
 	}

@@ -21,9 +21,7 @@ class PushMerge {
 				for (var f : e.getValue().getAsJsonObject().entrySet()) cur.getAsJsonObject().add(f.getKey(), f.getValue());
 			} else {
 				// The push is the addressed board's: another board's rows (tagged) stay as they were.
-				if (cur != null && cur.isJsonArray() && e.getValue().isJsonArray()) {
-					for (var r : cur.getAsJsonArray()) if (r.isJsonObject() && r.getAsJsonObject().has("board")) e.getValue().getAsJsonArray().add(r);
-				}
+				if (cur != null && cur.isJsonArray() && e.getValue().isJsonArray()) for (var r : cur.getAsJsonArray()) if (r.isJsonObject() && r.getAsJsonObject().has("board")) e.getValue().getAsJsonArray().add(r);
 				out.add(e.getKey(), e.getValue());
 			}
 		}
@@ -31,13 +29,11 @@ class PushMerge {
 		for (var e : out.entrySet()) {
 			// The tracked lists carry tileId/currentAmount, the count list ({@code tiles}) t/have.
 			var counts = e.getKey().equals("tiles");
-			if ((counts || e.getKey().startsWith("tracked")) && e.getValue().isJsonArray()) {
-				for (var row : e.getValue().getAsJsonArray()) {
-					var r = row.isJsonObject() ? row.getAsJsonObject() : null;
-					var id = r == null ? null : r.get(counts ? "t" : "tileId");
-					var tile = id == null ? null : id.getAsString();
-					if (tile != null && c.has(tile)) r.add(counts ? "have" : "currentAmount", c.get(tile));
-				}
+			if ((counts || e.getKey().startsWith("tracked")) && e.getValue().isJsonArray()) for (var row : e.getValue().getAsJsonArray()) {
+				var r = row.isJsonObject() ? row.getAsJsonObject() : null;
+				var id = r == null ? null : r.get(counts ? "t" : "tileId");
+				var tile = id == null ? null : id.getAsString();
+				if (tile != null && c.has(tile)) r.add(counts ? "have" : "currentAmount", c.get(tile));
 			}
 		}
 		return out;

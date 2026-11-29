@@ -119,12 +119,8 @@ class StartProofRules {
 	 */
 	static String describeWindow(StartProof proof, long nowMs) {
 		if (proof == null || proof.windowEndsAt == null || proof.windowEndsAt.isEmpty()) return null;
-		try {
-			var minutes = (java.time.Instant.parse(proof.windowEndsAt).toEpochMilli() - nowMs) / 60_000L;
-			return minutes <= 0 ? null : describeMinutes(minutes);
-		} catch (java.time.format.DateTimeParseException e) {
-			return null;
-		}
+		var minutes = (Ui.utcMillis(proof.windowEndsAt) - nowMs) / 60_000L; // unreadable: -1, so past
+		return minutes <= 0 ? null : describeMinutes(minutes);
 	}
 
 	/** "12 min" / "2h 05m" — a session age a player reads at a glance. */

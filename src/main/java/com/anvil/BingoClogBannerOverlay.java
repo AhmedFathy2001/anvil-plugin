@@ -239,9 +239,7 @@ public class BingoClogBannerOverlay extends Overlay {
 			lines = new ArrayList<>(lines.subList(0, maxLines - 1));
 			lines.add(tail.toString());
 		}
-		for (int i = 0; i < lines.size(); i++) {
-			if (fm.stringWidth(lines.get(i)) > maxWidth) lines.set(i, truncate(lines.get(i), fm, maxWidth));
-		}
+		for (int i = 0; i < lines.size(); i++) if (fm.stringWidth(lines.get(i)) > maxWidth) lines.set(i, truncate(lines.get(i), fm, maxWidth));
 		return lines;
 	}
 

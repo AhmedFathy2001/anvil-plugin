@@ -78,9 +78,7 @@ class NotifyFacts {
 			char c = i < p.length() ? p.charAt(i) : 0;
 			if (c == '#' && Character.isDigit(s.charAt(j))) {
 				long v = 0;
-				for (; j < s.length() && (Character.isDigit(s.charAt(j)) || s.charAt(j) == ','); j++) {
-					if (s.charAt(j) != ',') v = Math.min(v * 10 + s.charAt(j) - '0', 1L << 40);
-				}
+				for (; j < s.length() && (Character.isDigit(s.charAt(j)) || s.charAt(j) == ','); j++) if (s.charAt(j) != ',') v = Math.min(v * 10 + s.charAt(j) - '0', 1L << 40);
 				n = v;
 				i++;
 			} else if (c == '*') {

@@ -575,11 +575,9 @@ class UiView extends JPanel {
 	}
 
 	static void inheritTip(Container parent, String tip) {
-		for (var child : parent.getComponents()) {
-			if (child instanceof JComponent && ((JComponent) child).getToolTipText() == null) {
-				((JComponent) child).setToolTipText(tip);
-				inheritTip((JComponent) child, tip);
-			}
+		for (var child : parent.getComponents()) if (child instanceof JComponent && ((JComponent) child).getToolTipText() == null) {
+			((JComponent) child).setToolTipText(tip);
+			inheritTip((JComponent) child, tip);
 		}
 	}
 
@@ -1680,11 +1678,9 @@ class UiView extends JPanel {
 		}
 		if (skills != null) {
 			var lower = name.toLowerCase(Locale.ROOT);
-			for (var s : Skill.values()) {
-				if (lower.contains(s.getName().toLowerCase(Locale.ROOT))) {
-					l.setIcon(new ImageIcon(skills.getSkillImage(s, true)));
-					return true;
-				}
+			for (var s : Skill.values()) if (lower.contains(s.getName().toLowerCase(Locale.ROOT))) {
+				l.setIcon(new ImageIcon(skills.getSkillImage(s, true)));
+				return true;
 			}
 		}
 		return false;

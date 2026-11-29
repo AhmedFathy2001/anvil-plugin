@@ -112,9 +112,7 @@ class TimedClearParser {
 	 */
 	static boolean clearBelongsElsewhere(Iterable<String> nearbyLines, String activity) {
 		if (norm(activity).contains("tzhaar-ket-rak")) return false;
-		for (var line : nearbyLines) {
-			if (line != null && line.toLowerCase(Locale.ROOT).contains("your completion count for tzhaar-ket-rak" /* KET_RAK_CLEAR */)) return true;
-		}
+		for (var line : nearbyLines) if (line != null && line.toLowerCase(Locale.ROOT).contains("your completion count for tzhaar-ket-rak" /* KET_RAK_CLEAR */)) return true;
 		return false;
 	}
 
@@ -156,11 +154,9 @@ class TimedClearParser {
 	static String[] trialTileTarget(String activity) {
 		var a = norm(activity);
 		if (a.isEmpty()) return null;
-		for (String r : TRIAL_RANKS) {
-			if (a.endsWith(" " + r)) {
-				var course = TRAILING_NON_LETTERS.matcher(a.substring(0, a.length() - r.length())).replaceFirst("");
-				for (var c : TRIAL_COURSES) if (course.endsWith(c)) return new String[]{ c, r };
-			}
+		for (String r : TRIAL_RANKS) if (a.endsWith(" " + r)) {
+			var course = TRAILING_NON_LETTERS.matcher(a.substring(0, a.length() - r.length())).replaceFirst("");
+			for (var c : TRIAL_COURSES) if (course.endsWith(c)) return new String[]{ c, r };
 		}
 		return null;
 	}

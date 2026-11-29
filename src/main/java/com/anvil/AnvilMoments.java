@@ -177,9 +177,7 @@ class AnvilMoments {
 	synchronized void restore(List<Moment> saved, long now, long maxAgeMs) {
 		if (saved == null) return;
 		var merged = new LinkedHashMap<String, Moment>();
-		for (var m : saved) {
-			if (m != null && m.key != null && !m.key.isEmpty() && m.kind != null && now - m.at <= maxAgeMs) merged.put(m.key, m);
-		}
+		for (var m : saved) if (m != null && m.key != null && !m.key.isEmpty() && m.kind != null && now - m.at <= maxAgeMs) merged.put(m.key, m);
 		merged.putAll(pending);
 		pending.clear();
 		pending.putAll(merged);

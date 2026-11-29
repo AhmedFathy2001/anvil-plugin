@@ -172,9 +172,7 @@ class RuleEngine {
 		var t = table;
 		if (t == null) return out;
 		var byRule = new IdentityHashMap<KillRule, Integer>();
-		for (var e : moved.entrySet()) {
-			for (var r : t.kills.getOrDefault(e.getKey().toLowerCase(Locale.ROOT), List.of())) byRule.merge(r, e.getValue(), Math::max);
-		}
+		for (var e : moved.entrySet()) for (var r : t.kills.getOrDefault(e.getKey().toLowerCase(Locale.ROOT), List.of())) byRule.merge(r, e.getValue(), Math::max);
 		var any = false;
 		for (var e : byRule.entrySet()) {
 			var r = e.getKey();
@@ -487,20 +485,16 @@ class RuleEngine {
 		var lines = new ArrayList<String>();
 		var t = table;
 		if (t == null || reply == null) return lines;
-		if (reply.has("credits")) {
-			for (var el : reply.getAsJsonArray("credits")) {
-				var c = el.getAsJsonObject();
-				// A refused credit's count isn't the tile's: the next config's table says what is.
-				if (c.has("ok") && !c.get("ok").getAsBoolean()) continue;
-				int id = c.get("t").getAsInt();
-				var have = c.get("have").getAsLong();
-				var of = c.get("of").getAsLong();
-				for (var r : all(t)) {
-					if (r.t == id && r.of > 0) {
-						r.have = have;
-						r.of = of;
-					}
-				}
+		if (reply.has("credits")) for (var el : reply.getAsJsonArray("credits")) {
+			var c = el.getAsJsonObject();
+			// A refused credit's count isn't the tile's: the next config's table says what is.
+			if (c.has("ok") && !c.get("ok").getAsBoolean()) continue;
+			int id = c.get("t").getAsInt();
+			var have = c.get("have").getAsLong();
+			var of = c.get("of").getAsLong();
+			for (var r : all(t)) if (r.t == id && r.of > 0) {
+				r.have = have;
+				r.of = of;
 			}
 		}
 		if (reply.has("notes")) reply.getAsJsonArray("notes").forEach(n -> lines.add(n.getAsString()));
@@ -546,9 +540,7 @@ class RuleEngine {
 
 	static boolean valueSourceOk(List<String> sources, String source, String kind) {
 		if (empty(sources)) return true;
-		for (var s : sources) {
-			if (s != null && (s.equalsIgnoreCase("PvP") ? "pvp".equals(kind) : s.equalsIgnoreCase(source))) return true;
-		}
+		for (var s : sources) if (s != null && (s.equalsIgnoreCase("PvP") ? "pvp".equals(kind) : s.equalsIgnoreCase(source))) return true;
 		return false;
 	}
 

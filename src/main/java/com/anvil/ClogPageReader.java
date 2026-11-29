@@ -78,9 +78,7 @@ class ClogPageReader {
 		// Two passes so the arrays are exactly sized — a page is at most a few dozen items, and this
 		// avoids both an ArrayList's boxing and a grow-and-copy on every redraw.
 		int found = 0;
-		for (var cell : cells) {
-			if (isObtained(cell)) found++;
-		}
+		for (var cell : cells) if (isObtained(cell)) found++;
 		// The log's own count is the authority. Disagreeing means we misread the page (or Jagex
 		// changed the drawing); either way, committing it would corrupt a synced log.
 		if (found != obtained) return null;

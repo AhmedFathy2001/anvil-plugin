@@ -48,9 +48,7 @@ public class LevelRules {
 
 	/** The highest level crossed ({@code prev < L <= now}) that either set wants, or 0. */
 	static int skillMilestone(int prev, int now, Sets s) {
-		for (int l = now; l > prev; l--) {
-			if ((s.clan != null && s.clan.matchesSkill(l)) || (s.personal != null && s.personal.matchesSkill(l))) return l;
-		}
+		for (int l = now; l > prev; l--) if ((s.clan != null && s.clan.matchesSkill(l)) || (s.personal != null && s.personal.matchesSkill(l))) return l;
 		return 0;
 	}
 

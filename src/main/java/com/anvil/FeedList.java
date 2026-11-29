@@ -348,11 +348,9 @@ class FeedList extends JPanel {
 
 	/** Lines arrived for these lists: a channel segment that names one, and isn't open, counts them. */
 	void bump(Set<String> feeds, int count) {
-		for (var g : segs) {
-			if (!g.on && feeds.contains(g.feed)) {
-				g.n += count;
-				g.repaint();
-			}
+		for (var g : segs) if (!g.on && feeds.contains(g.feed)) {
+			g.n += count;
+			g.repaint();
 		}
 	}
 
@@ -434,9 +432,7 @@ class FeedList extends JPanel {
 
 	void slideVisible() {
 		if (!list.isShowing() || !GradientLabel.animate || !GradientLabel.active) return;
-		for (int i = max(0, list.getFirstVisibleIndex()), last = list.getLastVisibleIndex(); i >= 0 && i <= last && i < model.getSize(); i++) {
-			if (moves(model.getElementAt(i))) repaintRow(i);
-		}
+		for (int i = max(0, list.getFirstVisibleIndex()), last = list.getLastVisibleIndex(); i >= 0 && i <= last && i < model.getSize(); i++) if (moves(model.getElementAt(i))) repaintRow(i);
 	}
 
 	void repaintRow(int i) {

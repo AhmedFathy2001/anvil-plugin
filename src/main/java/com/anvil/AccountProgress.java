@@ -78,14 +78,10 @@ class AccountProgress {
 		int[] diaries = new int[DIARY_KEYS.length];
 		int diaryTotal = 0;
 		// One region's four tiers, as a mask: easy 1, medium 2, hard 4, elite 8 — the site's numbering.
-		for (int region = 0; region < masks.length; region++) {
-			for (int tier = 0; tier < diaries.length; tier++) {
-				if (client.getVarbitValue(DIARY_VARBITS[region][tier]) > 0) {
-					masks[region] |= 1 << tier;
-					diaries[tier]++;
-					diaryTotal++;
-				}
-			}
+		for (int region = 0; region < masks.length; region++) for (int tier = 0; tier < diaries.length; tier++) if (client.getVarbitValue(DIARY_VARBITS[region][tier]) > 0) {
+			masks[region] |= 1 << tier;
+			diaries[tier]++;
+			diaryTotal++;
 		}
 		if (questPoints <= 0 && caPoints <= 0 && diaryTotal <= 0) return out;
 

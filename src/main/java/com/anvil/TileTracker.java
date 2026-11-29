@@ -316,9 +316,7 @@ public class TileTracker {
 
 	/** Asked from the client thread on every credited kill, so read off the snapshot, lock-free. */
 	boolean tracks(int tileId) {
-		for (var w : drawn) {
-			if (w.tileId == tileId) return true;
-		}
+		for (var w : drawn) if (w.tileId == tileId) return true;
 		return false;
 	}
 

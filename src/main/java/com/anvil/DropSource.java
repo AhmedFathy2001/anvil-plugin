@@ -60,10 +60,8 @@ class DropSource {
 		// The observed source is then the best guess there is, which is where we started.
 		if (pet == null || pet.sources == null || pet.sources.isEmpty()) return pet == null ? observed : null;
 		var sources = pet.sources;
-		if (observed != null && !observed.trim().isEmpty()) {
-			for (var candidate : sources) {
-				if (candidate.equalsIgnoreCase(observed.trim())) return candidate;
-			}
+		if (observed != null && !observed.trim().isEmpty()) for (var candidate : sources) {
+			if (candidate.equalsIgnoreCase(observed.trim())) return candidate;
 		}
 		if (sources.size() == 1) return sources.get(0);
 		String best = null;

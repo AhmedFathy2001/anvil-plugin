@@ -27,11 +27,9 @@ class AccountOptOut {
 
 	static AccountOptOut parse(String raw) {
 		var out = new LinkedHashSet<String>();
-		if (raw != null) {
-			for (var part : raw.split(",")) {
-				var p = part.trim();
-				if (!p.isEmpty()) out.add(p);
-			}
+		if (raw != null) for (var part : raw.split(",")) {
+			var p = part.trim();
+			if (!p.isEmpty()) out.add(p);
 		}
 		return new AccountOptOut(out);
 	}

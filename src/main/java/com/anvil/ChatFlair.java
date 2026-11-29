@@ -535,9 +535,7 @@ class ChatFlair {
 
 	/** Another shown widget on row {@code at}'s line, to its left (left = true) or right. */
 	static boolean beside(int at, int n, int[] ax, int[] ay, boolean[] shown, boolean left) {
-		for (int j = 0; j < n; j++) {
-			if (j != at && shown[j] && ay[j] == ay[at] && (left ? ax[j] < ax[at] : ax[j] > ax[at])) return true;
-		}
+		for (int j = 0; j < n; j++) if (j != at && shown[j] && ay[j] == ay[at] && (left ? ax[j] < ax[at] : ax[j] > ax[at])) return true;
 		return false;
 	}
 
@@ -709,9 +707,7 @@ class ChatFlair {
 		var text = shown(raw).text;
 		for (int from = 0; from < text.length(); from++) {
 			if (from > 0 && nameChar(text.charAt(from - 1))) continue;
-			for (int to = min(text.length(), from + MAX_NAME_LENGTH); to > from; to--) {
-				if ((to == text.length() || !nameChar(text.charAt(to))) && movingName(text.substring(from, to))) return true;
-			}
+			for (int to = min(text.length(), from + MAX_NAME_LENGTH); to > from; to--) if ((to == text.length() || !nameChar(text.charAt(to))) && movingName(text.substring(from, to))) return true;
 		}
 		return false;
 	}

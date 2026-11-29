@@ -29,8 +29,7 @@ class ChatPatterns {
 
 	static class Entry {
 		String key;
-		String description;
-		List<String> types;
+		// The catalog's "description" and "types" are for people reading it; nothing here reads them.
 		String input;
 		String match;
 		String regex;
@@ -173,20 +172,18 @@ class ChatPatterns {
 		var next = new HashMap<String, Pattern>();
 		var hints = new HashMap<String, String>();
 		var rejected = new ArrayList<String>();
-		if (list != null) {
-			for (var o : list) {
-				if (o == null || o.key == null || o.regex == null) continue;
-				var e = entries.get(o.key);
-				if (e == null) {
-					rejected.add(o.key + ": unknown key");
-					continue;
-				}
-				try {
-					next.put(o.key, vet(e, o.regex));
-					if (o.hint != null && !o.hint.isEmpty()) hints.put(o.key, o.hint);
-				} catch (IllegalArgumentException ex) {
-					rejected.add(o.key + ": " + ex.getMessage());
-				}
+		if (list != null) for (var o : list) {
+			if (o == null || o.key == null || o.regex == null) continue;
+			var e = entries.get(o.key);
+			if (e == null) {
+				rejected.add(o.key + ": unknown key");
+				continue;
+			}
+			try {
+				next.put(o.key, vet(e, o.regex));
+				if (o.hint != null && !o.hint.isEmpty()) hints.put(o.key, o.hint);
+			} catch (IllegalArgumentException ex) {
+				rejected.add(o.key + ": " + ex.getMessage());
 			}
 		}
 		live = new Live(next, hints);
@@ -217,11 +214,9 @@ class ChatPatterns {
 		}
 		// Stress inputs: every sample, each also four times over, then 500 a's and 500 spaces and a "!".
 		var inputs = new ArrayList<String>();
-		if (e.samples != null) {
-			for (var s : e.samples) {
-				inputs.add(s.line);
-				inputs.add(s.line.repeat(4));
-			}
+		if (e.samples != null) for (var s : e.samples) {
+			inputs.add(s.line);
+			inputs.add(s.line.repeat(4));
 		}
 		inputs.add("a".repeat(MAX_LENGTH));
 		inputs.add(" ".repeat(MAX_LENGTH) + "!");
@@ -237,11 +232,9 @@ class ChatPatterns {
 
 	static int flagsOf(Entry e) {
 		int f = 0;
-		if (e.flags != null) {
-			for (var s : e.flags) {
-				if ("CASE_INSENSITIVE".equals(s)) f |= Pattern.CASE_INSENSITIVE;
-				else if ("DOTALL".equals(s)) f |= Pattern.DOTALL;
-			}
+		if (e.flags != null) for (var s : e.flags) {
+			if ("CASE_INSENSITIVE".equals(s)) f |= Pattern.CASE_INSENSITIVE;
+			else if ("DOTALL".equals(s)) f |= Pattern.DOTALL;
 		}
 		return f;
 	}
