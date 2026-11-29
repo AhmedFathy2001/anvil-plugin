@@ -7778,7 +7778,9 @@ public class AnvilPlugin extends Plugin {
 				var what = UiView.str(c, "label");
 				if (!me && t != null && what != null) sendChatMessage("Anvil: clipping: " + what);
 				mine |= me;
-				later(() -> obs.save(t), max(0, c.get("saveAt").getAsLong() - now()));
+				// RuneLite's shared scheduler, not ours: the save is one socket message and must land on time,
+				// never queued behind a slow upload (the buffer only holds the last 20 seconds).
+				sharedExecutor.schedule(() -> { if (execLive()) obs.save(t); }, max(0, c.get("saveAt").getAsLong() - now()), TimeUnit.MILLISECONDS);
 			}
 			// The hotkey's press went up in this batch and made no clip of its own: the site says why.
 			if (k != null && batch.stream().anyMatch(m -> k.equals(m.key))) {
@@ -7852,11 +7854,14 @@ public class AnvilPlugin extends Plugin {
 			if (e[0] == null || e[1] == null) return;
 			huntShots.remove(itemId);
 		}
-		try {
-			apiClient.postProof((String) e[1], (byte[]) e[0], new JsonObject());
-		} catch (IOException x) {
-			log.debug("Hunt screenshot not sent: {}", x.getMessage());
-		}
+		// On the upload pool: a slow upload must not hold the executor (a clip's save once waited 40s behind one).
+		apiClient.interactiveExecutor().execute(() -> {
+			try {
+				apiClient.postProof((String) e[1], (byte[]) e[0], new JsonObject());
+			} catch (IOException x) {
+				log.debug("Hunt screenshot not sent: {}", x.getMessage());
+			}
+		});
 	}
 
 	/** Persist the per-event counters to the config store so a restart resumes them. Call under counterLock. */
