@@ -23,20 +23,15 @@ class GradientLabel extends JLabel {
 	static final Set<GradientLabel> MOVING = Collections.newSetFromMap(new WeakHashMap<>());
 	/** The player's "Animated names" setting: off, a moving gradient holds still. */
 	@Setter static volatile boolean animate = true;
-	static final Timer TICK = new Timer(40, e -> { if (animate && clientActive()) MOVING.forEach(l -> { if (l.isShowing()) l.repaint(); }); });
-
 	/**
 	 * Whether the client window is in front. WINDOW focus on purpose: RuneLite's FocusChanged follows
 	 * the game canvas, so clicking the side panel would pause the panel's own gradients. Behind
 	 * another app or minimised, moving names hold still to spare weak PCs; the phase stays on the
-	 * wall clock, so on refocus they pick up where they'd be with no reset.
+	 * wall clock, so on refocus they pick up where they'd be with no reset. A field read, asked several
+	 * times a frame from the client thread: kept by window events.
 	 */
-	static boolean clientActive() {
-		// A field read, asked several times a frame from the client thread: kept by window events.
-		return active;
-	}
-
 	static volatile boolean active = true;
+	static final Timer TICK = new Timer(40, e -> { if (animate && active) MOVING.forEach(l -> { if (l.isShowing()) l.repaint(); }); });
 	static Window watched;
 	/** Follows the client window coming to the front and going behind (listening only, no input). */
 	static final WindowAdapter FRONT = new WindowAdapter() {
