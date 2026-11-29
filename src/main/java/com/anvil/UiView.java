@@ -1453,19 +1453,23 @@ class UiView extends JPanel {
 			}
 
 			void show(MouseEvent e) {
-				if (!e.isPopupTrigger()) return;
-				var menu = new JPopupMenu();
-				for (var el : items) {
-					var item = el.getAsJsonObject();
-					var mi = new JMenuItem(plainText(str(item, "label")));
-					var on = obj(item, "on");
-					if (on != null) mi.addActionListener(ev -> act(on));
-					else mi.setEnabled(false);
-					menu.add(mi);
-				}
-				menu.show(e.getComponent(), e.getX(), e.getY());
+				if (e.isPopupTrigger()) popup(items, UiView.this::act).show(e.getComponent(), e.getX(), e.getY());
 			}
 		});
+	}
+
+	/** A right-click menu of {label, on} rows, each running its {@code on}; a row without one is greyed out. */
+	static JPopupMenu popup(JsonArray items, Consumer<JsonObject> run) {
+		var menu = new JPopupMenu();
+		for (var el : items) {
+			var item = el.getAsJsonObject();
+			var mi = new JMenuItem(plainText(str(item, "label")));
+			var on = obj(item, "on");
+			if (on != null) mi.addActionListener(ev -> run.accept(on));
+			else mi.setEnabled(false);
+			menu.add(mi);
+		}
+		return menu;
 	}
 
 	/**

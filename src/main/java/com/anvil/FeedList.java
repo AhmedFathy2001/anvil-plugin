@@ -625,17 +625,7 @@ class FeedList extends JPanel {
 			if (!e.isPopupTrigger()) return false;
 			int i = rowAt(e);
 			var rows = i < 0 ? null : arr(model.getElementAt(i), "menu");
-			if (rows == null) return true;
-			var menu = new JPopupMenu();
-			for (var el : rows) {
-				var item = el.getAsJsonObject();
-				var mi = new JMenuItem(plainText(str(item, "label")));
-				var on = obj(item, "on");
-				if (on == null) mi.setEnabled(false);
-				else mi.addActionListener(ev -> quietly(on, null));
-				menu.add(mi);
-			}
-			menu.show(list, e.getX(), e.getY());
+			if (rows != null) UiView.popup(rows, on -> quietly(on, null)).show(list, e.getX(), e.getY());
 			return true;
 		}
 
