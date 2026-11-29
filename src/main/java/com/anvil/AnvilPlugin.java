@@ -8048,6 +8048,8 @@ public class AnvilPlugin extends Plugin {
 		// pvp tiles on the board or not. Tile credit + notify keep their own gates.
 		if (inDangerousPvp()) bumpEventCounter(() -> ctr[3]++);
 		creditPvpKillTiles(name);
+		// Clip-only on the site (lib/clipRules pkCandidates): the victim rides as the source.
+		if (momentsEnabled()) moment(new Moment("pk", null, null, 1, null, name, "player", null, now, AnvilMoments.keyFor("pk", name, null, now)));
 		var me = me();
 		// The kills channel. The kill is already attributed to us (damage within the window); the
 		// screenshot + network send are deferred.
