@@ -4,13 +4,12 @@ import static java.lang.Math.*;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.ui.*;
+import net.runelite.client.util.ImageUtil;
 import net.runelite.client.ui.overlay.*;
 
-import javax.imageio.*;
 import javax.inject.Inject;
 import java.awt.*;
 import java.awt.image.*;
-import java.io.*;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.*;
@@ -59,20 +58,12 @@ public class BingoClogBannerOverlay extends Overlay {
 		setPosition(OverlayPosition.TOP_CENTER);
 		setPriority(OverlayPriority.HIGHEST);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
-		background = loadBackground();
+		background = ImageUtil.loadImageResource(getClass(), "/com/anvil/clog_banner.png");
 		headerFont = FontManager.getRunescapeBoldFont().deriveFont(16f /* FONT_PX */);
 		// Detail lines use the natively-smaller RS bitmap (the XP-counter/minimap face) at its own
 		// crisp size — the standard chat font read too large on the small panel. No deriveFont: scaling
 		// a bitmap font off its native grid pixelates (see the wrap-not-shrink note above).
 		bodyFont = FontManager.getRunescapeSmallFont();
-	}
-
-	static BufferedImage loadBackground() {
-		try (var in = BingoClogBannerOverlay.class.getResourceAsStream("/com/anvil/clog_banner.png")) {
-			return in == null ? null : ImageIO.read(in);
-		} catch (IOException e) {
-			return null;
-		}
 	}
 
 	/** Backwards-compatible entry point used by the existing drop call site. */
