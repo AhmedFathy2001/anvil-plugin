@@ -7776,10 +7776,19 @@ public class AnvilPlugin extends Plugin {
 				mine |= k != null && k.equals(UiView.str(c, "key"));
 				later(() -> obs.save(t), max(0, c.get("saveAt").getAsLong() - now()));
 			}
-			// The hotkey's press went up in this batch and made no clip of its own.
+			// The hotkey's press went up in this batch and made no clip of its own: the site says why.
 			if (k != null && batch.stream().anyMatch(m -> k.equals(m.key))) {
 				clipPress = null;
-				if (!mine) sendChatMessage(WARN, "Anvil: no new clip (one was just made, or the 6 per 10 minutes limit is reached)");
+				String why = null;
+				int wait = 0;
+				if (o.has("clipSkips")) for (var el : o.getAsJsonArray("clipSkips")) {
+					var c = el.getAsJsonObject();
+					if (!k.equals(UiView.str(c, "key"))) continue;
+					why = UiView.str(c, "why");
+					wait = c.has("retryIn") ? c.get("retryIn").getAsInt() : 0;
+				}
+				if (!mine) sendChatMessage(WARN, "joined".equals(why) ? "Anvil: added to the clip you just made"
+					: "limit".equals(why) ? "Anvil: clip limit reached, try again in " + max(1, (wait + 59) / 60) + " min" : "Anvil: no new clip");
 			}
 		} catch (RuntimeException ignored) {
 		}

@@ -118,7 +118,7 @@ class ObsClips extends WebSocketListener {
 	void filter(WebSocket w, String s) {
 		src = s;
 		if (!perWin || noSR) return;
-		var set = BingoApiClient.obj("replay_buffer", true, "replay_duration", 30, "record_mode", 0, "stream_mode", 0);
+		var set = BingoApiClient.obj("replay_buffer", true, "replay_duration", 20, "record_mode", 0, "stream_mode", 0);
 		// One folder per character: clips/<name>.
 		var who = name == null ? null : name.replace('\u00a0', ' ');
 		if (dir != null && who != null && mk != null) {
