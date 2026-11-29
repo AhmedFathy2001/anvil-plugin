@@ -1,6 +1,7 @@
 package com.anvil;
 
 import static java.lang.Math.*;
+import static java.awt.RenderingHints.*;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.ui.*;
@@ -142,9 +143,9 @@ public class BingoClogBannerOverlay extends Overlay {
 		}
 		lastFrame = now;
 		g2.translate(round(ox), round(oy));
-		g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-		g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
-		g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
+		g2.setRenderingHint(KEY_INTERPOLATION, VALUE_INTERPOLATION_BILINEAR);
+		g2.setRenderingHint(KEY_TEXT_ANTIALIASING, VALUE_TEXT_ANTIALIAS_OFF);
+		g2.setRenderingHint(KEY_FRACTIONALMETRICS, VALUE_FRACTIONALMETRICS_OFF);
 
 		if (line) {
 			// Opening/closing line: a plain strip in the banner's interior tone (not the bg, no text).

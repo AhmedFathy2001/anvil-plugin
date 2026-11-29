@@ -2,6 +2,7 @@ package com.anvil;
 
 import static java.lang.Math.*;
 import lombok.*;
+import com.anvil.PluginConfigResponse.StartProof;
 
 /**
  * The client-side half of the STARTING SHOT rule (site lib/startProof).
@@ -29,7 +30,7 @@ class StartProofRules {
 	 * Squares from the drawn spot, the way OSRS measures "within N squares" — the longer axis, not
 	 * the diagonal. -1 when there is nothing to measure (no pin, or no position to compare).
 	 */
-	static int distance(PluginConfigResponse.StartProof proof, Integer x, Integer y) {
+	static int distance(StartProof proof, Integer x, Integer y) {
 		if (proof == null || proof.spot == null || x == null || y == null) return -1;
 		return max(abs(x - proof.spot.x), abs(y - proof.spot.y));
 	}
@@ -41,7 +42,7 @@ class StartProofRules {
 	 * no coordinates, and a client that can't read its own position skips the distance test. The
 	 * rule only ever blocks on something we positively know is wrong.
 	 */
-	static String blockReason(PluginConfigResponse.StartProof proof, long sessionLoginAtMs, long nowMs, Integer x, Integer y) {
+	static String blockReason(StartProof proof, long sessionLoginAtMs, long nowMs, Integer x, Integer y) {
 		if (proof == null) return null;
 
 		if (proof.maxSessionMinutes > 0) {
@@ -67,7 +68,7 @@ class StartProofRules {
 	 * host asks) a known, fresh session. {@code stillTicks} is how long the player has stood on this
 	 * square; a moment's pause keeps the frame from catching them mid-run or mid-teleport.
 	 */
-	static boolean autoReady(PluginConfigResponse.StartProof proof, long sessionLoginAtMs, long nowMs,
+	static boolean autoReady(StartProof proof, long sessionLoginAtMs, long nowMs,
 		Integer x, Integer y, int stillTicks) {
 		return proof != null && proof.spot != null && x != null && y != null && stillTicks >= AUTO_STILL_TICKS && blockReason(proof, sessionLoginAtMs, nowMs, x, y) == null;
 	}
@@ -90,7 +91,7 @@ class StartProofRules {
 	 * The session-age requirement as the card shows it, or null when the host isn't asking. Same
 	 * thresholds as {@link #blockReason}, so the card going green means the button won't refuse.
 	 */
-	static Check sessionCheck(PluginConfigResponse.StartProof proof, long sessionLoginAtMs, long nowMs) {
+	static Check sessionCheck(StartProof proof, long sessionLoginAtMs, long nowMs) {
 		if (proof == null || proof.maxSessionMinutes <= 0) return null;
 		if (sessionLoginAtMs == UNKNOWN_LOGIN) return new Check(Check.State.BAD, "Log out and back in (then under " + proof.maxSessionMinutes + " min)");
 		var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
@@ -102,7 +103,7 @@ class StartProofRules {
 	}
 
 	/** The position requirement as the card shows it, or null when the spot has no pin to measure from. */
-	static Check positionCheck(PluginConfigResponse.StartProof proof, Integer x, Integer y) {
+	static Check positionCheck(StartProof proof, Integer x, Integer y) {
 		if (proof == null || proof.spot == null) return null;
 		int away = distance(proof, x, y);
 		if (away < 0) return new Check(Check.State.UNKNOWN, "Position unknown until you're logged in");
@@ -116,7 +117,7 @@ class StartProofRules {
 	 * stamp). The window closing is not a failure state: the ask simply expires, so this reads as a
 	 * countdown rather than a threat.
 	 */
-	static String describeWindow(PluginConfigResponse.StartProof proof, long nowMs) {
+	static String describeWindow(StartProof proof, long nowMs) {
 		if (proof == null || proof.windowEndsAt == null || proof.windowEndsAt.isEmpty()) return null;
 		try {
 			var minutes = (java.time.Instant.parse(proof.windowEndsAt).toEpochMilli() - nowMs) / 60_000L;
