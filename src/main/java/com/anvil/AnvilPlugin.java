@@ -8086,6 +8086,13 @@ public class AnvilPlugin extends Plugin {
 			ownDeath();
 			return;
 		}
+		// A clanmate or friend dying near us: clip-only on the site, and NO name goes up (nothing about
+		// other players leaves the client). Keyed per minute, so a wipe is one report.
+		if (actor instanceof Player && momentsEnabled() && (((Player) actor).isClanMember() || ((Player) actor).isFriend())) {
+			var t = now();
+			moments.record(new Moment("ally", null, null, 1, null, null, ((Player) actor).isFriend() ? "friend" : "clan", null, t, "ally|" + t / 60_000));
+			scheduleMomentPush(1_000);
+		}
 
 		// A player we damaged dying → our PvP kill. ActorDeath fires on the tick the death
 		// animation starts (target at 0 HP) — the moment we want the screenshot, and a reliable
