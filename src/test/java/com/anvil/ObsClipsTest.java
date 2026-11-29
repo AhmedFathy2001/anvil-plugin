@@ -114,18 +114,22 @@ public class ObsClipsTest
 	{
 		List<String> sent = new ArrayList<>(), got = new ArrayList<>();
 		ObsClips obs = identified(sent, got, true);
-		String f = sent.get(sent.size() - 1);
+		String f = sent.get(sent.size() - 2);
+		assertTrue(sent.get(sent.size() - 1).contains("SetSourceFilterSettings"));
 		assertTrue(f, f.contains("CreateSourceFilter") && f.contains("\"sourceName\":\"RL\"") && f.contains("source_record_filter") && f.contains("\"replay_buffer\":true"));
 		obs.onMessage(obs.ws, res("CreateSourceFilter", "a", false, "{}").replace("605", "601"));
 		assertFalse("already there is fine", obs.noSR);
+		obs.dir = "/clips";
 		obs.save("t");
 		String v = sent.get(sent.size() - 1);
 		assertTrue(v, v.contains("CallVendorRequest") && v.contains("\"vendorName\":\"source-record\"") && v.contains("\"requestType\":\"replay_buffer_save\"") && v.contains("{\"source\":\"RL\",\"filter\":\"Anvil clips\"}"));
 		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferSaved\",\"eventData\":{\"savedReplayPath\":\"/main.mp4\"}}}");
 		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"VendorEvent\",\"eventData\":{\"vendorName\":\"source-record\",\"eventType\":\"replay_buffer_saved\",\"eventData\":{\"path\":\"/other.mp4\",\"filter\":\"Anvil clips\",\"source\":\"Game\"}}}}");
 		assertEquals(List.of(), got);
-		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"VendorEvent\",\"eventData\":{\"vendorName\":\"source-record\",\"eventType\":\"replay_buffer_saved\",\"eventData\":{\"path\":\"/rl.mp4\",\"filter\":\"Anvil clips\",\"source\":\"RL\"}}}}");
-		assertEquals(List.of("/rl.mp4|t"), got);
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"VendorEvent\",\"eventData\":{\"vendorName\":\"source-record\",\"eventType\":\"replay_buffer_saved\",\"eventData\":{\"path\":\"/elsewhere/rl.mp4\",\"filter\":\"Anvil clips\",\"source\":\"RL\"}}}}");
+		assertEquals("outside our folder: not taken", List.of(), got);
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"VendorEvent\",\"eventData\":{\"vendorName\":\"source-record\",\"eventType\":\"replay_buffer_saved\",\"eventData\":{\"path\":\"/clips/Bob/rl.mp4\",\"filter\":\"Anvil clips\",\"source\":\"RL\"}}}}");
+		assertEquals(List.of("/clips/Bob/rl.mp4|t"), got);
 
 		// A failed vendor request falls back to the main buffer, checked live first.
 		obs.batch = null;
@@ -186,5 +190,29 @@ public class ObsClipsTest
 		obs.tick(true, false, "Bob", "localhost", 4455, "");
 		assertNull(ObsClips.warn);
 		obs.close();
+	}
+
+	@Test
+	public void theFilterSavesIntoThisMachinesClipsFolderPerCharacter()
+	{
+		List<String> sent = new ArrayList<>(), made = new ArrayList<>();
+		ObsClips obs = new ObsClips(null, (p, t) -> {});
+		obs.ws = (WebSocket) java.lang.reflect.Proxy.newProxyInstance(WebSocket.class.getClassLoader(), new Class<?>[]{WebSocket.class},
+			(p, m, a) -> {
+				if (m.getName().equals("send")) sent.add((String) a[0]);
+				return m.getReturnType() == boolean.class ? true : null;
+			});
+		obs.perWin = true;
+		obs.name = "Bob Two";
+		obs.dir = "/home/x/.runelite/anvil/clips";
+		obs.mk = made::add;
+		obs.filter(obs.ws, "RL");
+		assertEquals(List.of("Bob Two"), made);
+		assertEquals(2, sent.size());
+		for (var s : sent) assertTrue(s, s.contains("\"path\":\"/home/x/.runelite/anvil/clips" + java.io.File.separator + "Bob Two\"") && s.contains("\"record_mode\":0"));
+		assertTrue(obs.ours("/home/x/.runelite/anvil/clips/Bob Two/a.mp4"));
+		assertFalse(obs.ours("/home/x/.runelite/anvil/clips/../../x.mp4"));
+		assertFalse(obs.ours("/home/x/.runelite/anvil/clipsX/a.mp4"));
+		assertFalse(obs.ours(null));
 	}
 }

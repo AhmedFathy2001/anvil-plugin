@@ -9,6 +9,7 @@ import java.util.*;
 import java.util.function.*;
 import java.util.regex.*;
 import lombok.extern.slf4j.*;
+import net.runelite.client.util.OSType;
 import okhttp3.*;
 
 /**
@@ -38,6 +39,11 @@ class ObsClips extends WebSocketListener {
 	/** Our RSN, the OBS input capturing this client (null = unidentified); per-window wanted, no Source Record, Identified, last save via Source Record. */
 	String name, src;
 	boolean perWin, noSR, up, vend;
+	/** Our clips folder on this machine (the filter saves there; only files in it are taken). Inputs left to check. */
+	volatile String dir;
+	/** Makes the character's folder inside it (the plugin's file API). */
+	volatile Consumer<String> mk;
+	int left;
 
 	ObsClips(OkHttpClient http, BiConsumer<String, String> saved) {
 		this.http = http;
@@ -102,6 +108,38 @@ class ObsClips extends WebSocketListener {
 		else main(ws);
 	}
 
+	/** Our input found: per-window, its Source Record filter, saving into our folder (re-set on every connect: another machine's path is replaced). */
+	void filter(WebSocket w, String s) {
+		src = s;
+		if (!perWin || noSR) return;
+		var set = BingoApiClient.obj("replay_buffer", true, "replay_duration", 30, "record_mode", 0, "stream_mode", 0);
+		// One folder per character: clips/<name>.
+		var who = name == null ? null : name.replace('\u00a0', ' ');
+		if (dir != null && who != null && mk != null) {
+			mk.accept(who);
+			set.addProperty("path", dir + File.separator + who);
+		}
+		send(w, 6, BingoApiClient.obj("requestType", "CreateSourceFilter", "requestId", "a", "requestData", BingoApiClient.obj("sourceName", s, "filterName", F, "filterKind", "source_record_filter", "filterSettings", set)));
+		send(w, 6, BingoApiClient.obj("requestType", "SetSourceFilterSettings", "requestId", "a", "requestData", BingoApiClient.obj("sourceName", s, "filterName", F, "filterSettings", set)));
+	}
+
+	/** No capture of this client in OBS. On Windows, per-window: a scene of its own (never shown) with a window capture by title. */
+	void none(WebSocket w) {
+		if (!perWin || noSR || name == null || OSType.getOSType() != OSType.Windows) return;
+		send(w, 6, BingoApiClient.obj("requestType", "CreateScene", "requestId", "a", "requestData", BingoApiClient.obj("sceneName", "Anvil captures")));
+		send(w, 6, BingoApiClient.obj("requestType", "CreateInput", "requestId", "a", "requestData", BingoApiClient.obj("sceneName", "Anvil captures", "inputName", "Anvil " + name, "inputKind", "window_capture",
+			"inputSettings", BingoApiClient.obj("window", "RuneLite - " + name + ":SunAwtFrame:", "priority", 1))));
+	}
+
+	/** A file in our clips folder (no way out of it through .. or a link). */
+	boolean ours(String p) {
+		try {
+			return dir != null && p != null && new File(p).getCanonicalPath().startsWith(new File(dir).getCanonicalPath() + File.separator);
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
 	/** The main buffer; with our input known, only once OBS says it's live (else the clip shows another client). */
 	void main(WebSocket w) {
 		vend = false;
@@ -134,17 +172,19 @@ class ObsClips extends WebSocketListener {
 				up = true;
 				find(w);
 				send(w, 6, BingoApiClient.obj("requestType", "GetReplayBufferStatus", "requestId", "a"));
-			} else if ("GetInputList".equals(type)) for (var i : data.getAsJsonArray("inputs")) {
-				var n = UiView.str(i.getAsJsonObject(), "inputName");
-				send(w, 6, BingoApiClient.obj("requestType", "GetInputSettings", "requestId", n, "requestData", BingoApiClient.obj("inputName", n)));
-			}
-			else if ("GetInputSettings".equals(type)) {
+			} else if ("GetInputList".equals(type)) {
+				var all = data.getAsJsonArray("inputs");
+				left = all.size();
+				if (left == 0) none(w);
+				for (var i : all) {
+					var n = UiView.str(i.getAsJsonObject(), "inputName");
+					send(w, 6, BingoApiClient.obj("requestType", "GetInputSettings", "requestId", n, "requestData", BingoApiClient.obj("inputName", n)));
+				}
+			} else if ("GetInputSettings".equals(type)) {
 				// Window/game capture keep the title in "window" (Windows) or "capture_window" (Linux); Bob mustn't match Bob2.
-				if (src != null || name == null || !Pattern.compile("RuneLite - " + Pattern.quote(name.replace('\u00a0', ' ')) + "(?![\\w -])").matcher(String.valueOf(UiView.obj(data, "inputSettings")).replace('\u00a0', ' ')).find()) return;
-				src = UiView.str(d, "requestId");
-				if (perWin && !noSR) send(w, 6, BingoApiClient.obj("requestType", "CreateSourceFilter", "requestId", "a", "requestData", BingoApiClient.obj("sourceName", src, "filterName", F, "filterKind", "source_record_filter",
-					"filterSettings", BingoApiClient.obj("replay_buffer", true, "replay_duration", 30, "record_mode", 0, "stream_mode", 0))));
-			} else if ("CreateSourceFilter".equals(type) && !ok(d) && !"601".equals(UiView.str(UiView.obj(d, "requestStatus"), "code"))) {
+				if (src == null && name != null && Pattern.compile("RuneLite - " + Pattern.quote(name.replace('\u00a0', ' ')) + "(?![\\w -])").matcher(String.valueOf(UiView.obj(data, "inputSettings")).replace('\u00a0', ' ')).find()) filter(w, UiView.str(d, "requestId"));
+				else if (--left == 0 && src == null) none(w);
+			} else if ("CreateInput".equals(type) && ok(d)) filter(w, "Anvil " + name); else if ("CreateSourceFilter".equals(type) && !ok(d) && !"601".equals(UiView.str(UiView.obj(d, "requestStatus"), "code"))) {
 				// 601: it's there from before. Anything else: no Source Record, so the main buffer it is.
 				noSR = true;
 				if (w == ws && warn == null) warn = SR;
@@ -159,7 +199,7 @@ class ObsClips extends WebSocketListener {
 			} else if ("VendorEvent".equals(type)) {
 				// Source Record tells every client of every save; ours names our input.
 				var e = UiView.obj(data, "eventData");
-				if (vend && src != null && "source-record".equals(UiView.str(data, "vendorName")) && "replay_buffer_saved".equals(UiView.str(data, "eventType")) && src.equals(UiView.str(e, "source"))) got(UiView.str(e, "path"));
+				if (vend && src != null && "source-record".equals(UiView.str(data, "vendorName")) && "replay_buffer_saved".equals(UiView.str(data, "eventType")) && src.equals(UiView.str(e, "source")) && ours(UiView.str(e, "path"))) got(UiView.str(e, "path"));
 			}
 			else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
 				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.

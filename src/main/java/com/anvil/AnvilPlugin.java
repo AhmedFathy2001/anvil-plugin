@@ -348,6 +348,8 @@ public class AnvilPlugin extends Plugin {
 
 	ScheduledExecutorService executor;
 	ObsClips obs;
+	/** Where per-client clips go (Source Record is pointed here): inside the plugin's own folder, on each machine. */
+	net.runelite.client.util.Filepath clipsDir;
 	// The startup retries and the 30s loop, cancelled explicitly on shutdown.
 	final List<ScheduledFuture<?>> loopTasks = new ArrayList<>();
 
@@ -1099,6 +1101,7 @@ public class AnvilPlugin extends Plugin {
 			var rc = new ResponseDiskCache(gson);
 			rc.setDir(pluginDir.join("cache"));
 			responseCache = rc;
+			clipsDir = pluginDir.join("clips");
 			apiClient.setDiskCache(rc);
 		} catch (Exception e) {
 			log.warn("No plugin directory", e);
@@ -1200,6 +1203,27 @@ public class AnvilPlugin extends Plugin {
 		executor = Executors.newSingleThreadScheduledExecutor();
 		obs = new ObsClips(apiClient.pushClient, (p, t) -> {
 			if (t != null) apiClient.interactiveExecutor().execute(() -> postClip(p, t));
+		});
+		var cd = clipsDir;
+		// Our clips folder (one per character inside) exists, OBS is told its path for this machine, clips over 7 days old go.
+		if (cd != null) executor.execute(() -> {
+			try {
+				cd.createDirectories();
+				obs.mk = n -> {
+					try {
+						cd.join(n).createDirectories();
+					} catch (Exception e) {
+						log.debug("clip folder {}: {}", n, e.toString());
+					}
+				};
+				obs.dir = cd.toString();
+				try (var s = cd.walk(2)) {
+					for (var f : (Iterable<net.runelite.client.util.Filepath>) s::iterator)
+						if (f.isFile() && now() - f.getLastModifiedTime().toMillis() > 7 * 86_400_000L) f.deleteIfExists();
+				}
+			} catch (Exception e) {
+				log.debug("clips dir: {}", e.toString());
+			}
 		});
 		pushSocket = new PushSocket(apiClient, executor, gson, m -> {
 			// A view from the live push (docs/PLUGIN_WIRE.md), applied off the socket's thread.
