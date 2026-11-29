@@ -93,11 +93,11 @@ class GlyphIcon implements Icon {
 				break;
 			case STAR:
 				// Filled five points: an Anvil Supporter, beside their name.
-				g.fill(star(p, s, 1));
+				g.fill(star(p, s));
 				break;
 			case QUILL_STAR:
 				// A Supporter writer: the gold star with a dark quill across it.
-				g.fill(star(new Path2D.Float(), s, 1));
+				g.fill(star(new Path2D.Float(), s));
 				g.setColor(new Color(0x7a4f12));
 			case QUILL:
 				// A writer's rank: a feather leaning right, its colour the rank's.
@@ -130,12 +130,12 @@ class GlyphIcon implements Icon {
 	}
 
 	/** A five-point star {@code k} of the icon's size, centred. */
-	static Path2D star(Path2D p, float s, double k) {
+	static Path2D star(Path2D p, float s) {
 		for (int i = 0; i < 10; i++) {
 			var ang = -PI / 2 + PI / 5 * i;
-			var rad = s * k * (i % 2 == 0 ? 0.5 : 0.21);
+			var rad = s * (i % 2 == 0 ? 0.5 : 0.21);
 			var px = s / 2.0 + cos(ang) * rad;
-			var py = s * (0.5 + 0.03 * k) + sin(ang) * rad;
+			var py = s * 0.53 + sin(ang) * rad;
 			if (i == 0) p.moveTo(px, py);
 			else p.lineTo(px, py);
 		}
