@@ -1,6 +1,7 @@
 package com.anvil;
 
 import static com.anvil.AnvilPlugin.empty;
+import static com.anvil.AnvilPlugin.msg;
 import static javax.swing.BorderFactory.*;
 import static java.util.Collections.*;
 import static javax.swing.SwingUtilities.invokeLater;
@@ -285,7 +286,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		signInRow.setBackground(DARK_GRAY_COLOR);
 		signInRow.add(signInButton, NORTH);
 		signInRow.add(signInStatus, CENTER);
-		styleLink(pasteTokenLink, "Paste the token from anvilosrs.com (Profile → RuneLite plugin)", this::pasteToken);
+		styleLink(pasteTokenLink, msg("pasteTokenTip"), this::pasteToken);
 		signInRow.add(pasteTokenLink, SOUTH);
 		left(capH(signInRow)).setVisible(false);
 
@@ -309,8 +310,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		accountRowPanel.add(accountStatus, SOUTH);
 		left(accountRowPanel).setVisible(false);
 
-		styleLink(seasonLink, "Your seasonal progress (relics, areas, tasks, with a screenshot) goes to your clan."
-			+ " Your clan chooses what gets posted on the Anvil website.", () -> data.withPlugin(p -> p.setShareSeasonal(!p.shareSeasonal())));
+		styleLink(seasonLink, msg("seasonTip"), () -> data.withPlugin(p -> p.setShareSeasonal(!p.shareSeasonal())));
 		seasonRow.setBackground(DARKER_GRAY_COLOR);
 		seasonRow.setBorder(createEmptyBorder(4, 8, 4, 8));
 		seasonRow.add(seasonLabel, CENTER);
@@ -394,7 +394,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 	}
 
 
-	static final String LOOKUP_HINT = "Search a name — or right-click anyone in game and pick Anvil.";
+	static final String LOOKUP_HINT = msg("lookupHint");
 
 	void setBoxLine(Color c) {
 		lookupBox.setBorder(createCompoundBorder(
@@ -579,7 +579,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			public void copy(String path) {
 				async(() -> api.getOrNull(api.uiRequest(api.rootUrl(path)).get(), JsonObject.class), v -> {
 					var text = v != null && v.has("text") ? v.get("text").getAsString() : null;
-					data.withPlugin(p -> p.sendChatMessage(Clipboards.copy(text) ? "Copied to your clipboard." : "Couldn't copy that — try again in a moment."));
+					data.withPlugin(p -> p.sendChatMessage(msg(Clipboards.copy(text) ? "copied" : "copyFailed")));
 				});
 			}
 
@@ -793,7 +793,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		bannerCard.add(cardTitle("Banner sounds"));
 
 		if (clips.isEmpty()) {
-			addAll(bannerCard, note("None added — use Add clip, or the banner folder.", 165), gap(4));
+			addAll(bannerCard, note(msg("noBannerClips"), 165), gap(4));
 		} else {
 			for (var clip : clips.subList(0, Math.min(clips.size(), BANNER_CLIPS_SHOWN))) addAll(bannerCard, buildClipRow(clip, data.bannerSoundOn(clip)), gap(2));
 			if (clips.size() > BANNER_CLIPS_SHOWN) {
@@ -806,9 +806,9 @@ public class AnvilSidebarPanel extends PluginPanel {
 
 		// Two buttons on one line, equal halves.
 		bannerCard.add(buttons(new GridLayout(1, 2, 4, 0),
-			flatButton("Add clip", "Pick .wav files to copy into the banner sounds folder", WHITE,
+			flatButton("Add clip", msg("addClipTip"), WHITE,
 				() -> data.importSounds(BANNER)),
-			flatButton("Copy folder", "Copy the sounds folder's path — paste it into your file manager to rename or delete clips",
+			flatButton("Copy folder", msg("copyFolderTip"),
 				WHITE, data::copyBannerSoundsPath)));
 
 		// MISSIONS, stated rather than configured. A mission dropping should not sound like a tile
@@ -821,7 +821,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			: "Missions: " + missions + (missions == 1 ? " clip" : " clips"), MUTED));
 		bannerCard.add(gap(4));
 		bannerCard.add(fullWidth(flatButton(missions == 0 ? "Add mission clip" : "Add mission clips",
-			"Pick .wav files to play when a mission drops, instead of the game sound used by default",
+			msg("addMissionClipTip"),
 			WHITE, () -> data.importSounds(MISSION))));
 		addCard(bannerCard);
 		addAll(settingsPanel, bold("On the Anvil website"), gap(6));
@@ -866,7 +866,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		return capH(onClick(row, open));
 	}
 
-	static final String SUPPORTER_TIP = "Name colours, profile banners, clan boosts — and it keeps Anvil running";
+	static final String SUPPORTER_TIP = msg("supporterTip");
 
 	/** What the settings tab last drew from (settingsKey), so an unchanged refresh skips the rebuild. */
 	String settingsShown;
@@ -947,8 +947,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 					var stored = configManager.getConfiguration("osrsbingo", "playerToken");
 					if (empty(stored)) {
 						log.warn("Token did not persist");
-						setSignInStatus("Signed in, but RuneLite didn't save the token — copy it "
-							+ "from Profile > RuneLite plugin on the site and use Paste a token below.");
+						setSignInStatus(msg("tokenNotSaved"));
 					} else setSignInStatus("");
 				}
 				refreshSignInRow();
@@ -970,7 +969,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		// Masked: the token signs in as the member, and a stream or a screenshot must not show it.
 		var field = new JPasswordField();
 		field.addHierarchyListener(e -> invokeLater(field::requestFocusInWindow));
-		if (showConfirmDialog(this, new Object[]{"Paste your token from anvilosrs.com (Profile → RuneLite plugin):", field},
+		if (showConfirmDialog(this, new Object[]{msg("pasteTokenAsk"), field},
 			"Anvil", OK_CANCEL_OPTION, PLAIN_MESSAGE) != OK_OPTION) return;
 		var token = new String(field.getPassword()).trim();
 		if (token.isEmpty()) return;
@@ -1022,7 +1021,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 	}
 
 	void signOut() {
-		if (showConfirmDialog(this, "Sign this computer out of Anvil? Tracking stops until you sign in again.",
+		if (showConfirmDialog(this, msg("signOutAsk"),
 			"Anvil", OK_CANCEL_OPTION, PLAIN_MESSAGE) != OK_OPTION) return;
 		if (api != null) api.revokeToken();
 		// Clearing the token fires onConfigChanged, which drops the session state (configureApiClient).
@@ -1049,7 +1048,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		// Shown whenever this computer is signed in — it is also where Sign out lives.
 		accountRowPanel.setVisible(!api.needsSignIn());
 		if (row == null) {
-			setAccountLabel("Signed in", "Signed in to Anvil on this computer. Log in to a character to start tracking it.", false);
+			setAccountLabel("Signed in", msg("signedInTip"), false);
 			accountLink.setVisible(false);
 			setAccountStatus("");
 			accountRowPanel.repaint();
@@ -1061,11 +1060,11 @@ public class AnvilSidebarPanel extends PluginPanel {
 		String link = null;
 		switch (row.state) {
 			case PAUSED:
-				setAccountLabel("Not tracking <b>" + name + "</b> on this computer", row.rsn + " is marked Not my account here — nothing is sent for it.", true);
+				setAccountLabel("Not tracking <b>" + name + "</b> on this computer", msg("pausedTip", row.rsn), true);
 				link = "Track again";
 				break;
 			case OTHER:
-				setAccountLabel("<b>" + name + "</b> is linked to another Anvil account", row.rsn + " is linked to another Anvil account, so nothing is tracked for you.", true);
+				setAccountLabel("<b>" + name + "</b> is linked to another Anvil account", msg("otherTip", row.rsn), true);
 				link = "It's mine?";
 				break;
 			default:
@@ -1090,15 +1089,11 @@ public class AnvilSidebarPanel extends PluginPanel {
 				break;
 			case OTHER:
 				action = AccountRow.Action.DISPUTE;
-				question = "Ask Anvil staff to move " + row.rsn + " to your Anvil account?\n\n"
-					+ "It's linked to someone else right now. Staff will check and move it if it's yours.";
+				question = msg("disputeAsk", row.rsn);
 				break;
 			default:
 				action = AccountRow.Action.NOT_MINE;
-				question = "Stop tracking " + row.rsn + " on this computer?\n\n"
-					+ "Use this if someone else plays it here — a sibling, a friend. It's unlinked from your "
-					+ "Anvil account and nothing is sent while it's logged in. Your other accounts aren't affected, "
-					+ "and you can undo it from this panel.";
+				question = msg("notMineAsk", row.rsn);
 				break;
 		}
 		if (question != null && showConfirmDialog(this, question, "Anvil",
@@ -1497,9 +1492,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			var card = column();
 			addAll(card, small("New here?", BRAND_ORANGE), gap(6));
 			card.setBorder(createEmptyBorder(8, 0, 0, 0));
-			card.add(note("Anvil tracks your OSRS progress — collection log, personal bests, records — and"
-				+ " your clan's bingo boards. Press Sign in with Discord above to make your free account"
-				+ " and connect this client in one step."));
+			card.add(note(msg("newHere")));
 			card.add(gap(6));
 			card.add(note("You don't need a clan: your profile is your own. If you run one, starting it"
 				+ " there is free too."));
@@ -1515,7 +1508,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		// Signed in, but no config answered: the site can't be reached yet. Say that rather than
 		// "no clans", and keep the roster button and the sound lists, since the tab strip is hidden here.
 		var empty = new PluginErrorPanel();
-		empty.setContent("Can't show your clan here", "Anvil can't be reached right now. It'll keep trying.");
+		empty.setContent("Can't show your clan here", msg("panelUnreachable"));
 		renderSettings();
 		var stack = column();
 		stack.setOpaque(false);
@@ -1552,10 +1545,10 @@ public class AnvilSidebarPanel extends PluginPanel {
 		// Nothing this account can do here: no empty card either.
 		if (!actions.canSyncRoster && !actions.canSyncProfile && actions.rosterNote == null) return panel;
 		panel.add(cardTitle("Syncing"));
-		if (actions.canSyncProfile) addAll(panel, fullWidthButton("Sync profile", "Send your collection log and best times to Anvil", () -> data.withPlugin(AnvilPlugin::syncProfileNow)), gap(4), note("Send your collection log and best times to Anvil", 165));
+		if (actions.canSyncProfile) addAll(panel, fullWidthButton("Sync profile", msg("syncProfileTip"), () -> data.withPlugin(AnvilPlugin::syncProfileNow)), gap(4), note(msg("syncProfileTip"), 165));
 		if (actions.canSyncProfile && (actions.canSyncRoster || actions.rosterNote != null)) panel.add(gap(8));
 		if (actions.canSyncRoster) {
-			addAll(panel, fullWidthButton("Sync clan roster", "Push the in-game clan member list to the site", () -> data.withPlugin(AnvilPlugin::syncClanRosterFromPanel)), gap(4), note("Clan admins: push the in-game member list to the site", 165));
+			addAll(panel, fullWidthButton("Sync clan roster", msg("syncRosterTip"), () -> data.withPlugin(AnvilPlugin::syncClanRosterFromPanel)), gap(4), note(msg("syncRosterNote"), 165));
 		} else if (actions.rosterNote != null) panel.add(note(actions.rosterNote, 165));
 		return panel;
 	}
@@ -1671,17 +1664,17 @@ public class AnvilSidebarPanel extends PluginPanel {
 
 		// WHY it matters, which the card never said. A player who reads "starting shot needed" and
 		// carries on has no way to know their drops are landing in a review queue meanwhile.
-		addAll(card, gap(4), small("Drops you send now are held for review until this is filed.", PROGRESS_ERROR_COLOR));
+		addAll(card, gap(4), small(msg("startShotHeld"), PROGRESS_ERROR_COLOR));
 
 		var left = StartProofRules.describeWindow(proof, System.currentTimeMillis());
 		if (left != null) {
 			var expires = small("Asked for another " + left + ", then it lapses", WHITE);
-			expires.setToolTipText("Six hours in, the game has logged everyone out anyway, so the shot stops being asked for.");
+			expires.setToolTipText(msg("startShotLapseTip"));
 			addAll(card, gap(2), expires);
 		}
 
 		if (proof.spot != null && proof.auto()) {
-			addAll(card, gap(2), small("Taken and sent automatically once both are green.", LIGHT_GRAY_COLOR));
+			addAll(card, gap(2), small(msg("startShotAutoNote"), LIGHT_GRAY_COLOR));
 
 		}
 
@@ -1705,7 +1698,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 
 		if (proof.spot != null) {
 			card.add(gap(4));
-			card.add(fullWidthButton("Route me there", "Draws the way there with the Shortest Path plugin, if you have it",
+			card.add(fullWidthButton("Route me there", msg("routeTip"),
 				() -> data.withPlugin(AnvilPlugin::routeToStartSpot)));
 		}
 
@@ -1729,7 +1722,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			var row = small(c.text, color);
 			row.setIcon(new GlyphIcon(shape, 9, color));
 			row.setIconTextGap(4);
-			row.setToolTipText("Hiscores only save when you log out, so a fresh session is what sets your starting totals.");
+			row.setToolTipText(msg("startShotCheckTip"));
 			into.add(row);
 		}
 		redraw(into);

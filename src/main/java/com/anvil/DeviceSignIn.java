@@ -67,7 +67,7 @@ public class DeviceSignIn {
 	void start() {
 		var start = apiClient.authStart();
 		if (start == null || empty(start.device_code)) {
-			fail("Couldn't reach " + SetupNudge.SITE_HOST + " — check your connection and try again.", Outcome.UNAVAILABLE);
+			fail(AnvilPlugin.msg("signInUnreachable", SetupNudge.SITE_HOST), Outcome.UNAVAILABLE);
 			return;
 		}
 
@@ -78,7 +78,7 @@ public class DeviceSignIn {
 		if (!isConfiguredHomeUrl(BingoApiClient.site(), url)) {
 			// A response steering the browser anywhere but the member's own configured site is hostile.
 			log.warn("Off-site sign-in URL: {}", url);
-			fail("Sign-in blocked — the site returned a suspicious login page.", Outcome.UNAVAILABLE);
+			fail(AnvilPlugin.msg("signInBlocked"), Outcome.UNAVAILABLE);
 			return;
 		}
 		// The address is on screen whether or not the browser opened. We can't tell the difference

@@ -48,21 +48,17 @@ class StartProofRules {
 			if (sessionLoginAtMs == UNKNOWN_LOGIN) {
 				// The plugin was switched on (or the client reconnected) mid-session, so we can't
 				// vouch for the logout that flushed the hiscores. One relog settles it.
-				return "Log out and back in before your starting shot — that's what saves your hiscores"
-					+ " so your starting totals are right.";
+				return AnvilPlugin.msg("relogFirst");
 			}
 			var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
 			if (minutes > proof.maxSessionMinutes) {
-				return "You've been logged in for " + describeMinutes(minutes) + " — log out and back in,"
-					+ " then take your starting shot within " + proof.maxSessionMinutes + " min."
-					+ " Hiscores only save on logout, so this is what sets your starting totals.";
+				return AnvilPlugin.msg("relogTooLong", describeMinutes(minutes), proof.maxSessionMinutes);
 			}
 		}
 
 		int away = distance(proof, x, y);
 		if (away >= 0 && away > proof.spot.radius) {
-			return "You're " + away + " squares from " + (proof.location != null ? proof.location : "the start spot")
-				+ " — go there, then take your starting shot.";
+			return AnvilPlugin.msg("goToStart", away, proof.location != null ? proof.location : "the start spot");
 		}
 
 		return null;

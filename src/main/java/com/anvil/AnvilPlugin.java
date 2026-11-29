@@ -514,6 +514,19 @@ public class AnvilPlugin extends Plugin {
 
 	ShippedText text = new ShippedText();
 
+	/** The chat and side-panel wording, keyed (com/anvil/say.json); loaded once, so tests see it too. */
+	static final Map<String, String> SAY = new HashMap<>();
+	static {
+		for (var row : DiskFiles.table("say.json")) SAY.put(row.get(0), row.get(1));
+	}
+
+	/** {@code key}'s text from say.json, each {} filled with the next arg in order; the key itself if it's missing. */
+	static String msg(String key, Object... args) {
+		var s = SAY.getOrDefault(key, key);
+		for (var a : args) s = s.replaceFirst("\\{}", Matcher.quoteReplacement(String.valueOf(a)));
+		return s;
+	}
+
 	// A drop this rare (or this valuable) earns a spoon reaction line.
 
 
@@ -2030,9 +2043,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void syncProfileNow() {
 		var wait = clogPushAllowedAt - now();
-		var no = !config.syncClog() ? "Collection log sync is off — turn it on in Configuration → Anvil → Profile sync."
-				: !apiClient.isConfigured() ? "Sign in first — open the Anvil panel (the anvil icon on the right) and press \"Sign in with Discord\"."
-				: wait > 0 ? "Your log was synced less than a minute ago — try again in " + secs(wait) + "s." : null;
+		var no = !config.syncClog() ? msg("clogSyncOff") : !apiClient.isConfigured() ? msg("signInFirst") : wait > 0 ? msg("clogSyncWait", secs(wait)) : null;
 		if (no != null) {
 			sendChatMessage(no);
 			return;
@@ -2045,7 +2056,7 @@ public class AnvilPlugin extends Plugin {
 		clientThread.invoke(() -> {
 			var r = requestFullClogTransmit();
 			if (r == STARTED) manualSyncStartedAt = now();
-			sendChatMessage(r == STARTED ? "Syncing your collection log..." : r == BUSY ? "Already syncing — give it a couple of seconds." : r == COOLING_DOWN ? "Just asked the game for your log — give it " + secs(CLOG_TRANSMIT_COOLDOWN_MS - (now() - lastClogTransmitAt)) + "s." : r == LOG_CLOSED ? "Open your collection log and your profile will sync itself." : "Profile sync isn't available right now — check that you're signed in to Anvil.");
+			sendChatMessage(msg("transmit." + r, secs(CLOG_TRANSMIT_COOLDOWN_MS - (now() - lastClogTransmitAt))));
 		});
 	}
 
@@ -2229,7 +2240,7 @@ public class AnvilPlugin extends Plugin {
 		if (manualSyncStartedAt != 0 && now() - manualSyncStartedAt >= 15_000L /* MANUAL_SYNC_TIMEOUT_MS */) {
 			manualSyncStartedAt = 0;
 			// A push in flight or already sent clears the batch, so anything still here never landed.
-			sendChatMessage(WARN, clogFullSync.size() == 0 ? "The game didn't send your collection log. Close and reopen it, then try again." : "Only part of your collection log arrived — reopen it and sync again.");
+			sendChatMessage(WARN, msg(clogFullSync.size() == 0 ? "clogNoneArrived" : "clogPartArrived"));
 			clogFullSync.reset();
 		}
 		// Refresh the cached "can we read the roster" answer, with hysteresis.
@@ -2649,8 +2660,8 @@ public class AnvilPlugin extends Plugin {
 		if (standing == null) return;
 		announcedAccounts = announcedAccounts.with(accountHash, rsn);
 		cfgSet(CFG_ANNOUNCED_ACCOUNTS, announcedAccounts.serialize());
-		if ("other".equals(standing)) sendChatMessage(WARN, rsn + " is linked to another Anvil account, so nothing is tracked here. If it's yours, open the Anvil side panel and press \"It's mine\".");
-		else if (!"ignored".equals(standing)) sendChatMessage("Tracking " + rsn + " for your Anvil account. Not yours? Open the Anvil side panel and press \"Not my account\".");
+		if ("other".equals(standing)) sendChatMessage(WARN, msg("accountOther", rsn));
+		else if (!"ignored".equals(standing)) sendChatMessage(msg("accountTracking", rsn));
 	}
 
 	/** Forget the previous character's event state so nothing of it lingers while this one is paused. */
@@ -2704,14 +2715,14 @@ public class AnvilPlugin extends Plugin {
 				apiClient.setAccountPaused(true);
 				dropConfigForPausedAccount();
 				if (r.ok) {
-					sendChatMessage("Stopped tracking " + rsn + " on this computer, and unlinked it from your Anvil account.");
-					return "Unlinked. Nothing is sent while you're on it.";
+					sendChatMessage(msg("notMineUnlinked", rsn));
+					return msg("notMineUnlinkedShort");
 				}
 				if ("live-event".equals(r.reason)) {
-					sendChatMessage("Stopped tracking " + rsn + " on this computer. It's in a live event, so it stays linked on the site until the event ends — ask your clan staff if it isn't yours.");
-					return "Stopped here. Still linked on the site until the event ends.";
+					sendChatMessage(msg("notMineLive", rsn));
+					return msg("notMineLiveShort");
 				}
-				sendChatMessage(WARN, "Stopped tracking " + rsn + " on this computer. Couldn't reach Anvil to unlink it — remove it from your profile on the site.");
+				sendChatMessage(WARN, msg("notMineOffline", rsn));
 				return "Stopped here. " + (r.error == null ? "" : r.error);
 			}
 			case TRACK_AGAIN: {
@@ -2778,8 +2789,7 @@ public class AnvilPlugin extends Plugin {
 		if (problem != TOKEN && now - connFailingSinceMs < 90_000 /* CONN_WARN_GRACE_MS */ || connLastWarnedMs != 0L && now - connLastWarnedMs < 5 * 60_000 /* CONN_WARN_INTERVAL_MS */ // throttled
 				|| !loggedIn()) return; // no chat to read yet — hold the nag until they're in-game
 		connLastWarnedMs = now;
-		if (problem == TOKEN) sendChatMessage(WARN, "Your Account Token was rejected — tracking is OFF. Press Sign out in the Anvil side panel, then Sign in again.");
-		else sendChatMessage(WARN, "Can't reach the site (" + CANONICAL_SITE.replaceFirst("^https?://", "") + ") — tracking is OFF. Check your connection.");
+		sendChatMessage(WARN, msg(problem == TOKEN ? "tokenRejected" : "siteUnreachable", CANONICAL_SITE.replaceFirst("^https?://", "")));
 	}
 
 	static ConnProblem classifyConnProblem(IOException e) {
@@ -2812,7 +2822,7 @@ public class AnvilPlugin extends Plugin {
 		// guest" as a claim about them, and it is a claim about them IN ONE CLAN — true there and
 		// irrelevant to the clan they run. Without the name it cannot be told apart from a wrong
 		// answer, which is exactly how it was read.
-		if (Boolean.FALSE.equals(known)) sendChatMessage("Tracked as a guest" + (empty(resp.clanName) ? "" : " in " + resp.clanName) + " — a clan admin can promote you to member on the site.");
+		if (Boolean.FALSE.equals(known)) sendChatMessage(msg("trackedAsGuest", empty(resp.clanName) ? "" : " in " + resp.clanName));
 
 		// The login brief (site lib/chatBrief): where this character stands, in a line or two.
 		var b = apiClient.fetchBrief();
@@ -3082,7 +3092,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void importSounds(BannerSoundService.Kind kind) {
 		var banner = kind == BANNER;
-		bannerSound.importSounds(kind, names -> sendChatMessage("Added to " + (banner ? "banner" : "mission") + " sounds: " + String.join(", ", names) + (banner ? ". All clips cycle by default — tap one in the Anvil side panel to toggle it on/off." : ". Missions play these now, instead of the game sound they used before.")));
+		bannerSound.importSounds(kind, names -> sendChatMessage(msg(banner ? "bannerSoundsAdded" : "missionSoundsAdded", String.join(", ", names))));
 	}
 
 
@@ -3118,7 +3128,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void copyBannerSoundsPath() {
 		bannerSound.copyFolderPath();
-		sendChatMessage("Sounds folder path copied — paste it into your file manager.");
+		sendChatMessage(msg("soundsPathCopied"));
 	}
 
 
@@ -3135,7 +3145,7 @@ public class AnvilPlugin extends Plugin {
 		submit(() -> {
 			if (!bannerSoundHintShown && !bannerSound.hasClips(BANNER)) {
 				bannerSoundHintShown = true;
-				sendChatMessage("Banner sound is on but you have no clips yet — open the Anvil side panel and click \"Banner sounds\" to add a .wav.");
+				sendChatMessage(msg("bannerNoClips"));
 			}
 		});
 	}
@@ -3799,7 +3809,7 @@ public class AnvilPlugin extends Plugin {
 							if (pendingSubmissionStore.save(b, jpeg(buffered)) == null) log.error("Proof not saved");
 							else if (processPendingSubmission(b)) proofBackoff.onSuccess();
 							// Safe on disk in the pending store and retried with backoff: just make the failure visible.
-							else sendChatMessage(WARN, "Couldn't submit \"" + b.label + "\" — proof saved locally, will keep retrying.");
+							else sendChatMessage(WARN, msg("proofQueued", b.label));
 						} catch (IOException e) {
 							sendChatMessage(WARN, "Screenshot failed: " + forPlayer(e));
 						}
@@ -4816,8 +4826,7 @@ public class AnvilPlugin extends Plugin {
 	 * nothing to infer it from), so nothing was credited. Say so, rather than leave a tile waiting.
 	 */
 	void askForManualSubmission(String label) {
-		sendChatMessage(WARN, label + " — the game didn't say which, so it wasn't counted. "
-				+ "If a tile needs it, submit it on the Anvil site with a screenshot.");
+		sendChatMessage(WARN, msg("askManual", label));
 	}
 
 	/**
@@ -4849,7 +4858,7 @@ public class AnvilPlugin extends Plugin {
 	void captureStartProofOnClientThread() {
 		var cfg = pluginConfig;
 		if (cfg == null || cfg.startProof == null || cfg.event == null || !cfg.startProof.drawn) {
-			sendChatMessage("No starting shot is being asked for right now.");
+			sendChatMessage(msg("noStartShot"));
 			return;
 		}
 		if (drawManager == null || !execLive()) return;
@@ -4892,7 +4901,7 @@ public class AnvilPlugin extends Plugin {
 				apiClient.submitStartProof(eventId, url, keyword, capturedAt, worldX, worldY, loginAt);
 				startProofFiled = true;
 				startProofFiledAt = now();
-				sendChatMessage(DONE, "Starting shot sent. You're clear to play.");
+				sendChatMessage(DONE, msg("startShotSent"));
 				refreshConfig();
 			} catch (IOException e) {
 				log.error("Starting shot failed: {}", e.getMessage());
@@ -4949,7 +4958,7 @@ public class AnvilPlugin extends Plugin {
 	/** A screenshot the site will never take now (too late, or refused): its credits were reversed. */
 	void proofLost(String labels, IOException e) {
 		log.info("Proof given up: {}", e.getMessage());
-		sendChatMessage(WARN, "Proof didn't upload in time — " + (labels.isEmpty() ? "that drop" : labels) + " wasn't counted.");
+		sendChatMessage(WARN, msg("proofLost", labels.isEmpty() ? "that drop" : labels));
 	}
 
 	/**
@@ -5093,7 +5102,7 @@ public class AnvilPlugin extends Plugin {
 		if (here == null || autoStartProofTried || startProofInFlight || proof == null || !proof.auto()) return;
 		if (!StartProofRules.autoReady(proof, sessionLoginAtMs, now(), here.getX(), here.getY(), startProofStillTicks)) return;
 		autoStartProofTried = true;
-		sendChatMessage("Checks passed at " + (proof.location != null ? proof.location : "the start spot") + " — taking your starting shot.");
+		sendChatMessage(msg("startShotAuto", proof.location != null ? proof.location : "the start spot"));
 		captureStartProofOnClientThread();
 	}
 
@@ -5340,7 +5349,7 @@ public class AnvilPlugin extends Plugin {
 		if (waitMs > 0) {
 			// This attempt isn't happening, so it doesn't get to speak for the login either.
 			autoRosterAnnounce = false;
-			var why = (backedOff ? "The site didn't take the last roster push — trying again in " : "The roster was just synced — try again in ") + secs(waitMs) + "s.";
+			var why = msg(backedOff ? "rosterBackedOff" : "rosterJustSynced", secs(waitMs));
 			syncFailed(cb, !automatic, why, why);
 			return;
 		}
@@ -5354,7 +5363,7 @@ public class AnvilPlugin extends Plugin {
 				clanRosterReadable = false;
 				clanRosterMissingTicks = CLAN_ROSTER_GRACE_TICKS;
 				repaintSidebar();
-				syncFailed(cb, !automatic, null, "Join your clan channel first — the roster is read from it.");
+				syncFailed(cb, !automatic, null, msg("joinClanFirst"));
 				return;
 			}
 			var settings = client.getClanSettings();
@@ -5401,7 +5410,7 @@ public class AnvilPlugin extends Plugin {
 				} catch (RateLimitedException e) {
 					// The site said when. Hold exactly that long rather than guessing at it.
 					rosterPushAllowedAt = now() + max(e.retryAfterMs, 1_000L);
-					syncFailed(cb, !automatic, "The site is limiting roster syncs — try again in " + secs(e.retryAfterMs) + "s.", "Rate limited by the site.");
+					syncFailed(cb, !automatic, msg("rosterLimited", secs(e.retryAfterMs)), "Rate limited by the site.");
 
 				} catch (IOException e) {
 					// Might clear on its own (site down, network gone), so wait longer each time
@@ -7105,7 +7114,7 @@ public class AnvilPlugin extends Plugin {
 				if (un != null && !un.equals(unlinkedWarnedFor)) {
 					unlinkedWarnedFor = un;
 					var rsn = getLocalPlayerName();
-					sendChatMessage((rsn != null ? rsn : "This account") + " is playing in \"" + un + "\" but isn't linked to your Anvil account — your drops won't count. Verify this RSN on the Anvil site.");
+					sendChatMessage(msg("unlinkedInEvent", rsn != null ? rsn : "This account", un));
 				}
 				return;
 			}
@@ -7166,10 +7175,8 @@ public class AnvilPlugin extends Plugin {
 		var left = StartProofRules.describeWindow(sp, now());
 		// The last sentence is the consequence, which the nudge never spelled out: a player told only
 		// that something is "needed" has no reason to do it before their next drop.
-		sendChatMessage(WARN, "Starting shot needed before you play" + (!empty(sp.location) ? " — go to " + sp.location : "")
-				+ (sp.spot != null && sp.auto() ? ". Stand there and it's taken and sent for you (or press \"Take starting shot\" in the Anvil side panel)." : ". Open the Anvil side panel and press \"Take starting shot\".")
-				+ (sp.maxSessionMinutes > 0 ? " Take it within " + sp.maxSessionMinutes + " min of logging in — hiscores only save on logout, so that's what sets your starting totals." : "")
-				+ " Until it's filed your drops are held for review" + (left != null ? ", and it's only asked for another " + left : "") + ".");
+		sendChatMessage(WARN, msg("startShotNeeded", !empty(sp.location) ? " — go to " + sp.location : "", msg(sp.spot != null && sp.auto() ? "startShotAutoHow" : "startShotHow"),
+				sp.maxSessionMinutes > 0 ? msg("startShotWithin", sp.maxSessionMinutes) : "", left != null ? ", and it's only asked for another " + left : ""));
 	}
 
 	/**
@@ -7183,7 +7190,7 @@ public class AnvilPlugin extends Plugin {
 	void warnStartProofBeforeCredit() {
 		if (startProofCreditWarned || !needsStartProof()) return;
 		startProofCreditWarned = true;
-		sendChatMessage(WARN, "That's recorded, but your starting shot is still missing — it stays held for review until you take it. Anvil side panel → \"Take starting shot\".");
+		sendChatMessage(WARN, msg("startShotMissing"));
 	}
 
 	/**
@@ -7772,7 +7779,7 @@ public class AnvilPlugin extends Plugin {
 			if (o.has("clips")) for (var el : o.getAsJsonArray("clips")) {
 				var c = el.getAsJsonObject();
 				var t = c.get("token") == null || c.get("token").isJsonNull() ? null : c.get("token").getAsString();
-				if (t == null) sendChatMessage(WARN, "Clip kept in your OBS folder, nowhere to post it (set a clips channel or webhook)");
+				if (t == null) sendChatMessage(WARN, msg("clipNowhere"));
 				var me = k != null && k.equals(UiView.str(c, "key"));
 				// An automatic clip says what it's clipping (the hotkey already said "clipping...").
 				var what = UiView.str(c, "label");
@@ -8808,7 +8815,7 @@ public class AnvilPlugin extends Plugin {
 		whenLoggedIn(() -> {
 			if (client.getVarbitValue(VarbitID.CA_TASK_RECOMPLETION_NOTIFICATIONS) == 1) return; // setting already on — nothing to remind about
 			caRepeatNudgeSent = true;
-			sendChatMessage("This event has Combat Achievement tiles — enable Settings > Combat Achievements > \"Repeat completion\" so tasks you've already done can still count.");
+			sendChatMessage(msg("caRepeatNudge"));
 		});
 	}
 
@@ -8831,7 +8838,7 @@ public class AnvilPlugin extends Plugin {
 		whenLoggedIn(() -> {
 			if (client.getVarbitValue(VarbitID.OPTION_COLLECTION_NEW_ITEM) != 0) return;
 			clogNotifyNudgeSent = true;
-			sendChatMessage("Your collection log notifications are off in game (Settings > All settings > Chat > \"Collection log - New addition notification\") — new slots won't post to the clan unless your clan broadcasts them.");
+			sendChatMessage(msg("clogNotifyNudge"));
 		});
 	}
 
@@ -8864,10 +8871,7 @@ public class AnvilPlugin extends Plugin {
 			// happens to be worth. So a board-driven reminder ends at "the setting is off".
 			if (settingOn && (!forPosts || client.getVarbitValue(VarbitID.OPTION_LOOTNOTIFICATION_VALUE) <= me.dropMin)) return; // configured fine — the attribution line will fire for qualifying drops
 			lootNotifyNudgeSent = true;
-			sendChatMessage(!settingOn ? "Enable Settings > Chat > \"Loot drop notifications\" — " + (forTiles
-					? "this board has drop tiles, and bosses that spill their loot (Maggot King, Araxxor) only announce it on that line."
-					: "clan rare-drop posts for corpse-boss loot (Maggot King uniques) rely on that chat line.")
-					: "Your in-game loot notification threshold is above the clan rare-drop floor — lower it (Settings > Chat > Loot drop notifications) or drops like Maggot King uniques won't post.");
+			sendChatMessage(msg(settingOn ? "lootThresholdNudge" : forTiles ? "lootNotifyTiles" : "lootNotifyPosts"));
 		});
 	}
 
@@ -9155,7 +9159,7 @@ public class AnvilPlugin extends Plugin {
 		// Once per install: say where the settings went, or nobody finds them.
 		if (!"1".equals(cfgGet("settingsMovedNoted"))) {
 			cfgSet("settingsMovedNoted", "1");
-			whenLoggedIn(() -> sendChatMessage(INFO, "Your Discord post and screenshot privacy settings are on the Anvil website now: Settings > Announcements. There's a link in the Anvil panel's settings tab."));
+			whenLoggedIn(() -> sendChatMessage(INFO, msg("notifyMoved")));
 		}
 		if (String.valueOf(CURRENT_DEFAULTS_VERSION).equals(cfgGet(CFG_DEFAULTS_VERSION))) return;
 		var o = new JsonObject();
@@ -10035,7 +10039,7 @@ public class AnvilPlugin extends Plugin {
 
 	synchronized void flushFeedHeld() {
 		feedHeldFlush = null;
-		if (feedHeld > 0) sendChatMessage(FEED, "+" + feedHeld + " more in the chat feed. Choose what shows on your Anvil profile.");
+		if (feedHeld > 0) sendChatMessage(FEED, msg("feedHeld", feedHeld));
 		feedHeld = 0;
 	}
 
@@ -10084,7 +10088,7 @@ public class AnvilPlugin extends Plugin {
 	void syncClanRosterFromPanel() {
 		// clanRosterReadable is cached, because this is called from the side panel on the EDT — reading the
 		// clan channel from there is the same thread violation that swallowed the profile button's message.
-		var no = !isAdmin ? "Only clan admins can sync the roster." : !clanRosterReadable ? "Join your clan channel first — the roster is read from it." : panelRosterSyncRunning ? "Already syncing the roster." : null;
+		var no = !isAdmin ? "Only clan admins can sync the roster." : !clanRosterReadable ? msg("joinClanFirst") : panelRosterSyncRunning ? "Already syncing the roster." : null;
 		sendChatMessage(no != null ? no : "Syncing the clan roster...");
 		if (no != null) return;
 		panelRosterSyncRunning = true;
@@ -10298,7 +10302,7 @@ public class AnvilPlugin extends Plugin {
 			// saying nothing happened is worse than saying nothing at all.
 			if (!autoClogReportedThisLogin) {
 				autoClogReportedThisLogin = true;
-				sendChatMessage("Collection log checked — your profile is up to date.");
+				sendChatMessage(msg("clogUpToDate"));
 			}
 			return;
 		}
@@ -10309,7 +10313,7 @@ public class AnvilPlugin extends Plugin {
 				() -> apiClient.submitClogItems(clogFullSync.snapshot()), ms -> {
 					clogPushAllowedAt = now + max(ms, 1_000L);
 					clogFullSync.onSendFailed(now);
-					if (manual) sendChatMessage("Synced very recently — the site allows one sync a minute. Try again in " + secs(ms) + "s.");
+					if (manual) sendChatMessage(msg("clogOncePerMinute", secs(ms)));
 				}, m -> {
 					clogFullSync.onSent();
 					if (manual) sendChatMessage(WARN, "Couldn't sync your profile: " + m + ".");
