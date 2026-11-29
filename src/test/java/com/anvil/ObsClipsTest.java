@@ -38,6 +38,8 @@ public class ObsClipsTest
 		assertNull(ObsClips.clip("localhost", txt.getPath()));
 		assertNull(ObsClips.clip("localhost", dir.getPath()));
 		assertNull(ObsClips.clip("localhost", new File(dir, "gone.mp4").getPath()));
+		mp4.setLastModified(System.currentTimeMillis() - 600_000);
+		assertNull(ObsClips.clip("localhost", mp4.getPath()));
 	}
 
 	@Test

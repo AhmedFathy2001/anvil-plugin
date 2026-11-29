@@ -137,7 +137,10 @@ class ObsClips extends WebSocketListener {
 		}
 	}
 
-	/** The saved clip, only when RuneLite may read it: OBS on this computer (loopback), a video file of a sane size. */
+	/**
+	 * The saved clip, only when RuneLite may read it: OBS on this computer (loopback), a video file of a sane size,
+	 * written in the last two minutes and not a symlink -- so a peer posing as OBS can't name some older file.
+	 */
 	static File clip(String host, String path) {
 		try {
 			if (!InetAddress.getByName(host.replaceAll("[\\[\\]]", "")).isLoopbackAddress()) return null;
@@ -145,7 +148,12 @@ class ObsClips extends WebSocketListener {
 			return null;
 		}
 		var f = new File(path);
-		return f.isFile() && TYPES.containsKey(ext(path)) && f.length() > 0 && f.length() < 4L << 30 ? f : null;
+		try {
+			if (!f.isFile() || java.nio.file.Files.isSymbolicLink(f.toPath()) || System.currentTimeMillis() - f.lastModified() > 120_000) return null;
+		} catch (Exception e) {
+			return null;
+		}
+		return TYPES.containsKey(ext(path)) && f.length() > 0 && f.length() < 4L << 30 ? f : null;
 	}
 
 	static String ext(String path) {
