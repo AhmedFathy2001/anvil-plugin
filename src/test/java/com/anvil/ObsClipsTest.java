@@ -67,6 +67,11 @@ public class ObsClipsTest
 
 		obs.onMessage(ws, "{\"op\":7,\"d\":{\"requestType\":\"GetReplayBufferStatus\",\"responseData\":{\"outputActive\":false}}}");
 		assertEquals("Anvil clips: OBS replay buffer is off", ObsClips.warn);
+		assertTrue("starts the buffer on connect", sent.get(1).contains("StartReplayBuffer"));
+		obs.onMessage(ws, "{\"op\":7,\"d\":{\"requestType\":\"StartReplayBuffer\",\"requestStatus\":{\"result\":false,\"code\":604}}}");
+		assertEquals("Anvil clips: turn on Replay Buffer in OBS (Settings, Output)", ObsClips.warn);
+		obs.onMessage(ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false}}}");
+		assertEquals("a stop the player made is not undone", 2, sent.size());
 		obs.onMessage(ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":true}}}");
 		assertNull(ObsClips.warn);
 		obs.close();

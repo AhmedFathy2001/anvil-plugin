@@ -1281,6 +1281,8 @@ public class AnvilPlugin extends Plugin {
 		// Refresh config every 30 seconds + retry pending submissions + refresh schedule.
 		// Wrap in try/catch — an uncaught throw inside a scheduleAtFixedRate task silently
 		// cancels the task forever, so a single hiccup would stop all future refreshes.
+		// OBS on its own 5s beat, so one opened after RuneLite is found within seconds.
+		loopTasks.add(executor.scheduleWithFixedDelay(() -> safely("obs", () -> obs.tick(me() != null && me().clips, config.obsHost(), config.obsPort(), config.obsPassword())), 5, 5, TimeUnit.SECONDS));
 		loopTasks.add(executor.scheduleAtFixedRate(() -> {
 			// With the live push up, the site says when something moved; these are only its backstop.
 			if (!pushLive() || now() - lastConfigAttemptAt >= PUSH_FALLBACK_MS) {
@@ -1288,7 +1290,6 @@ public class AnvilPlugin extends Plugin {
 				safely("tileTracker", tileTracker::poll);
 			}
 			safely("retryPendingSubmissions", this::retryPendingSubmissions);
-			safely("obs", () -> obs.tick(me() != null && me().clips, config.obsHost(), config.obsPort(), config.obsPassword()));
 
 			safely("pruneDedupMap", () -> {
 				var cutoff = now() - DEDUP_WINDOW_MS;

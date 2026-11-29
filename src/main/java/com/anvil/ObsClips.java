@@ -24,7 +24,6 @@ class ObsClips extends WebSocketListener {
 	final BiConsumer<String, String> saved;
 	WebSocket ws;
 	String pw;
-	int fails;
 	long nextTry;
 	/** The last save's tokens, when it was asked, and its file once OBS names it: saves due within 5s share one. */
 	List<String> batch;
@@ -36,7 +35,7 @@ class ObsClips extends WebSocketListener {
 		this.saved = saved;
 	}
 
-	/** Executor, each loop tick: connect while {@code on} (a failure waits 30s, doubling to 16 minutes), close when not. */
+	/** Executor, every 5s: connect while {@code on} (a failure waits 5s: OBS opened later is found quickly), close when not. */
 	synchronized void tick(boolean on, String host, int port, String password) {
 		if (!on) close();
 		else if (ws == null && System.currentTimeMillis() >= nextTry) try {
@@ -52,14 +51,13 @@ class ObsClips extends WebSocketListener {
 		ws = null;
 		warn = null;
 		batch = null;
-		fails = 0;
 		nextTry = 0;
 	}
 
 	synchronized void failed(String why) {
 		ws = null;
 		warn = why != null ? why : "Anvil clips: OBS isn't reachable";
-		nextTry = System.currentTimeMillis() + (30_000L << Math.min(fails++, 5));
+		nextTry = System.currentTimeMillis() + 5_000;
 	}
 
 	/** Executor, at the clip's saveAt. */
@@ -92,8 +90,12 @@ class ObsClips extends WebSocketListener {
 				send(w, 1, id);
 			} else if (op == 2) send(w, 6, BingoApiClient.obj("requestType", "GetReplayBufferStatus", "requestId", "a"));
 			else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
-				// Is it recording?
-				if (w == ws) warn = "true".equals(UiView.str(data, "outputActive")) ? null : "Anvil clips: OBS replay buffer is off";
+				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.
+				var on = "true".equals(UiView.str(data, "outputActive"));
+				if (w == ws) warn = on ? null : "Anvil clips: OBS replay buffer is off";
+				if (!on && op == 7) send(w, 6, BingoApiClient.obj("requestType", "StartReplayBuffer", "requestId", "a"));
+			} else if ("StartReplayBuffer".equals(type) && !"true".equals(UiView.str(UiView.obj(d, "requestStatus"), "result"))) {
+				if (w == ws) warn = "Anvil clips: turn on Replay Buffer in OBS (Settings, Output)";
 			} else if ("ReplayBufferSaved".equals(type)) {
 				// OBS tells every client it has; only a save we asked for is ours.
 				List<String> got;
