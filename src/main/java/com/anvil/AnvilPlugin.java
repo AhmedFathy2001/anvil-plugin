@@ -7808,11 +7808,20 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** Off the client thread: post a saved clip under its token; one retry on a network failure, else it stays in the OBS folder. */
-	void postClip(String path, String token) {
+	void postClip(String path, String token) { postClip(path, token, true); }
+
+	/** The file always stays on disk; too big is just not sent, and busy is tried once more a minute later. */
+	void postClip(String path, String token, boolean retry) {
 		var f = ObsClips.clip(config.obsHost(), path);
 		if (f == null) sendChatMessage(WARN, msg("clip.unreadable"));
+		else if (f.length() > 30 << 20) { sendChatMessage(WARN, msg("clip.413")); return; }
 		for (int i = 0; f != null && i < 2; i++) try {
 			var code = apiClient.postClip(f, token);
+			if (code == 503 && retry) {
+				sendChatMessage(WARN, msg("clip.retry"));
+				sharedExecutor.schedule(() -> apiClient.interactiveExecutor().execute(() -> postClip(path, token, false)), 60, TimeUnit.SECONDS);
+				return;
+			}
 			sendChatMessage(code == 200 ? DONE : WARN, msg(Set.of(200, 204, 413, 503).contains(code) ? "clip." + code : "clip.other", code));
 			return;
 		} catch (IOException e) {

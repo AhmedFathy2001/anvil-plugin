@@ -97,6 +97,7 @@
   ["clip.413", "Clip too big to post, kept in your OBS folder"],
   ["clip.204", "Clip kept in your OBS folder, nowhere to post it"],
   ["clip.503", "Anvil is busy, clip kept in your OBS folder"],
+  ["clip.retry", "Anvil is busy, trying the clip again in a minute"],
   ["clip.other", "Clip not posted ({}), kept in your OBS folder"],
   ["clip.offline", "Couldn't reach Anvil, clip kept in your OBS folder"],
   ["clip.off", "Turn Clips on in your Anvil settings to clip."],
