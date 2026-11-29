@@ -170,4 +170,7 @@ public interface AnvilConfig extends Config {
 
 	@ConfigItem(keyName = "obsPassword", name = "OBS password", description = "OBS WebSocket server password, if set.", position = 2, section = obsSection, secret = true)
 	default String obsPassword() { return ""; }
+
+	@ConfigItem(keyName = "clipKey", name = "Clip hotkey", description = "Clip the last moments now (Clips on in your Anvil settings).", position = 3, section = obsSection)
+	default Keybind clipKey() { return Keybind.NOT_SET; }
 }

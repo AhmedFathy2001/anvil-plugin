@@ -1191,6 +1191,7 @@ public class AnvilPlugin extends Plugin {
 		}
 		for (var k : text.oldChatKeys) if (cfgGet(k) != null) configManager.unsetConfiguration("osrsbingo", k);
 		keyManager.registerKeyListener(eventChatKey);
+		keyManager.registerKeyListener(clipKey);
 		// Registered now: a chat icon's index only exists once it has loaded, and the first line drawn
 		// before that went without it.
 		relayIcon();
@@ -1473,6 +1474,7 @@ public class AnvilPlugin extends Plugin {
 
 	protected void shutDown() {
 		keyManager.unregisterKeyListener(eventChatKey);
+		keyManager.unregisterKeyListener(clipKey);
 		clientThread.invokeLater(this::unflairAll);
 		invokeLater(() -> GradientLabel.watch(null));
 		List.of(overlay, clogBanner, startProofOverlay, tripOverlay).forEach(overlayManager::remove);
@@ -9495,6 +9497,23 @@ public class AnvilPlugin extends Plugin {
 	int eventChatAt;
 	net.runelite.client.game.chatbox.ChatboxTextInput eventChatInput;
 	int relayIcon = -1;
+
+	/** Clip now: a 'clip' moment the site always clips while Clips is on, with the raid (placed) and the foe as its caption. */
+	final HotkeyListener clipKey = new HotkeyListener(() -> config.clipKey()) {
+		public void hotkeyPressed() {
+			clientThread.invoke(() -> {
+				var me = me();
+				var now = now();
+				if (me == null || !me.clips || !momentsEnabled()) {
+					sendChatMessage(WARN, "Anvil: turn Clips on in your Anvil settings to clip.");
+					return;
+				}
+				var foe = lastCombatTarget != null && now - lastCombatTargetAt <= 30_000 ? lastCombatTarget : null;
+				moments.record(placed(new Moment("clip", null, null, 1, null, foe, null, null, now, "clip|" + now)));
+				scheduleMomentPush(500);
+			});
+		}
+	};
 
 	final HotkeyListener eventChatKey = new HotkeyListener(() -> config.eventChatKey()) {
 		public void hotkeyPressed() {
