@@ -147,12 +147,8 @@ public class BannerSoundService {
 		synchronized (this) {
 			if (!relisting.add(kind)) return;
 		}
-		try {
-			executor().execute(() -> relistNow(kind));
-		} catch (RejectedExecutionException e) {
-			synchronized (this) {
-				relisting.remove(kind);
-			}
+		if (!later(() -> relistNow(kind))) synchronized (this) {
+			relisting.remove(kind);
 		}
 	}
 
@@ -209,10 +205,16 @@ public class BannerSoundService {
 	}
 
 	void play(Kind kind) {
-		if (!config.bannerSound()) return;
+		if (config.bannerSound()) later(() -> playBlocking(kind));
+	}
+
+	/** Runs {@code r} on the audio thread; false when that is shut down. */
+	boolean later(Runnable r) {
 		try {
-			executor().submit(() -> playBlocking(kind));
+			executor().execute(r);
+			return true;
 		} catch (RejectedExecutionException e) {
+			return false;
 		}
 	}
 
@@ -271,10 +273,7 @@ public class BannerSoundService {
 			var dir = dir(kind);
 			if (dir == null) return;
 			// The picker needs the EDT; the copies don't, and a big .wav is a long copy.
-			try {
-				executor().execute(() -> copyIn(kind, dir, chosen, onImported));
-			} catch (RejectedExecutionException e) {
-			}
+			later(() -> copyIn(kind, dir, chosen, onImported));
 		});
 	}
 
