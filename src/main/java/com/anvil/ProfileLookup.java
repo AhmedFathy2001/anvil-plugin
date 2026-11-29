@@ -8,7 +8,7 @@ import java.util.function.*;
 import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.events.*;
-import net.runelite.api.gameval.InterfaceID;
+import static net.runelite.api.gameval.InterfaceID.*;
 import net.runelite.api.widgets.*;
 import net.runelite.client.eventbus.*;
 import net.runelite.client.menus.*;
@@ -67,8 +67,8 @@ class ProfileLookup {
 	}
 
 	/** The name lists (friends, ignores, chat channels, clans, raid party, private chat) that get the entry. */
-	static final Set<Integer> NAME_LISTS = Set.of(InterfaceID.FRIENDS, InterfaceID.IGNORE, InterfaceID.CHATCHANNEL_CURRENT,
-		InterfaceID.CLANS_SIDEPANEL, InterfaceID.CLANS_GUEST_SIDEPANEL, InterfaceID.RAIDS_SIDEPANEL, InterfaceID.PM_CHAT);
+	static final Set<Integer> NAME_LISTS = Set.of(FRIENDS, IGNORE, CHATCHANNEL_CURRENT,
+		CLANS_SIDEPANEL, CLANS_GUEST_SIDEPANEL, RAIDS_SIDEPANEL, PM_CHAT);
 
 	/**
 	 * Which side of a list option our entry goes on: +1 after it, -1 before it, 0 not a list entry we
@@ -76,7 +76,7 @@ class ProfileLookup {
 	 * there — the same carve-out the hiscores plugin makes.
 	 */
 	static int listPlacement(int groupId, String option) {
-		var nameList = NAME_LISTS.contains(groupId) || (groupId == InterfaceID.CHATBOX && !"Kick".equals(option));
+		var nameList = NAME_LISTS.contains(groupId) || (groupId == CHATBOX && !"Kick".equals(option));
 		if (!nameList || option == null) return 0;
 		if (AFTER_OPTIONS.contains(option)) return 1;
 		return BEFORE_OPTIONS.contains(option) ? -1 : 0;
@@ -85,13 +85,13 @@ class ProfileLookup {
 	/** Whether the per-surface setting lets the entry onto names in this interface. */
 	boolean surfaceOn(int groupId) {
 		switch (groupId) {
-			case InterfaceID.CHATBOX:
-			case InterfaceID.PM_CHAT:
+			case CHATBOX:
+			case PM_CHAT:
 				return config.lookupChat();
-			case InterfaceID.CLANS_SIDEPANEL:
-			case InterfaceID.CLANS_GUEST_SIDEPANEL:
+			case CLANS_SIDEPANEL:
+			case CLANS_GUEST_SIDEPANEL:
 				return config.lookupClan();
-			case InterfaceID.CHATCHANNEL_CURRENT:
+			case CHATCHANNEL_CURRENT:
 				return config.lookupFriendsChat();
 			default:
 				return config.lookupLists();
@@ -104,7 +104,7 @@ class ProfileLookup {
 	 * that option, so a click on a name never opens a lookup.
 	 */
 	static int menuIndex(int groupId, int placement) {
-		var chat = groupId == InterfaceID.CHATBOX || groupId == InterfaceID.PM_CHAT;
+		var chat = groupId == CHATBOX || groupId == PM_CHAT;
 		return placement > 0 || chat ? -2 : -1;
 	}
 

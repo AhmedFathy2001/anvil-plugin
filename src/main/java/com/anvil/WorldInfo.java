@@ -3,6 +3,7 @@ package com.anvil;
 import java.util.*;
 import java.util.stream.*;
 import net.runelite.api.*;
+import static net.runelite.api.WorldType.*;
 
 /**
  * What the client knows about the world the player is on, in the form the site reads it.
@@ -20,12 +21,12 @@ class WorldInfo {
 	 * list; this one only gates what the plugin itself suppresses before sending (level posts).
 	 */
 	static final Set<WorldType> SEPARATE_SAVE = Collections.unmodifiableSet(EnumSet.of(
-		WorldType.SEASONAL, WorldType.DEADMAN, WorldType.HARDCORE_MAIN, WorldType.TOURNAMENT_WORLD,
-		WorldType.BETA_WORLD, WorldType.FRESH_START_WORLD));
+		SEASONAL, DEADMAN, HARDCORE_MAIN, TOURNAMENT_WORLD,
+		BETA_WORLD, FRESH_START_WORLD));
 
 	/** Minigame worlds with a preset loadout or no save: their levels never post. */
 	static final Set<WorldType> PRESET = Collections.unmodifiableSet(EnumSet.of(
-		WorldType.PVP_ARENA, WorldType.QUEST_SPEEDRUNNING, WorldType.LAST_MAN_STANDING, WorldType.NOSAVE_MODE));
+		PVP_ARENA, QUEST_SPEEDRUNNING, LAST_MAN_STANDING, NOSAVE_MODE));
 
 	/** Longest activity line sent. World-list activities are short; this only bounds a surprise. */
 	static final int MAX_ACTIVITY = 64;
