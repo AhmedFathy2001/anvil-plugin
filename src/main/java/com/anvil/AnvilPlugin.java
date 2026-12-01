@@ -2315,7 +2315,12 @@ public class AnvilPlugin extends Plugin {
 				lastToaRaidLevel = 0;
 			}
 			for (var p : client.getPlayers()) noteInstancePlayer(p);
+			if (encWanted()) {
+				enc.start(now());
+				encDirty = true;
+			}
 		}
+		if (!inInstance && wasInInstance) enc.end(now());
 		wasInInstance = inInstance;
 		// Raid party size, read from client varbits. Each raid is scoped by its own "am I in this
 		// raid" signal so a stale value from a prior raid can't bleed into another's gating, and we
@@ -2356,6 +2361,7 @@ public class AnvilPlugin extends Plugin {
 			heldItemsDirty = false;
 			updateHeldItemGains();
 		}
+		encTick();
 		settleChestLineCredits();
 		namePetFromSurroundings();
 		if (lootingBagWatchSource != null && --lootingBagWatchTicks <= 0) {
@@ -3060,6 +3066,13 @@ public class AnvilPlugin extends Plugin {
 			recordEventHit(ourHit.getAmount());
 			// Remember WHAT we're fighting, which a death is later attributed against. One field
 			// write per landed hit.
+			if (actor instanceof NPC && encWanted()) {
+				if (!enc.on) {
+					enc.start(now());
+					encDirty = true;
+				}
+				enc.lastHit = now();
+			}
 			if (actor != null && actor != self) {
 				var tname = actor.getName();
 				if (!empty(tname)) {
@@ -3769,6 +3782,7 @@ public class AnvilPlugin extends Plugin {
 		// the clan's Discord post: nothing waits for it, and a drop never needs it to count.
 		o.hunted.forEach(itemId -> shotThen(img -> later(() -> onCleanFrame(clean -> huntJpeg(itemId, composeDualProof(img, clean))), 1_200)));
 		for (var f : o.facts) {
+			encTag(f);
 			if (o.shot && f.has("t")) noteLocalProgress(f.get("t").getAsInt()); // "Active now": this account credited this tile
 			queueFact(f, o.shot, coop);
 		}
@@ -4099,7 +4113,7 @@ public class AnvilPlugin extends Plugin {
 		// both containers have settled. Equipping/unequipping touches both in the same tick, so
 		// diffing here per-container would read the unequip's inventory bump as a phantom gain.
 		int id = event.getContainerId();
-		if (id == InventoryID.INV || id == InventoryID.WORN) heldItemsDirty = true;
+		if (id == InventoryID.INV || id == InventoryID.WORN) heldItemsDirty = encDirty = true;
 		if (id == InventoryID.LOOTING_BAG) {
 			var bag = event.getItemContainer();
 			var now = new HashMap<Integer, Integer>();
@@ -4525,6 +4539,50 @@ public class AnvilPlugin extends Plugin {
 		for (var item : c.getItems()) if (item != null && item.getId() > 0) counts.merge(item.getId(), max(1, item.getQuantity()), Integer::sum);
 	}
 
+	// The fight a competitive or gear-ruled tile judges (Encounter). Client thread only.
+	final Encounter enc = new Encounter();
+	boolean encDirty;
+	WorldPoint encAt;
+
+	/** A tile judges the fight (the site's rule table says so): only then is one tracked. */
+	boolean encWanted() {
+		var t = rules.table;
+		return t != null && t.enc;
+	}
+
+	/**
+	 * While a fight is on: what's worn and held, once per change (gear, or a supply: eaten, drunk or
+	 * stackable; variants priced as their base item). Outside an instance a teleport or 3 idle minutes end it.
+	 */
+	void encTick() {
+		if (!enc.on) return;
+		var me = client.getLocalPlayer();
+		var wp = me == null ? null : me.getWorldLocation();
+		// Inside an instance (a raid's rooms, a puzzle with no hits) only leaving it ends the fight.
+		if (!wasInInstance && (now() - enc.lastHit > 180_000 || wp != null && encAt != null && (wp.getPlane() != encAt.getPlane() || wp.distanceTo2D(encAt) > 20))) enc.end(now());
+		encAt = wp;
+		if (!encDirty) return;
+		encDirty = false;
+		for (int c : new int[]{InventoryID.INV, InventoryID.WORN}) {
+			var ic = client.getItemContainer(c);
+			if (ic != null) for (var it : ic.getItems()) {
+				if (it.getId() <= 0) continue;
+				var comp = itemManager.getItemComposition(it.getId());
+				var acts = Arrays.asList(comp.getInventoryActions());
+				enc.see(ItemVariationMapping.map(itemManager.canonicalize(it.getId())), comp.isStackable() || acts.contains("Eat") || acts.contains("Drink"));
+			}
+		}
+	}
+
+	/** A kill or a clear carries the fight; a kill inside a raid leaves the raid's fight running. */
+	void encTag(JsonObject f) {
+		var k = f.has("k") ? f.get("k").getAsString() : "";
+		if (!("kill".equals(k) || "raid".equals(k) || "tile".equals(k) && f.has("sec")) || f.has("enc") || !encWanted()) return;
+		var j = enc.json(now());
+		if (j != null) f.add("enc", j);
+		if (!("kill".equals(k) && lastRaidPartySize > 0)) enc.end(now());
+	}
+
 	/**
 	 * Ground-pickup guards: a "Take" (or a Telekinetic Grab cast) makes a later inventory
 	 * change look like a fresh gain when it's really floor loot.
@@ -4534,6 +4592,7 @@ public class AnvilPlugin extends Plugin {
 		var opt = event.getMenuOption();
 		var target = event.getMenuTarget();
 		int t = tick();
+		enc.used(opt, event.getItemId() > 0 ? itemManager.canonicalize(event.getItemId()) : -1);
 		if ("Take".equalsIgnoreCase(opt)) lastGroundTakeTick = t;
 		else if (isStorageMove(opt)) lastStorageMoveTick = t;
 		else if ("Cast".equalsIgnoreCase(opt) && target != null && target.contains("Telekinetic Grab")) lastTelegrabTick = t;
@@ -8092,6 +8151,7 @@ public class AnvilPlugin extends Plugin {
 
 		// Our own death → deaths channel.
 		if (actor == client.getLocalPlayer()) {
+			enc.end(now());
 			ownDeath();
 			return;
 		}

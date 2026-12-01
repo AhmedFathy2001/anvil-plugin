@@ -1,0 +1,60 @@
+package com.anvil;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+/**
+ * One fight, for the site's gear rules and "cheapest gear" tiles: every item worn or held while it
+ * lasted (gear, or a supply: food, potions, anything stackable) and what was eaten or drunk. A boss
+ * fight runs from our first hit to its kill; a raid or minigame from entry to its completion. The
+ * site judges it; nothing is decided here. Client thread only.
+ */
+final class Encounter {
+	static final long KEEP_MS = 300_000;
+	final Set<Integer> gear = new LinkedHashSet<>(), supplies = new LinkedHashSet<>(), ate = new LinkedHashSet<>(), drank = new LinkedHashSet<>();
+	boolean on, any;
+	long lastHit, endedAt;
+
+	void start(long now) {
+		gear.clear();
+		supplies.clear();
+		ate.clear();
+		drank.clear();
+		on = any = true;
+		lastHit = now;
+	}
+
+	void end(long now) {
+		if (on) endedAt = now;
+		on = false;
+	}
+
+	void see(int id, boolean supply) {
+		if (on && id > 0) (supply ? supplies : gear).add(id);
+	}
+
+	void used(String option, int id) {
+		if (!on || id <= 0 || option == null) return;
+		if (option.equalsIgnoreCase("Eat")) ate.add(id);
+		else if (option.equalsIgnoreCase("Drink")) drank.add(id);
+	}
+
+	/** The fight a kill or clear fact carries: the one on now, or one that just ended. */
+	JsonObject json(long now) {
+		if (!any || !on && now - endedAt > KEEP_MS) return null;
+		var o = new JsonObject();
+		o.add("g", arr(gear));
+		o.add("s", arr(supplies));
+		o.add("e", arr(ate));
+		o.add("d", arr(drank));
+		return o;
+	}
+
+	static JsonArray arr(Set<Integer> s) {
+		var a = new JsonArray();
+		s.forEach(a::add);
+		return a;
+	}
+}

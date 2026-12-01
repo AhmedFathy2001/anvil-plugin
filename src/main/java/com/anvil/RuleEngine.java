@@ -29,6 +29,8 @@ class RuleEngine {
 		Map<String, Set<Integer>> rare = new HashMap<>();
 		/** Every drop tile is done: item gains stop counting (the site's rule). */
 		boolean blackout;
+		/** A tile judges the fight: kill and clear facts carry the encounter (Encounter). */
+		boolean enc;
 	}
 
 	static class Rule {
