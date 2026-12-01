@@ -3976,6 +3976,11 @@ public class AnvilPlugin extends Plugin {
 	void adoptFacts(JsonObject reply) {
 		if (reply == null) return;
 		say(rules.adopt(reply));
+		// The site's popups (tile progress, a lead taken, Boss Rush kills), on the "My tile popups" switch.
+		if (reply.has("pops") && config.selfTileBanner()) for (var el : reply.getAsJsonArray("pops")) {
+			var p = el.getAsJsonArray();
+			if (clogBanner.show(p.get(0).getAsString(), p.get(1).getAsString(), p.get(2).getAsString())) playBannerSound();
+		}
 		// A Boss Rush kill the hiscores cannot vouch for (the 1st at a target, every 25th after) asks for
 		// a picture: taken now, while the kill is still on screen, and sent under the reply's key.
 		if (reply.has("rushShots")) {
@@ -7858,7 +7863,11 @@ public class AnvilPlugin extends Plugin {
 				var me = k != null && k.equals(str(c, "key"));
 				// An automatic clip says what it's clipping (the hotkey already said "clipping...").
 				var what = str(c, "label");
-				if (!me && t != null && what != null) tell("Clipping: " + what);
+				if (!me && t != null && what != null) {
+					tell("Clipping: " + what);
+					// Shown now, before the save, so the popup is in the clip like the game's own.
+					if (config.selfTileBanner() && clogBanner.show("Anvil Clips", "Clipped!", what)) playBannerSound();
+				}
 				mine |= me;
 				// RuneLite's shared scheduler, not ours: the save is one socket message and must land on time,
 				// never queued behind a slow upload (the buffer only holds the last 20 seconds).
