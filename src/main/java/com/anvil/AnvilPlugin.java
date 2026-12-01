@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static com.anvil.UiView.*;
 import static java.util.regex.Pattern.*;
 import static com.anvil.ActivityStats.*;
 import static com.anvil.StartProofRules.*;
@@ -7854,9 +7855,9 @@ public class AnvilPlugin extends Plugin {
 				var c = el.getAsJsonObject();
 				var t = c.get("token") == null || c.get("token").isJsonNull() ? null : c.get("token").getAsString();
 				if (t == null) tell(WARN, msg("clipNowhere"));
-				var me = k != null && k.equals(UiView.str(c, "key"));
+				var me = k != null && k.equals(str(c, "key"));
 				// An automatic clip says what it's clipping (the hotkey already said "clipping...").
-				var what = UiView.str(c, "label");
+				var what = str(c, "label");
 				if (!me && t != null && what != null) tell("Clipping: " + what);
 				mine |= me;
 				// RuneLite's shared scheduler, not ours: the save is one socket message and must land on time,
@@ -7870,8 +7871,8 @@ public class AnvilPlugin extends Plugin {
 				int wait = 0;
 				if (o.has("clipSkips")) for (var el : o.getAsJsonArray("clipSkips")) {
 					var c = el.getAsJsonObject();
-					if (!k.equals(UiView.str(c, "key"))) continue;
-					why = UiView.str(c, "why");
+					if (!k.equals(str(c, "key"))) continue;
+					why = str(c, "why");
 					wait = c.has("retryIn") ? c.get("retryIn").getAsInt() : 0;
 				}
 				if (!mine) tell(WARN, msg("joined".equals(why) || "limit".equals(why) ? "clip." + why : "clip.none", max(1, (wait + 59) / 60)));
@@ -10067,7 +10068,7 @@ public class AnvilPlugin extends Plugin {
 
 	synchronized void feedLine(JsonObject m) {
 		if (!config.chatFeed()) return;
-		String tag = UiView.str(m, "tag"), who = UiView.str(m, "who"), text = UiView.str(m, "text");
+		String tag = str(m, "tag"), who = str(m, "who"), text = str(m, "text");
 		var now = now();
 		while (!feedShownAt.isEmpty() && now - feedShownAt.peekFirst() >= 60_000L) feedShownAt.pollFirst();
 		if (feedShownAt.size() >= 6 /* FEED_PER_MINUTE */) {
