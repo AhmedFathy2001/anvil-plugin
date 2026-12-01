@@ -193,6 +193,12 @@ class Ui {
 		for (var c : parts) into.add(c);
 	}
 
+	/** {@code c} with each part added under the constraint after it: put(row, name, WEST, value, CENTER). */
+	static <T extends Container> T put(T c, Object... parts) {
+		for (int i = 0; i < parts.length; i += 2) c.add((Component) parts[i], parts[i + 1]);
+		return c;
+	}
+
 	static void redraw(JComponent c) {
 		c.revalidate();
 		c.repaint();
