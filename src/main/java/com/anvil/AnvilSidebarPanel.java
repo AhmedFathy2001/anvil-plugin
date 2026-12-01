@@ -579,7 +579,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			public void copy(String path) {
 				async(() -> api.getOrNull(api.uiRequest(api.rootUrl(path)).get(), JsonObject.class), v -> {
 					var text = v != null && v.has("text") ? v.get("text").getAsString() : null;
-					data.withPlugin(p -> p.sendChatMessage(msg(Clipboards.copy(text) ? "copied" : "copyFailed")));
+					data.withPlugin(p -> p.tell(msg(Clipboards.copy(text) ? "copied" : "copyFailed")));
 				});
 			}
 
