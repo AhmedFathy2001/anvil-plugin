@@ -54,8 +54,7 @@ class GradientLabel extends JLabel {
 	}
 
 	/** Played animation time: starts at the wall clock (clients begin in step) and runs only while in front. */
-	static long playedMs = System.currentTimeMillis();
-	static long lastWallMs = playedMs;
+	static long playedMs = System.currentTimeMillis(), lastWallMs = playedMs;
 
 	/**
 	 * Shared phase clock for Swing labels and game widgets (EDT and client thread). It never resets on

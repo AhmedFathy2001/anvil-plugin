@@ -20,8 +20,7 @@ class ClanCofferTracker {
 	@RequiredArgsConstructor
 	static class Observation {
 		final Kind kind;
-		final int beforeBalance;
-		final int afterBalance;
+		final int beforeBalance, afterBalance;
 		final boolean actorConfirmed;
 	}
 

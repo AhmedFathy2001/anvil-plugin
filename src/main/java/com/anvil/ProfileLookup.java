@@ -38,8 +38,7 @@ class ProfileLookup {
 	static final String OPTION = "Anvil";
 
 	/** List options our entry goes AFTER (below) / BEFORE (above), matching the hiscores plugin. */
-	static final Set<String> AFTER_OPTIONS = Set.of("Message", "Add ignore", "Remove friend", "Delete", "Kick", "Reply");
-	static final Set<String> BEFORE_OPTIONS = Set.of("Add friend", "Remove ignore");
+	static final Set<String> AFTER_OPTIONS = Set.of("Message", "Add ignore", "Remove friend", "Delete", "Kick", "Reply"), BEFORE_OPTIONS = Set.of("Add friend", "Remove ignore");
 
 	final Client client;
 	final MenuManager menuManager;

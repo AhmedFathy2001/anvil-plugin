@@ -204,8 +204,7 @@ class ChatFlair {
 	}
 
 	// Compiled once: normalize runs for every chat sender and every friends / channel list row.
-	static final Pattern SPACES = Pattern.compile("[\\s_]+");
-	static final Pattern TAGS = Pattern.compile("<[^>]*>");
+	static final Pattern SPACES = Pattern.compile("[\\s_]+"), TAGS = Pattern.compile("<[^>]*>");
 	static final int MAX_NAME_LENGTH = 24;
 
 	/** A sender column's text ("[02:25] <img=1>Name:" with any colouring): the name inside, or null. */

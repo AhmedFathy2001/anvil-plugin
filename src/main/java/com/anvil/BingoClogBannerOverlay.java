@@ -23,8 +23,7 @@ import java.util.concurrent.atomic.*;
  */
 public class BingoClogBannerOverlay extends Overlay {
 	// Design space (matches Skeldoor's .collection-log-panel). 1.0 = original asset size.
-	static final int BASE_W = 178;
-	static final int BASE_H = 100;
+	static final int BASE_W = 178, BASE_H = 100;
 
 	// The bottom label wraps onto a second line at full size when it's too wide — the RS font is a
 
@@ -42,8 +41,7 @@ public class BingoClogBannerOverlay extends Overlay {
 
 	ConcurrentLinkedQueue<String[]> queue = new ConcurrentLinkedQueue<>();
 	final BufferedImage background;
-	final Font headerFont;
-	final Font bodyFont;
+	final Font headerFont, bodyFont;
 	String[] active; // {top, middle, bottom}
 	/** {@link #active} wrapped to the panel, once per banner rather than every frame; null until first drawn. */
 	List<List<String>> wrapped;

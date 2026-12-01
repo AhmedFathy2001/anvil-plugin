@@ -42,8 +42,7 @@ class HeaderButton {
 	/** Matches the native header buttons: small, and tall enough to hit comfortably. */
 	static final int WIDTH = 71;
 	/** The dimensions the nine-slice sprites are cut at. Stretching a corner is what looks wrong. */
-	static final int CORNER = 9;
-	static final int EDGE = 4;
+	static final int CORNER = 9, EDGE = 4;
 
 	/** The stone button as it sits: raised, on the light backing. */
 	static final int[] SPRITES_IDLE = {
@@ -58,8 +57,7 @@ class HeaderButton {
 	};
 
 	/** The frame's nine pieces, then the text on top. */
-	static final int PARTS = 10;
-	static final int TEXT = 9;
+	static final int PARTS = 10, TEXT = 9;
 
 	static final int TEXT_IDLE = 0xd6d6d6;
 
@@ -146,14 +144,7 @@ class HeaderButton {
 		// The text covers the whole button, so it is what the mouse actually meets: one layer owns
 		// the click, the hover and the label, and the nine underneath are decoration.
 		var text = child(parent, WidgetType.TEXT, x, y, WIDTH, h, yMode);
-		text.setText(label);
-		text.setTextColor(TEXT_IDLE);
-		text.setFontId(FontID.PLAIN_11);
-		text.setTextShadowed(true);
-		text.setXTextAlignment(WidgetTextAlignment.CENTER);
-		text.setYTextAlignment(WidgetTextAlignment.CENTER);
-		text.setHasListener(true);
-		text.setAction(0, action);
+		text.setText(label).setTextColor(TEXT_IDLE).setFontId(FontID.PLAIN_11).setTextShadowed(true).setXTextAlignment(WidgetTextAlignment.CENTER).setYTextAlignment(WidgetTextAlignment.CENTER).setHasListener(true).setAction(0, action);
 		text.setOnOpListener((JavaScriptCallback) e -> onClick.run());
 		text.setOnMouseOverListener((JavaScriptCallback) e -> paint(made, SPRITES_HOVERED, 0xffffff /* TEXT_HOVERED */));
 		text.setOnMouseLeaveListener((JavaScriptCallback) e -> paint(made, SPRITES_IDLE, TEXT_IDLE));
@@ -219,23 +210,14 @@ class HeaderButton {
 
 	/** One piece of the frame, by its index into the sprite sets. */
 	Widget piece(Widget parent, int index, int x, int y, int w, int h, int yMode) {
-		var piece = child(parent, WidgetType.GRAPHIC, x, y, w, h, yMode);
-		piece.setSpriteId(SPRITES_IDLE[index]);
+		var piece = child(parent, WidgetType.GRAPHIC, x, y, w, h, yMode).setSpriteId(SPRITES_IDLE[index]);
 		piece.revalidate();
 		return piece;
 	}
 
 	/** One of our widgets, named as ours and placed from the parent's right edge. */
 	static Widget child(Widget parent, int type, int x, int y, int w, int h, int yMode) {
-		var c = parent.createChild(-1, type);
-		c.setName(NAME);
-		c.setXPositionMode(WidgetPositionMode.ABSOLUTE_RIGHT);
-		c.setYPositionMode(yMode);
-		c.setOriginalX(x);
-		c.setOriginalY(y);
-		c.setOriginalWidth(w);
-		c.setOriginalHeight(h);
-		return c;
+		return parent.createChild(-1, type).setName(NAME).setXPositionMode(WidgetPositionMode.ABSOLUTE_RIGHT).setYPositionMode(yMode).setOriginalX(x).setOriginalY(y).setOriginalWidth(w).setOriginalHeight(h);
 	}
 
 	/**
