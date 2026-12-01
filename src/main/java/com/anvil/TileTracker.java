@@ -98,21 +98,12 @@ public class TileTracker {
 		drawn = new ArrayList<>(pins.values());
 	}
 
-	/** Pins saved before they were kept per account, handed to the first account that logs in. */
-	String legacyPins;
-
 	/**
 	 * A fresh start: the next login restores its pins even if it's the account that was logged in when
-	 * the plugin stopped. Pins saved before they were kept per account go to the first account seen —
-	 * almost always the one that pinned them — rather than being lost on the upgrade.
+	 * the plugin stopped.
 	 */
 	synchronized void startUp() {
 		account = -1;
-		var old = configManager.getConfiguration(G, CFG_PINS);
-		if (old != null) {
-			legacyPins = old;
-			configManager.unsetConfiguration(G, CFG_PINS);
-		}
 	}
 
 	/**
@@ -125,11 +116,6 @@ public class TileTracker {
 		shutDown();
 		account = hash;
 		var saved = hash == -1 ? null : configManager.getConfiguration(G, key());
-		if (saved == null && hash != -1 && legacyPins != null) {
-			saved = legacyPins;
-			configManager.setConfiguration(G, key(), saved);
-		}
-		if (hash != -1) legacyPins = null;
 		if (saved == null || saved.isEmpty()) return;
 		try {
 			parse(saved).forEach((tile, event) -> {
