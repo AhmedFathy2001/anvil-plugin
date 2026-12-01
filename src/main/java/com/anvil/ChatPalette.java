@@ -125,9 +125,7 @@ class ChatPalette {
 				int c = sample(rgb, n == 1 ? shift : (double) i / (n - 1) + shift);
 				if (c != last) {
 					if (last >= 0) out.append("</col>");
-					out.append("<col=");
-					appendHex(out, c);
-					out.append('>');
+					appendHex(out.append("<col="), c).append('>');
 					last = c;
 				}
 			}

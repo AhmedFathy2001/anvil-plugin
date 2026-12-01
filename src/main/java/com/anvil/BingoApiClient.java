@@ -80,7 +80,7 @@ public class BingoApiClient {
 	}
 
 	@Inject
-	public BingoApiClient(Gson gson, OkHttpClient client) {
+	BingoApiClient(Gson gson, OkHttpClient client) {
 		this.gson = gson;
 		// Read timeout is generous because some server reads do several round-trips to Turso
 		// and can take a while; tighter timeouts here will trip even on healthy servers.
@@ -261,7 +261,7 @@ public class BingoApiClient {
 	 * destination before the click; after authentication, {@link #configure} enables requests with the
 	 * resulting Account Token.
 	 */
-	public static final String CANONICAL_SITE = "https://anvilosrs.com";
+	static final String CANONICAL_SITE = "https://anvilosrs.com";
 
 	/**
 	 * The site in use. Always {@link #CANONICAL_SITE} in a hub build: nothing in the plugin can change
@@ -287,20 +287,20 @@ public class BingoApiClient {
 	// ---- Device-code sign-in (home-native RFC 8628; see the site's /api/plugin/auth/*) ----------
 
 	/** POST /api/plugin/auth/start response. */
-	public static class DeviceAuthStart {
-		public String device_code, user_code, verification_url, verification_url_complete;
-		public int interval, expires_in;
+	static class DeviceAuthStart {
+		String device_code, user_code, verification_url, verification_url_complete;
+		int interval, expires_in;
 	}
 
 	/** POST /api/plugin/auth/poll response — status: pending | slow_down | expired | denied | complete. */
-	public static class DeviceAuthPoll {
-		public String status, token;
-		public int interval;
+	static class DeviceAuthPoll {
+		String status, token;
+		int interval;
 	}
 
 	/** Begin the device sign-in. Deliberately UNAUTHENTICATED (the whole point is no token yet), and
 	 * only ever started by a click on Sign in. Null on transport/HTTP failure. */
-	public DeviceAuthStart authStart() {
+	DeviceAuthStart authStart() {
 		return getOrNull(plainRequest(authUrl(API + "auth/start")).post(EMPTY), DeviceAuthStart.class);
 	}
 
@@ -362,7 +362,7 @@ public class BingoApiClient {
 	}
 
 	/** Poll the device sign-in. Null on transport failure (caller treats as a pending tick). */
-	public DeviceAuthPoll authPoll(String deviceCode) {
+	DeviceAuthPoll authPoll(String deviceCode) {
 		if (empty(deviceCode)) return null;
 		return getOrNull(plainRequest(authUrl(API + "auth/poll")).post(create(MediaType.parse("application/json"),
 			gson.toJson(singletonMap("device_code", deviceCode)))), DeviceAuthPoll.class);

@@ -79,7 +79,7 @@ class FeedList extends JPanel {
 		}
 	};
 	final JScrollPane scroll;
-	JLabel empty, newPill = new ClipLabel("", SwingConstants.CENTER), error = new ClipLabel(), lockLine = new ClipLabel(), lockSub = new ClipLabel();
+	JLabel empty, newPill = new ClipLabel("", SwingConstants.CENTER), error = small("", PROGRESS_ERROR_COLOR), lockLine = new ClipLabel(), lockSub = small("", MUTED);
 	/** In place of the message box while locked: the reason, coral when it's the viewer's own timeout. */
 	JPanel lockBox = clear(2);
 	JPanel boxPanel;
@@ -538,12 +538,8 @@ class FeedList extends JPanel {
 			}
 		});
 		var hint = small(str(send, "hint") + " — Enter to send", MUTED);
-		error.setFont(SMALL);
-		error.setForeground(PROGRESS_ERROR_COLOR);
 		error.setVisible(false);
 		lockLine.setFont(BOLD);
-		lockSub.setFont(SMALL);
-		lockSub.setForeground(MUTED);
 
 		lockBox.add(lockLine, NORTH);
 		lockBox.add(lockSub, SOUTH);
