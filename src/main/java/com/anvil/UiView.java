@@ -689,8 +689,7 @@ class UiView extends JPanel {
 	}
 
 	JComponent icon(JsonObject n) {
-		var dim = bool(n, "dim");
-		JLabel l = !dim ? new ClipLabel() : new ClipLabel() {
+		JLabel l = !bool(n, "dim") ? new ClipLabel() : new ClipLabel() {
 			protected void paintComponent(Graphics g) {
 				var g2 = (Graphics2D) g.create();
 				g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.25f));
@@ -715,8 +714,7 @@ class UiView extends JPanel {
 		var b = new JsonObject();
 		b.add("c", n.get("c"));
 		b.addProperty("gap", 6);
-		var body = (JPanel) col(b);
-		pad(body, 0, 10, 10, 10);
+		var body = pad((JPanel) col(b), 0, 10, 10, 10);
 		var pic = new Icon[1];
 		var g = arr(n, "grad");
 		var two = g != null && g.size() > 1;
@@ -1062,8 +1060,7 @@ class UiView extends JPanel {
 		}));
 		open.accept(first);
 		if (links.size() < bodies.size()) {
-			wrap.add(gap(4));
-			wrap.add(body);
+			addAll(wrap, gap(4), body);
 		}
 		return wrap;
 	}
@@ -1114,8 +1111,7 @@ class UiView extends JPanel {
 			paint.run();
 			redraw(wrap);
 		});
-		wrap.add(head);
-		wrap.add(body);
+		addAll(wrap, head, body);
 		return wrap;
 	}
 
@@ -1190,12 +1186,9 @@ class UiView extends JPanel {
 				refill.run();
 				redraw(wrap);
 			});
-			wrap.add(capH(left(search)));
-			wrap.add(gap(6));
+			addAll(wrap, capH(left(search)), gap(6));
 		}
-		wrap.add(none);
-		wrap.add(n.has("h") ? scrollBox(lists, num(n, "h", 300)) : lists);
-		wrap.add(more);
+		addAll(wrap, none, n.has("h") ? scrollBox(lists, num(n, "h", 300)) : lists, more);
 		return wrap;
 	}
 
@@ -1624,8 +1617,7 @@ class UiView extends JPanel {
 			if (e.equals(k) || fold(s.getName()).equals(k) || e.equals("the" + k)) return s;
 			// RuneLite says more than we do (barrows ↔ BARROWS_CHESTS) or less (…ExpertMode ↔ …_EXPERT);
 			// longest match wins, so the expert raid doesn't settle for the plain one.
-			var fits = e.startsWith(k) || (e.length() >= 6 && k.startsWith(e));
-			if (fits && e.length() > bestLen) {
+			if ((e.startsWith(k) || e.length() >= 6 && k.startsWith(e)) && e.length() > bestLen) {
 				best = s;
 				bestLen = e.length();
 			}

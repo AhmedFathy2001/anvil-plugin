@@ -189,6 +189,10 @@ class Ui {
 		return c;
 	}
 
+	static void addAll(Container into, Component... parts) {
+		for (var c : parts) into.add(c);
+	}
+
 	static void redraw(JComponent c) {
 		c.revalidate();
 		c.repaint();

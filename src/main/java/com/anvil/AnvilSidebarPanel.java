@@ -902,8 +902,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 					// take — a synced RuneLite profile clobbered by a second client, most often — and
 					// it MUST NOT look like the sign-in itself failed. Say what happened and give them
 					// the manual route, which always works.
-					var stored = configManager.getConfiguration("osrsbingo", "playerToken");
-					if (empty(stored)) {
+					if (empty(configManager.getConfiguration("osrsbingo", "playerToken"))) {
 						log.warn("Token did not persist");
 						setSignInStatus(msg("tokenNotSaved"));
 					} else setSignInStatus("");
@@ -1369,8 +1368,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 				if (!empty(c.slug)) out.add(new ClanChoice(c.slug, empty(c.name) ? c.slug : c.name, detailOf(c)));
 			}
 			// The Auto row, first, names what it covers: clans, spaces, or both.
-			var all = anySpace && anyClan ? "All clans & spaces" : anySpace ? "All spaces" : "All clans";
-			out.add(0, new ClanChoice("", all, "Everything you're playing"));
+			out.add(0, new ClanChoice("", anySpace && anyClan ? "All clans & spaces" : anySpace ? "All spaces" : "All clans", "Everything you're playing"));
 			return out;
 		}
 
@@ -1643,9 +1641,6 @@ public class AnvilSidebarPanel extends PluginPanel {
 
 	// ---- Tiles and Teams pages --------------------------------------------------------------------
 
-	static void addAll(Container into, Component... parts) {
-		for (var c : parts) into.add(c);
-	}
 
 
 	/** Swap the single content component and repaint. */
