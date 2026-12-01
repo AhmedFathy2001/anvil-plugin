@@ -1788,9 +1788,9 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	static final Set<String> INTERNAL_STATE_KEYS = Set.of(CFG_DEFAULTS_VERSION, CFG_FIRST_RUN_NUDGES, CFG_ANNOUNCED_ACCOUNTS, "settingsMovedNoted", "itemsWiped");
-	static final List<String> CTR_KEYS = List.of("recapCounterEventId", "recapCounterDeaths", "recapCounterLootGp", "recapCounterPvpKills", "recapCounterBiggestHit", "recapCounterMinutes", "recapCounterCaTasks");
+	static final List<String> CTR_KEYS = List.of("recapCounterEventId", "recapCounterDeaths", "recapCounterLootGp", "recapCounterPvpKills", "recapCounterBiggestHit", "recapCounterMinutes", "recapCounterCaTasks"),
 	// Per-RSN state keys are stored as "<prefix>:<rsn>".
-	static final List<String> INTERNAL_STATE_PREFIXES = List.of(CFG_VESTIGE_ROLLS + ":", CFG_CLOG_STATE + ":", CFG_PB_STATE + ":", CFG_CLOG_FINGERPRINT + ":", CFG_PB_IMPORTED + ":");
+	INTERNAL_STATE_PREFIXES = List.of(CFG_VESTIGE_ROLLS + ":", CFG_CLOG_STATE + ":", CFG_PB_STATE + ":", CFG_CLOG_FINGERPRINT + ":", CFG_PB_IMPORTED + ":");
 
 	static boolean isInternalStateKey(String key) {
 		return key != null && (INTERNAL_STATE_KEYS.contains(key) || CTR_KEYS.contains(key) || INTERNAL_STATE_PREFIXES.stream().anyMatch(key::startsWith));
@@ -2802,8 +2802,8 @@ public class AnvilPlugin extends Plugin {
 	// every few minutes. Driven from the 30s config refresh, the one choke point for authed
 	// connectivity, so it covers both the active-event and weekly-only cases.
 	enum ConnProblem { NONE, TOKEN, UNREACHABLE }
-	long connFailingSinceMs;   // start of the current failure streak; 0 = healthy
-	long connLastWarnedMs;     // last chat nag; 0 = not yet warned this streak
+	long connFailingSinceMs,   // start of the current failure streak; 0 = healthy
+	connLastWarnedMs;     // last chat nag; 0 = not yet warned this streak
 	ConnProblem connProblem = NONE;
 	// CONN_WARN_GRACE_MS = 90_000, inlined at its one use. ride out blips before the first nag
 	// CONN_WARN_INTERVAL_MS = 5 * 60_000, inlined at its one use. then re-nag at most this often
@@ -4416,8 +4416,8 @@ public class AnvilPlugin extends Plugin {
 		var name = m == null ? null : m.group("item");
 		if (empty(name)) return;
 		var qty = m.group("qty");
-		int n = qty == null ? 1 : max(1, parseCount(qty));
-		int tick = tick();
+		int n = qty == null ? 1 : max(1, parseCount(qty)),
+		tick = tick();
 		recentDropLines.removeIf(l -> tick - l.tick > 1);
 		recentDropLines.add(new DropLine(tick, n, name.trim()));
 	}
@@ -6435,8 +6435,8 @@ public class AnvilPlugin extends Plugin {
 		return false;
 	}
 
-	static final List<String> CLAN_BOOST_STILL = List.of("ff9a5a", "e05ad0", "7a8cff");
-	static final List<String> CLAN_BOOST_MOVING = List.of("ffd27a", "ff7ab8", "7ae0ff");
+	static final List<String> CLAN_BOOST_STILL = List.of("ff9a5a", "e05ad0", "7a8cff"),
+	CLAN_BOOST_MOVING = List.of("ffd27a", "ff7ab8", "7ae0ff");
 
 	/** A widget's text as the game wrote it and as we painted it; for a clan title also its name, suffix and boost. */
 	// opaque: drawn on parchment (dialogue), so the light look. suffix: what follows the name (the live member count), re-read
@@ -6994,8 +6994,8 @@ public class AnvilPlugin extends Plugin {
 			return;
 		}
 		var cfg = pluginConfig;
-		int eventId = m.get("eventId").getAsInt();
-		int myTeam = cfg != null && cfg.team != null ? cfg.team.id : 0;
+		int eventId = m.get("eventId").getAsInt(),
+		myTeam = cfg != null && cfg.team != null ? cfg.team.id : 0;
 		int me = cfg != null && cfg.player != null ? cfg.player.id : 0;
 		if ("tile".equals(kind)) {
 			tileTracker.pushed(eventId, m.get("tileId").getAsInt(), gson.fromJson(m.get("progress"), TileTracker.Progress.class), myTeam);
@@ -8623,8 +8623,8 @@ public class AnvilPlugin extends Plugin {
 		/** When the pet line landed — the name is only looked for inside {@link #PET_NAME_WINDOW_MS}. */
 		long at = now();
 		/** Captured on the client thread when the pet line arrives. */
-		final String rsn;
-		final String source;
+		final String rsn,
+		source;
 		final String sourceKind;
 		final Integer killCount;
 		/**
@@ -8822,10 +8822,10 @@ public class AnvilPlugin extends Plugin {
 		// Off in the dropdown silences every CA post, tier clears too; tile credit happened upstream.
 		var me = me();
 		List<String> tiers = me == null ? emptyList() : me.ca;
-		int total = varbit(CA_POINTS);
+		int total = varbit(CA_POINTS),
 		// Points before this batch — only used to detect a tier-threshold crossing. With no baseline
 		// yet, fall back to the current total so we never post a phantom tier clear.
-		int before = caPointsInitialized ? lastCaPoints : total;
+		before = caPointsInitialized ? lastCaPoints : total;
 
 		// Tier clear: did the cumulative total cross any tier threshold across this batch?
 		CombatAchievementTier cleared = null;
@@ -9325,8 +9325,8 @@ public class AnvilPlugin extends Plugin {
 		if (lines != null) {
 			ClanChannel c = client.getClanChannel(), g = client.getClanChannel(ClanID.GROUP_IRONMAN);
 			var fc = client.getFriendsChatManager();
-			String clan = c == null ? null : c.getName(), group = g == null ? null : g.getName();
-			String channel = fc == null ? null : fc.getName(), me = ownName();
+			String clan = c == null ? null : c.getName(), group = g == null ? null : g.getName(),
+			channel = fc == null ? null : fc.getName(), me = ownName();
 			IntUnaryOperator x = j -> lines[j].getOriginalX(), y = j -> lines[j].getOriginalY();
 			IntFunction<String> shown = j -> lines[j] == null || lines[j].isHidden() ? null : lines[j].getText();
 			Set<Integer> rows = new HashSet<>();
