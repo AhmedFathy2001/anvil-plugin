@@ -252,9 +252,8 @@ class UiView extends JPanel {
 			} else if (!named.contains(f.id)) {
 				// Another channel's line: its segment on the chat's switch counts it.
 				if (rows != null) f.bump(named, rows.size());
-			} else if (rows != null) {
-				f.add(rows);
-			} else if (ids != null) {
+			} else if (rows != null) f.add(rows);
+			else if (ids != null) {
 				f.remove(ids);
 			} else if ("rowsreact".equals(t)) f.reaction(m);
 		}
@@ -316,9 +315,8 @@ class UiView extends JPanel {
 		if (ui != null && ui.equals(drawn.get(key))) return; // the same answer: leave what's on screen alone
 		drawn.put(key, ui);
 		var slot = slots.get(into);
-		if (slot == null) {
-			render(view);
-		} else if (slot.first != null && ui != null) {
+		if (slot == null) render(view);
+		else if (slot.first != null && ui != null) {
 			// A page fetched into a nav slot is a page of its own: the pane left is kept for Back.
 			var vp = leave(slot, into, "~" + n);
 			replace(slot.holder, node(ui));
@@ -392,9 +390,8 @@ class UiView extends JPanel {
 				var slot = slots.get(into);
 				var name = str(a, "pane");
 				var pane = slot == null ? null : obj(slot.panes, name);
-				if (pane != null && slot.first != null) {
-					go(slot, into, name, pane);
-				} else if (pane != null) {
+				if (pane != null && slot.first != null) go(slot, into, name, pane);
+				else if (pane != null) {
 					openPanes.put(into, name);
 					drawn.remove(into);
 					replace(slot.holder, node(pane));
@@ -591,9 +588,7 @@ class UiView extends JPanel {
 		var edge = color(str(n, "edge"), null);
 		var fill = card || "card".equals(bg) ? DARKER_GRAY_COLOR
 			: "raised".equals(bg) ? RAISED : "panel".equals(bg) ? DARK_GRAY_COLOR : teamColor(bg, null);
-		if (fill == null && edge == null && !n.has("on")) {
-			return bare(new JPanel(layout));
-		}
+		if (fill == null && edge == null && !n.has("on")) return bare(new JPanel(layout));
 		return new Round(layout, card ? num(n, "rad", 6) : 4, fill, edge,
 			"raised".equals(bg) ? RAISED_HOVER : fill == DARKER_GRAY_COLOR ? new Color(0x262626) : null);
 	}
@@ -682,11 +677,7 @@ class UiView extends JPanel {
 			l.setPreferredSize(d);
 			l.setMaximumSize(d);
 		} else if (w > 0) l.setPreferredSize(new Dimension(w, l.getPreferredSize().height));
-		if (bool(n, "cell")) {
-			pad(l, 3, 4, 3, 4);
-			l.setOpaque(true);
-			bg(l, DARK_GRAY_COLOR);
-		}
+		if (bool(n, "cell")) pad(bg(l, DARK_GRAY_COLOR), 3, 4, 3, 4).setOpaque(true);
 		return l;
 	}
 
@@ -1411,11 +1402,10 @@ class UiView extends JPanel {
 				once(3_000 /* DUE_REFRESH_MS */, e -> refresh(true));
 			}
 			// Past a day, "4d 4h" — "100:15:48" reads as a clock, not as four days.
-			var clock = secs >= 86400
-				? String.format(Locale.ROOT, "%dd %dh", secs / 86400, secs % 86400 / 3600)
-				: secs >= 3600
-				? String.format(Locale.ROOT, "%d:%02d:%02d", secs / 3600, secs % 3600 / 60, secs % 60)
-				: String.format(Locale.ROOT, "%d:%02d", secs / 60, secs % 60);
+			var h = secs / 3600;
+			// "2d 5h", "5:04:09", or "4:09" under an hour (the hours arg unused).
+			var clock = h >= 24 ? String.format(Locale.ROOT, "%dd %dh", h / 24, h % 24)
+				: String.format(Locale.ROOT, h > 0 ? "%d:%02d:%02d" : "%2$d:%3$02d", h, secs % 3600 / 60, secs % 60);
 			l.setText(plainText(at < 0 ? str(n, "none") : secs == 0 ? str(n, "due") : str(n, "prefix") + clock));
 		};
 		paint.run();
@@ -1553,9 +1543,8 @@ class UiView extends JPanel {
 		var sb = new StringBuilder(str(n, "s")).append(' ').append(str(n, "alt"));
 		for (var e : n.entrySet()) {
 			var v = e.getValue();
-			if (v.isJsonObject()) {
-				sb.append(' ').append(words(v.getAsJsonObject()));
-			} else if (v.isJsonArray()) {
+			if (v.isJsonObject()) sb.append(' ').append(words(v.getAsJsonObject()));
+			else if (v.isJsonArray()) {
 				for (var x : v.getAsJsonArray()) if (x.isJsonObject()) sb.append(' ').append(words(x.getAsJsonObject()));
 			}
 		}

@@ -423,9 +423,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 		tabBody.revalidate();
 		styleTabs();
 		applyPicker();
-		if (next == YOU) {
-			renderYou(true);
-		} else if (next == FEED) {
+		if (next == YOU) renderYou(true);
+		else if (next == FEED) {
 			renderFeed();
 		} else if (next == SETTINGS) renderSettings();
 		redraw(this);
@@ -766,13 +765,10 @@ public class AnvilSidebarPanel extends PluginPanel {
 		var bannerCard = column();
 		bannerCard.add(cardTitle("Banner sounds"));
 
-		if (clips.isEmpty()) {
-			addAll(bannerCard, note(msg("noBannerClips"), 165), gap(4));
-		} else {
+		if (clips.isEmpty()) addAll(bannerCard, note(msg("noBannerClips"), 165), gap(4));
+		else {
 			for (var clip : clips.subList(0, Math.min(clips.size(), BANNER_CLIPS_SHOWN))) addAll(bannerCard, buildClipRow(clip, data.bannerSoundOn(clip)), gap(2));
-			if (clips.size() > BANNER_CLIPS_SHOWN) {
-				bannerCard.add(pad(small("+" + (clips.size() - BANNER_CLIPS_SHOWN) + " more in the folder", MUTED), 2, CLIP_TEXT_INSET, 0, 0));
-			}
+			if (clips.size() > BANNER_CLIPS_SHOWN) bannerCard.add(pad(small("+" + (clips.size() - BANNER_CLIPS_SHOWN) + " more in the folder", MUTED), 2, CLIP_TEXT_INSET, 0, 0));
 			bannerCard.add(gap(4));
 		}
 
@@ -962,9 +958,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 		var tracking = row != null && row.state == AccountRow.State.TRACKING;
 		// "View my profile": your own card.
 		if (tracking) item(menu, "View my profile on Anvil", msg("viewProfileTip", row.rsn), () -> {
-			if (tabsOn) {
-				invokeLater(() -> selectTab(YOU));
-			} else ProfileLookup.open(row.rsn);
+			if (tabsOn) invokeLater(() -> selectTab(YOU));
+			else ProfileLookup.open(row.rsn);
 		});
 		item(menu, isSupporter() ? "Your Supporter perks" : "Become a Supporter", SUPPORTER_TIP, this::openSupporter);
 		if (tracking && !accountActionInFlight) {
@@ -1213,9 +1208,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 				} else if (tab == LOOKUP && manual) {
 					freshTrip = true; // Refresh is a check the player asked for
 					lookupView.refresh();
-				} else if (tab == SETTINGS) {
-					renderSettings(); // admin rights and the sound list can change under it
-				} else if (tab == FEED && manual && !feedView.refresh()) {
+				} else if (tab == SETTINGS) renderSettings();	// admin rights and the sound list can change under it
+				else if (tab == FEED && manual && !feedView.refresh()) {
 					// The Feed asks the site again in place (its scope, pane and filter kept): blanking it to
 					// "Loading the feed…" first collapsed the tab, then it sprang back.
 					renderFeed();
@@ -1234,9 +1228,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 	void showClan(boolean manual) {
 		if (api.needsSignIn() || !data.supportsPluginUi()) {
 			clanShown = false;
-			if (data.fromPlugin(AnvilPlugin::awaitingFirstConfig, false)) {
-				renderLoading();
-			} else renderEmpty();
+			if (data.fromPlugin(AnvilPlugin::awaitingFirstConfig, false)) renderLoading();
+			else renderEmpty();
 			return;
 		}
 		var now = now();
@@ -1477,9 +1470,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 		panel.add(cardTitle("Syncing"));
 		if (actions.canSyncProfile) addAll(panel, fullWidthButton("Sync profile", msg("syncProfileTip"), () -> data.withPlugin(AnvilPlugin::syncProfileNow)), gap(4), note(msg("syncProfileTip"), 165));
 		if (actions.canSyncProfile && (actions.canSyncRoster || actions.rosterNote != null)) panel.add(gap(8));
-		if (actions.canSyncRoster) {
-			addAll(panel, fullWidthButton("Sync clan roster", msg("syncRosterTip"), () -> data.withPlugin(AnvilPlugin::syncClanRosterFromPanel)), gap(4), note(msg("syncRosterNote"), 165));
-		} else if (actions.rosterNote != null) panel.add(note(actions.rosterNote, 165));
+		if (actions.canSyncRoster) addAll(panel, fullWidthButton("Sync clan roster", msg("syncRosterTip"), () -> data.withPlugin(AnvilPlugin::syncClanRosterFromPanel)), gap(4), note(msg("syncRosterNote"), 165));
+		else if (actions.rosterNote != null) panel.add(note(actions.rosterNote, 165));
 		return panel;
 	}
 
