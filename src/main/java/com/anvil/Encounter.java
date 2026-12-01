@@ -2,8 +2,7 @@ package com.anvil;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.*;
 
 /**
  * One fight, for the site's gear rules and "cheapest gear" tiles: every item worn or held while it
@@ -13,7 +12,9 @@ import java.util.Set;
  */
 final class Encounter {
 	static final long KEEP_MS = 300_000;
-	Set<Integer> gear = new LinkedHashSet<>(), supplies = new LinkedHashSet<>(), ate = new LinkedHashSet<>(), drank = new LinkedHashSet<>();
+	Set<Integer> gear = new LinkedHashSet<>(), supplies = new LinkedHashSet<>();
+	/** Every bite and every sip, repeats kept: a score weighs how many. */
+	List<Integer> ate = new ArrayList<>(), drank = new ArrayList<>();
 	/** NPCs we hit (which bosses a raid had), and the other players seen fighting what we fought. */
 	Set<String> npcs = new LinkedHashSet<>(), fighters = new LinkedHashSet<>();
 	boolean on, any;
@@ -41,8 +42,8 @@ final class Encounter {
 
 	void used(String option, int id) {
 		if (!on || id <= 0 || option == null) return;
-		if (option.equalsIgnoreCase("Eat")) ate.add(id);
-		else if (option.equalsIgnoreCase("Drink")) drank.add(id);
+		if (option.equalsIgnoreCase("Eat") && ate.size() < 500) ate.add(id);
+		else if (option.equalsIgnoreCase("Drink") && drank.size() < 500) drank.add(id);
 	}
 
 	/** The fight a kill or clear fact carries: the one on now, or one that just ended. */
@@ -53,7 +54,7 @@ final class Encounter {
 		return BingoApiClient.obj("g", arr(gear), "s", arr(supplies), "e", arr(ate), "d", arr(drank), "n", n, "p", fighters.size() + 1);
 	}
 
-	static JsonArray arr(Set<Integer> s) {
+	static JsonArray arr(Collection<Integer> s) {
 		var a = new JsonArray();
 		s.forEach(a::add);
 		return a;
