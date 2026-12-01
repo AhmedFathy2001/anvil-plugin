@@ -67,8 +67,7 @@ class AccountProgress {
 		var out = new LinkedHashMap<String, Integer>();
 		if (client == null) return out;
 
-		int questPoints = client.getVarpValue(VarPlayerID.QP);
-		int caPoints = client.getVarbitValue(VarbitID.CA_POINTS);
+		int questPoints = client.getVarpValue(VarPlayerID.QP), caPoints = client.getVarbitValue(VarbitID.CA_POINTS);
 
 		// Everything zero is what an unpopulated client looks like, not what an account looks like:
 		// even a fresh account has quest points from the tutorial's first quest soon enough, and a

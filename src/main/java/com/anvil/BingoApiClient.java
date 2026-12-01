@@ -944,8 +944,7 @@ public class BingoApiClient {
 			var reader = readers.next();
 			try {
 				reader.setInput(in, true, true);
-				int sw = reader.getWidth(0);
-				int sh = reader.getHeight(0);
+				int sw = reader.getWidth(0), sh = reader.getHeight(0);
 				if (sw <= 0 || sh <= 0 || (long) sw * sh > (4096L * 4096L) /* THUMB_MAX_PIXELS */) return null;
 				var param = reader.getDefaultReadParam();
 				int step = max(1, min(sw / max(1, w), sh / max(1, h)));
@@ -962,8 +961,7 @@ public class BingoApiClient {
 	static BufferedImage fit(BufferedImage src, int w, int h) {
 		if (src == null) return null;
 		var k = min(1, min(w / (double) src.getWidth(), h / (double) src.getHeight()));
-		int tw = max(1, (int) round(src.getWidth() * k));
-		int th = max(1, (int) round(src.getHeight() * k));
+		int tw = max(1, (int) round(src.getWidth() * k)), th = max(1, (int) round(src.getHeight() * k));
 		var out = new BufferedImage(tw, th, BufferedImage.TYPE_INT_RGB);
 		var g = out.createGraphics();
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);

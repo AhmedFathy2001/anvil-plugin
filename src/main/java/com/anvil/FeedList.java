@@ -394,8 +394,7 @@ class FeedList extends JPanel {
 			var text = label;
 			while (text.length() > 1 && fm.stringWidth(text) + pw + (pw > 0 ? 3 : 0) > w - 4) text = text.substring(0, text.length() - 1);
 			if (!text.equals(label)) text = text.substring(0, max(1, text.length() - 1)) + "\u2026";
-			int tw = fm.stringWidth(text) + (pw > 0 ? pw + 3 : 0);
-			int x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
+			int tw = fm.stringWidth(text) + (pw > 0 ? pw + 3 : 0), x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
 			g.setColor(on ? Color.WHITE : MUTED);
 			g.drawString(text, x, base);
 			if (pill != null) {

@@ -117,8 +117,7 @@ class ChatPalette {
 		if (rgb.size() < 2 || safeName == null || safeName.isEmpty()) return null;
 		int n = safeName.codePointCount(0, safeName.length());
 		var out = new StringBuilder(safeName.length() * 20);
-		int last = -1;
-		int i = 0;
+		int last = -1, i = 0;
 		for (int off = 0; off < safeName.length(); ) {
 			int cp = safeName.codePointAt(off);
 			off += Character.charCount(cp);
@@ -173,9 +172,7 @@ class ChatPalette {
 	}
 
 	static String readableHex(String hex, boolean opaque) {
-		int source = Integer.parseInt(hex, 16);
-		int bg = opaque ? 0xC4B48C /* OPAQUE_BG */ : 0x262626 /* TRANSPARENT_BG */;
-		int toward = opaque ? 0x000000 : 0xFFFFFF;
+		int source = Integer.parseInt(hex, 16), bg = opaque ? 0xC4B48C /* OPAQUE_BG */ : 0x262626 /* TRANSPARENT_BG */, toward = opaque ? 0x000000 : 0xFFFFFF;
 		if (contrast(source, bg) >= MIN_CONTRAST) return hex.toLowerCase(Locale.ROOT);
 		// The old 10% staircase made a moving gradient visibly snap whenever a glyph crossed into the
 		// next darker/lighter band. Find the exact boundary instead; contrast is monotonic toward black

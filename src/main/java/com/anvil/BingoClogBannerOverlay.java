@@ -109,8 +109,7 @@ public class BingoClogBannerOverlay extends Overlay {
 
 		// w/h = current panel size; line = just the thin opening/closing line (no bg/text yet).
 		var line = e < hEnd || e >= vCollapseEnd;
-		float w = BASE_W;
-		float h = line ? LINE_H : BASE_H;
+		float w = BASE_W, h = line ? LINE_H : BASE_H;
 		if (e < hEnd) {
 			// P1: thin line grows to full width.
 			w = BASE_W * (e / (float) H_EXPAND_MS);
@@ -125,8 +124,7 @@ public class BingoClogBannerOverlay extends Overlay {
 			w = BASE_W * (1f - (e - vCollapseEnd) / (float) H_COLLAPSE_MS);
 		}
 
-		int iw = max(1, round(w));
-		int ih = max(1, round(h));
+		int iw = max(1, round(w)), ih = max(1, round(h));
 		int x = (BASE_W - iw) / 2; // centre the (partly-open) panel within the reserved area
 		int y = (BASE_H - ih) / 2;
 
@@ -201,8 +199,7 @@ public class BingoClogBannerOverlay extends Overlay {
 			var shown = lines.get(i);
 			g.setFont(Ui.fit(font, shown));
 			var fm = g.getFontMetrics();
-			int x = (BASE_W - fm.stringWidth(shown)) / 2;
-			int baseline = topY + i * 15 /* WRAP_LINE_H */ + fm.getAscent();
+			int x = (BASE_W - fm.stringWidth(shown)) / 2, baseline = topY + i * 15 /* WRAP_LINE_H */ + fm.getAscent();
 			g.setColor(Color.BLACK);
 			g.drawString(shown, x + 1, baseline + 1);
 			g.setColor(color);

@@ -122,8 +122,7 @@ class ActivityStats {
 	 * 0 when the log is unread or the count exceeds its own maximum.
 	 */
 	static int clogSlots(IntUnaryOperator varp) {
-		int obtained = varp.applyAsInt(VarPlayerID.COLLECTION_COUNT);
-		int total = varp.applyAsInt(VarPlayerID.COLLECTION_COUNT_MAX);
+		int obtained = varp.applyAsInt(VarPlayerID.COLLECTION_COUNT), total = varp.applyAsInt(VarPlayerID.COLLECTION_COUNT_MAX);
 		return obtained > 0 && total > 0 && obtained <= total ? obtained : 0;
 	}
 
