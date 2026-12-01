@@ -200,7 +200,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		views = new UiView[]{clanView = view.get(), youView = view.get(), lookupView = view.get(), feedView = view.get()};
 
 		setLayout(new BorderLayout());
-		setBorder(createEmptyBorder(BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET));
+		pad(this, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET);
 		setBackground(DARK_GRAY_COLOR);
 
 		add(buildHeader(), NORTH);
@@ -228,7 +228,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			lookupSearch.requestFocusInWindow();
 			sayLookupHint();
 		});
-		lookupBox.setBackground(DARKER_GRAY_COLOR);
+		bg(lookupBox, DARKER_GRAY_COLOR);
 		setBoxLine(MEDIUM_GRAY_COLOR);
 		lookupBox.add(small("Name", MUTED), WEST);
 		lookupBox.add(lookupSearch, CENTER);
@@ -249,7 +249,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		styleLookupModes();
 		addAll(lookupPanel, lookupModes, gap(6), lookupBox, gap(6), lookupRecentRow, lookupView);
 		lookupView.say(LOOKUP_HINT);
-		tabBody.setBackground(DARK_GRAY_COLOR);
+		bg(tabBody, DARK_GRAY_COLOR);
 		tabBody.add(content, NORTH);
 		add(tabBody, CENTER);
 
@@ -265,8 +265,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 
 	JPanel buildHeader() {
 		var header = new JPanel(new BorderLayout(0, 8));
-		header.setBackground(DARK_GRAY_COLOR);
-		header.setBorder(createEmptyBorder(0, 0, 8, 0));
+		bg(header, DARK_GRAY_COLOR);
+		pad(header, 0, 0, 8, 0);
 
 		var title = label("Anvil Progress", BOLD, BRAND_ORANGE);
 
@@ -276,14 +276,14 @@ public class AnvilSidebarPanel extends PluginPanel {
 		refreshing(false);
 
 		var titleRow = left(new JPanel(new BorderLayout()));
-		titleRow.setBackground(DARK_GRAY_COLOR);
+		bg(titleRow, DARK_GRAY_COLOR);
 		titleRow.add(title, WEST);
 		titleRow.add(refreshButton, EAST);
 		capH(titleRow);
 
 		// Sign-in affordance — visible whenever there is no token (see refreshSignInRow).
 		signInStatus.setVisible(false);
-		signInRow.setBackground(DARK_GRAY_COLOR);
+		bg(signInRow, DARK_GRAY_COLOR);
 		signInRow.add(signInButton, NORTH);
 		signInRow.add(signInStatus, CENTER);
 		styleLink(pasteTokenLink, msg("pasteTokenTip"), this::pasteToken);
@@ -297,11 +297,11 @@ public class AnvilSidebarPanel extends PluginPanel {
 		// about the sign-in itself behind the ⋯ menu on the right. BorderLayout, not FlowLayout: every
 		// label is centred on the same line, where FlowLayout sat the link on its own baseline.
 		var accountActions = new JPanel(new BorderLayout(8, 0));
-		accountActions.setBackground(DARKER_GRAY_COLOR);
+		bg(accountActions, DARKER_GRAY_COLOR);
 		accountActions.add(accountLink, CENTER);
 		accountActions.add(accountMenuLink, EAST);
-		accountRowPanel.setBackground(DARKER_GRAY_COLOR);
-		accountRowPanel.setBorder(createEmptyBorder(6, 8, 6, 8));
+		bg(accountRowPanel, DARKER_GRAY_COLOR);
+		pad(accountRowPanel, 6, 8, 6, 8);
 		accountLine.setLayout(new BoxLayout(accountLine, BoxLayout.X_AXIS));
 		accountLine.setOpaque(false);
 		accountLine.add(accountLabel);
@@ -311,8 +311,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 		left(accountRowPanel).setVisible(false);
 
 		styleLink(seasonLink, msg("seasonTip"), () -> data.withPlugin(p -> p.setShareSeasonal(!p.shareSeasonal())));
-		seasonRow.setBackground(DARKER_GRAY_COLOR);
-		seasonRow.setBorder(createEmptyBorder(4, 8, 4, 8));
+		bg(seasonRow, DARKER_GRAY_COLOR);
+		pad(seasonRow, 4, 8, 4, 8);
 		seasonRow.add(seasonLabel, CENTER);
 		seasonRow.add(seasonLink, EAST);
 		left(capH(seasonRow)).setVisible(false);
@@ -332,8 +332,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 			switchClan(sel.slug);
 		});
 		var south = new JPanel(new BorderLayout(0, 8));
-		south.setBackground(DARK_GRAY_COLOR);
-		tabStrip.setBackground(DARK_GRAY_COLOR);
+		bg(south, DARK_GRAY_COLOR);
+		bg(tabStrip, DARK_GRAY_COLOR);
 		var gc = new GridBagConstraints();
 		gc.fill = GridBagConstraints.BOTH;
 		gc.gridy = 0;
@@ -630,14 +630,14 @@ public class AnvilSidebarPanel extends PluginPanel {
 		if (recentLookups.size() > 1) {
 			// Recent names as chips: a grey outline, one click looks them up again.
 			var wrap = left(new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4)));
-			wrap.setBackground(DARK_GRAY_COLOR);
+			bg(wrap, DARK_GRAY_COLOR);
 			for (var n : recentLookups.subList(1, recentLookups.size())) {
 				var chip = new Round(new BorderLayout(), 3, null, MEDIUM_GRAY_COLOR, null);
-				chip.setBorder(createEmptyBorder(2, 6, 2, 6));
+				pad(chip, 2, 6, 2, 6);
 				chip.add(small(plainText(n), LIGHT_GRAY_COLOR));
 				chip.setToolTipText(plainText("Look up " + n));
 				var slot = row(0);
-				slot.setBorder(createEmptyBorder(0, 0, 0, 4));
+				pad(slot, 0, 0, 0, 4);
 				slot.add(onClick(chip, () -> showLookup(n)));
 				wrap.add(slot);
 			}
@@ -797,7 +797,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			for (var clip : clips.subList(0, Math.min(clips.size(), BANNER_CLIPS_SHOWN))) addAll(bannerCard, buildClipRow(clip, data.bannerSoundOn(clip)), gap(2));
 			if (clips.size() > BANNER_CLIPS_SHOWN) {
 				var more = small("+" + (clips.size() - BANNER_CLIPS_SHOWN) + " more in the folder", MUTED);
-				more.setBorder(createEmptyBorder(2, CLIP_TEXT_INSET, 0, 0));
+				pad(more, 2, CLIP_TEXT_INSET, 0, 0);
 				bannerCard.add(more);
 			}
 			bannerCard.add(gap(4));
@@ -835,7 +835,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 	void addCard(JPanel inner) {
 		darken(inner);
 		var card = left(new Round(new BorderLayout(), 6, DARKER_GRAY_COLOR, null, null));
-		card.setBorder(createEmptyBorder(10, 10, 10, 10));
+		pad(card, 10, 10, 10, 10);
 		card.add(inner);
 		addAll(settingsPanel, capH(card), gap(10));
 	}
@@ -854,7 +854,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 
 	static Round linkRow(Color fill, JLabel name, JLabel sub, String tip, Runnable open) {
 		var row = left(new Round(new BorderLayout(4, 2), 4, fill, null, WIDGET_BORDER));
-		row.setBorder(createEmptyBorder(7, 8, 7, 8));
+		pad(row, 7, 8, 7, 8);
 		row.add(name, CENTER);
 		row.add(small("↗", MUTED), EAST);
 		if (sub != null) row.add(sub, SOUTH);
@@ -1467,7 +1467,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		// member is holding — then putting it back a second later — reads as the click having failed.
 		var loading = new ClipLabel("Loading progress…", SwingConstants.CENTER);
 		loading.setForeground(MUTED);
-		loading.setBorder(createEmptyBorder(24, 0, 0, 0));
+		pad(loading, 24, 0, 0, 0);
 		setContent(loading);
 	}
 
@@ -1487,7 +1487,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			// A column that opens with a small gold section label (the panel's header style) and the gap under it.
 			var card = column();
 			addAll(card, small("New here?", BRAND_ORANGE), gap(6));
-			card.setBorder(createEmptyBorder(8, 0, 0, 0));
+			pad(card, 8, 0, 0, 0);
 			card.add(note(msg("newHere")));
 			card.add(gap(6));
 			card.add(note(msg("noClanNeeded")));
@@ -1495,7 +1495,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 				() -> LinkBrowser.browse(BingoApiClient.site()));
 			site.setIcon(new GlyphIcon(EXTERNAL, 11));
 			site.setHorizontalTextPosition(SwingConstants.LEADING);
-			site.setBorder(createEmptyBorder(6, 0, 0, 0));
+			pad(site, 6, 0, 0, 0);
 			card.add(site);
 			setContent(card);
 			return;
@@ -1584,12 +1584,12 @@ public class AnvilSidebarPanel extends PluginPanel {
 		var display = BannerSoundService.displayName(clip);
 
 		var row = left(new JPanel(new BorderLayout(6, 0)));
-		row.setBorder(createEmptyBorder(2, 0, 2, 4));
+		pad(row, 2, 0, 2, 4);
 		row.setToolTipText(plainText(display) + (on ? " — click to mute" : " — muted; click to unmute"));
 
 		var swatch = new JPanel();
 		sizeTo(swatch, new Dimension(8, 8));
-		swatch.setBackground(on ? PROGRESS_COMPLETE_COLOR : DARK_GRAY_COLOR);
+		bg(swatch, on ? PROGRESS_COMPLETE_COLOR : DARK_GRAY_COLOR);
 		swatch.setBorder(createLineBorder(on
 			? PROGRESS_COMPLETE_COLOR : WIDGET_BORDER));
 		// Centre the 8px square against the text line rather than stretching it down the row.
@@ -1602,13 +1602,13 @@ public class AnvilSidebarPanel extends PluginPanel {
 		row.add(small(display.length() <= 26 ? display : display.substring(0, 25).trim() + "…", on ? TEXT_COLOR : MUTED), CENTER);
 		// Lights up under the mouse, so the row says it can be clicked.
 		row.setOpaque(true);
-		row.setBackground(DARKER_GRAY_COLOR);
+		bg(row, DARKER_GRAY_COLOR);
 		onClick(capH(row), () -> {
 			data.toggleBannerSound(clip);
 			renderSettings();
 		}).addMouseListener(new MouseAdapter() {
 			public void mouseEntered(MouseEvent e) {
-				row.setBackground(DARK_GRAY_HOVER_COLOR);
+				bg(row, DARK_GRAY_HOVER_COLOR);
 			}
 
 			public void mouseExited(MouseEvent e) {
@@ -1729,10 +1729,6 @@ public class AnvilSidebarPanel extends PluginPanel {
 		for (var c : parts) into.add(c);
 	}
 
-	static void redraw(JComponent c) {
-		c.revalidate();
-		c.repaint();
-	}
 
 	/** Swap the single content component and repaint. */
 	void setContent(Component component) {
@@ -1773,7 +1769,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 	 */
 	static JPanel buttons(GridLayout layout, JButton... buttons) {
 		var row = left(new JPanel(layout));
-		row.setBackground(DARK_GRAY_COLOR);
+		bg(row, DARK_GRAY_COLOR);
 		for (var b : buttons) row.add(b);
 		return capH(row);
 	}
@@ -1781,9 +1777,9 @@ public class AnvilSidebarPanel extends PluginPanel {
 	static void styleFlatButton(JButton b, Color foreground) {
 		b.setFocusPainted(false);
 		b.setForeground(foreground);
-		b.setBackground(BUTTON_BG);
+		bg(b, BUTTON_BG);
 		b.setFont(SMALL);
-		b.setBorder(createEmptyBorder(5, 10, 5, 10));
+		pad(b, 5, 10, 5, 10);
 		// A raised row, like the site's: a rounded fill and no outline, painted once for every button.
 		b.setContentAreaFilled(false);
 		b.setOpaque(false);
@@ -1815,7 +1811,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 
 	/** Flat combo for the clan selector and tile-status filter: dark field, gold arrow — default Swing sticks out. */
 	static void styleCombo(JComboBox<?> combo) {
-		combo.setBackground(WIDGET_BG);
+		bg(combo, WIDGET_BG);
 		combo.setForeground(WHITE);
 		combo.setFont(SMALL);
 		combo.setBorder(createLineBorder(WIDGET_BORDER));
@@ -1851,7 +1847,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			name.setFont(SMALL);
 			detail.setFont(SMALL);
 			row.setOpaque(true);
-			row.setBorder(createEmptyBorder(4, 6, 4, 6));
+			pad(row, 4, 6, 4, 6);
 			row.add(name, NORTH);
 			row.add(detail, SOUTH);
 		}
@@ -1860,7 +1856,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			int index, boolean isSelected, boolean cellHasFocus) {
 			// index >= 0 → a popup row; -1 → the closed field. Dark rows, gold-tinted hover.
 			var hover = isSelected && index >= 0;
-			row.setBackground(hover ? DARK_GRAY_HOVER_COLOR : WIDGET_BG);
+			bg(row, hover ? DARK_GRAY_HOVER_COLOR : WIDGET_BG);
 			name.setForeground(hover ? BRAND_ORANGE : WHITE);
 			detail.setForeground(MUTED);
 

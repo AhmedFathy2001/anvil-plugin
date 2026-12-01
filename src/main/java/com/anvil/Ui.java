@@ -177,6 +177,22 @@ class Ui {
 		return left(p);
 	}
 
+	/** {@code c} with an empty border of these insets. */
+	static <T extends JComponent> T pad(T c, int t, int l, int b, int r) {
+		c.setBorder(createEmptyBorder(t, l, b, r));
+		return c;
+	}
+
+	static <T extends JComponent> T bg(T c, Color color) {
+		c.setBackground(color);
+		return c;
+	}
+
+	static void redraw(JComponent c) {
+		c.revalidate();
+		c.repaint();
+	}
+
 	static Component gap(int h) {
 		return Box.createVerticalStrut(h);
 	}

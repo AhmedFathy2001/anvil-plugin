@@ -341,8 +341,7 @@ class UiView extends JPanel {
 		holder.removeAll();
 		holder.add(c, CENTER);
 		growCappedAncestors(c); // new content may be taller than a capped card around it was built for
-		holder.revalidate();
-		holder.repaint();
+		redraw(holder);
 	}
 
 	static JPanel message(String text) {
@@ -542,7 +541,7 @@ class UiView extends JPanel {
 				var primary = kind.equals("primary");
 				var plain = kind.equals("plain");
 				if (primary || plain || kind.equals("outline")) {
-					b.setBackground(primary ? BRAND_ORANGE : INK);
+					bg(b, primary ? BRAND_ORANGE : INK);
 					b.setForeground(primary ? INK : plain ? new Color(0xe0e0e0) : BRAND_ORANGE);
 					if (!plain) b.setFont(BOLD);
 					b.putClientProperty("edge", primary ? null : plain ? RAISED : BRAND_ORANGE);
@@ -622,7 +621,7 @@ class UiView extends JPanel {
 	JComponent row(JsonObject n) {
 		var p = surface(n, new BorderLayout(num(n, "gap", 6), 0), false);
 		int pad = num(n, "pad", 0), inset = num(n, "inset", pad);
-		p.setBorder(createEmptyBorder(pad, inset, pad, pad));
+		pad(p, pad, inset, pad, pad);
 		for (var part : new String[][]{{"l", WEST}, {"c", CENTER}, {"r", EAST}}) {
 			var o = obj(n, part[0]);
 			if (o != null) p.add(node(o), part[1]);
@@ -690,9 +689,9 @@ class UiView extends JPanel {
 			l.setMaximumSize(d);
 		} else if (w > 0) l.setPreferredSize(new Dimension(w, l.getPreferredSize().height));
 		if (bool(n, "cell")) {
-			l.setBorder(createEmptyBorder(3, 4, 3, 4));
+			pad(l, 3, 4, 3, 4);
 			l.setOpaque(true);
-			l.setBackground(DARK_GRAY_COLOR);
+			bg(l, DARK_GRAY_COLOR);
 		}
 		return l;
 	}
@@ -732,7 +731,7 @@ class UiView extends JPanel {
 		b.add("c", n.get("c"));
 		b.addProperty("gap", 6);
 		var body = (JPanel) col(b);
-		body.setBorder(createEmptyBorder(0, 10, 10, 10));
+		pad(body, 0, 10, 10, 10);
 		var pic = new Icon[1];
 		var g = arr(n, "grad");
 		var two = g != null && g.size() > 1;
@@ -801,7 +800,7 @@ class UiView extends JPanel {
 		int w = max(1, min(240, num(n, "w", 64))), h = max(1, min(240, num(n, "h", 40)));
 		var l = new JLabel("", JLabel.CENTER);
 		l.setOpaque(false);
-		l.setBackground(DARKER_GRAY_COLOR);
+		bg(l, DARKER_GRAY_COLOR);
 		var empty = new Dimension(0, 0);
 		sizeTo(l, empty);
 		l.setVisible(false);
@@ -942,7 +941,7 @@ class UiView extends JPanel {
 			bar.setLeftLabel("");
 			bar.setRightLabel("");
 			bar.setForeground(fg);
-			bar.setBackground(bg);
+			bg(bar, bg);
 			bar.setPreferredSize(new Dimension(0, h));
 			bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
 			return bar;
@@ -1033,7 +1032,7 @@ class UiView extends JPanel {
 		gutter.setOpaque(false);
 		gutter.setPreferredSize(new Dimension(18, 18));
 		var body = Ui.row(0);
-		body.setBorder(createEmptyBorder(0, 0, line != null ? 8 : 0, 0));
+		pad(body, 0, 0, line != null ? 8 : 0, 0);
 		var c = obj(n, "c");
 		if (c != null) body.add(node(c), CENTER);
 		var p = new Round(new BorderLayout(6, 0), 4, null, null, null);
@@ -1088,7 +1087,7 @@ class UiView extends JPanel {
 	/** A segmented switch: a dark rounded track, the picked segment filled orange with dark bold text. */
 	static JComponent segments(List<String> labels, String first, Consumer<String> picked) {
 		var strip = new Round(new GridLayout(1, labels.size(), 2, 0), 4, DARKER_GRAY_COLOR, null, null);
-		strip.setBorder(createEmptyBorder(2, 2, 2, 2));
+		pad(strip, 2, 2, 2, 2);
 		var segs = new LinkedHashMap<String, Round>();
 		Consumer<String> paint = name -> segs.forEach((k, seg) -> {
 			var on = k.equals(name);
@@ -1101,7 +1100,7 @@ class UiView extends JPanel {
 		for (var name : labels) {
 			var seg = new Round(new BorderLayout(), 3, BRAND_ORANGE, null, null);
 			var l = new ClipLabel(plainText(name), JLabel.CENTER);
-			l.setBorder(createEmptyBorder(3, 2, 4, 2));
+			pad(l, 3, 2, 4, 2);
 			seg.add(l, CENTER);
 			onClick(seg, () -> {
 				paint.accept(name);
@@ -1130,8 +1129,7 @@ class UiView extends JPanel {
 		clickable(capH(head), () -> {
 			body.setVisible(!body.isVisible());
 			paint.run();
-			wrap.revalidate();
-			wrap.repaint();
+			redraw(wrap);
 		});
 		wrap.add(head);
 		wrap.add(body);
@@ -1173,8 +1171,7 @@ class UiView extends JPanel {
 						shown[0]++;
 					}
 				}
-				box.revalidate();
-				box.repaint();
+				redraw(box);
 			});
 			lists.add(box);
 		}
@@ -1194,8 +1191,7 @@ class UiView extends JPanel {
 					box.add(built.computeIfAbsent(i, j -> node(fill(xt, v))));
 					shown[0]++;
 				}
-				box.revalidate();
-				box.repaint();
+				redraw(box);
 			});
 			lists.add(box);
 		}
@@ -1208,12 +1204,11 @@ class UiView extends JPanel {
 		refill.run();
 		if (bool(n, "box")) {
 			var search = new SearchField(str(n, "hint"), "");
-			search.setBackground(DARK_GRAY_COLOR);
+			bg(search, DARK_GRAY_COLOR);
 			onEdit(search, () -> {
 				query[0] = search.getText().trim();
 				refill.run();
-				wrap.revalidate();
-				wrap.repaint();
+				redraw(wrap);
 			});
 			wrap.add(capH(left(search)));
 			wrap.add(gap(6));
@@ -1491,14 +1486,14 @@ class UiView extends JPanel {
 
 			public void mouseEntered(MouseEvent e) {
 				c.setOpaque(true);
-				c.setBackground(hover);
+				bg(c, hover);
 				c.repaint();
 			}
 
 			public void mouseExited(MouseEvent e) {
 				if (c.getMousePosition(true) == null) { // into a child is still inside
 					c.setOpaque(opaque);
-					c.setBackground(base);
+					bg(c, base);
 					c.repaint();
 				}
 			}
