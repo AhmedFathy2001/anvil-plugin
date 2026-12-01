@@ -1,5 +1,7 @@
 package com.anvil;
 
+import static java.util.regex.Pattern.*;
+import static com.anvil.ActivityStats.*;
 import static com.anvil.StartProofRules.*;
 import static com.anvil.PushStash.*;
 import static com.anvil.TimedClearParser.*;
@@ -754,7 +756,7 @@ public class AnvilPlugin extends Plugin {
 	// Unsired's ("feels like she's acquired something special: Abyssal orphan"). Only the
 	// name is taken: where it came from is the pet catalogue's to answer (DropSource.resolvePetSource).
 	// Package-private for the pattern test.
-	static final Pattern CLAN_PET_BROADCAST_PATTERN = Pattern.compile("^(.{1,20}?) (?:has a funny feeling like (?:he's|she's|they're|he|she|they) (?:being|would have been) followed|feels something weird sneaking into (?:his|her|their) backpack|feels like (?:he's|she's|they've|he has|she has|they have) acquired something special): (.+?)(?: at ([\\d,]+) (?:completions|killcount|kill count)\\b.*| at [\\d,]+ .*)?\\.?$");
+	static final Pattern CLAN_PET_BROADCAST_PATTERN = compile("^(.{1,20}?) (?:has a funny feeling like (?:he's|she's|they're|he|she|they) (?:being|would have been) followed|feels something weird sneaking into (?:his|her|their) backpack|feels like (?:he's|she's|they've|he has|she has|they have) acquired something special): (.+?)(?: at ([\\d,]+) (?:completions|killcount|kill count)\\b.*| at [\\d,]+ .*)?\\.?$");
 
 	// Server drop-attribution line, e.g. "Nisbro received a drop: Elder venator fang (Maggot King)".
 	// Fired for drops handed out through channels that produce NO loot event — Maggot King's
@@ -805,23 +807,23 @@ public class AnvilPlugin extends Plugin {
 	// second one close behind it to be touched at all — and none of the lines parsed here (kill
 	// counts, personal bests, diaries, quests, collection-log unlocks) can carry an @ in a name.
 	// Package-visible for ChatTagStripTest.
-	static final Pattern CHAT_TAG = Pattern.compile("<[^>]*>|@[A-Za-z0-9_]{1,20}@");
+	static final Pattern CHAT_TAG = compile("<[^>]*>|@[A-Za-z0-9_]{1,20}@");
 
 	// Compiled once: these run per chat line, per XP drop and per LMS tick.
-	static final Pattern MARKUP_TAG = Pattern.compile("<[^>]*>"),
-	NON_DIGIT = Pattern.compile("[^0-9]"),
+	static final Pattern MARKUP_TAG = compile("<[^>]*>"),
+	NON_DIGIT = compile("[^0-9]"),
 	// Combat achievement task completion, e.g.
 	// "Congratulations, you've completed an Elite combat task: Whack-a-Mole."
 	// Package-visible for CombatTaskLineTest — CA bingo-tile crediting keys off this line.
 	// → chat-patterns.json "ca.task" (ChatPatterns).
 	// Trailing " (5 points)" appended when the in-game recompletion setting is on.
-	CA_TASK_POINTS = Pattern.compile("\\s*\\(\\d+ points?\\)$"),
+	CA_TASK_POINTS = compile("\\s*\\(\\d+ points?\\)$"),
 	// Quest-name extraction, ported from RuneLite's ScreenshotPlugin (BSD-2) — the scroll text
 	// varies: "You have completed The Corsair Curse!", "'One Small Favour' completed!",
 	// "Congratulations! You have defeated the Culinaromancer!" (RFD subquests), and the
 	// "kind of"/"completely" phrasings of Hazeel Cult and Rag and Bone Man.
-	QUEST_PATTERN_1 = Pattern.compile(".+?ve\\.*? (?<verb>been|rebuilt|.+?ed)? ?(?:the )?'?(?<quest>.+?)'?(?: [Qq]uest)?[!.]?$"),
-	QUEST_PATTERN_2 = Pattern.compile("'?(?<quest>.+?)'?(?: [Qq]uest)? (?<verb>[a-z]\\w+?ed)?(?: f.*?)?[!.]?$");
+	QUEST_PATTERN_1 = compile(".+?ve\\.*? (?<verb>been|rebuilt|.+?ed)? ?(?:the )?'?(?<quest>.+?)'?(?: [Qq]uest)?[!.]?$"),
+	QUEST_PATTERN_2 = compile("'?(?<quest>.+?)'?(?: [Qq]uest)? (?<verb>[a-z]\\w+?ed)?(?: f.*?)?[!.]?$");
 
 	/** A chat line with its styling removed, ready to parse. Null-safe: an absent line is "". */
 	static String stripChatTags(String msg) {
@@ -2089,7 +2091,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	@Subscribe void onVarbitChanged(VarbitChanged e) {
 		if (e.getVarbitId() == TOB_CLIENT_PARTYSTATUS && e.getValue() <= 0) tobMode = null;
-		if (!trackedActivityKeys.isEmpty() && ActivityStats.isTrigger(e.getVarbitId(), e.getVarpId())) maybeQueueActivityPush();
+		if (!trackedActivityKeys.isEmpty() && isTrigger(e.getVarbitId(), e.getVarpId())) maybeQueueActivityPush();
 		// The chatbox went transparent or opaque: event chat lines take that surface's colours.
 		if (e.getVarbitId() == CHATBOX_TRANSPARENCY && !eventNodes.isEmpty()) {
 			opaqueChatbox();
@@ -5592,7 +5594,7 @@ public class AnvilPlugin extends Plugin {
 
 
 
-	static final Pattern ANVIL_LINE = Pattern.compile("^(?:\\s*\\[[^\\]]*\\])*?\\s*\\[Anvil\\] ");
+	static final Pattern ANVIL_LINE = compile("^(?:\\s*\\[[^\\]]*\\])*?\\s*\\[Anvil\\] ");
 
 	void checkTileCompletions(PluginConfigResponse cfg) {
 		if (cfg == null || !cfg.live() || cfg.completedTiles == null) return;
@@ -6680,7 +6682,7 @@ public class AnvilPlugin extends Plugin {
 	 * suffix (group 2, kept as the game wrote it, tags and all) used to stop the name being painted.
 	 */
 	static Pattern inputNamePattern(String me) {
-		return Pattern.compile("^((?:<img=\\d+>)*)" + Pattern.quote(me) + "((?:<[^>]*>)*(?: ?(?:<[^>]*>)*\\((?:[^():<]|<[^>]*>)*\\))?(?:<[^>]*>)*):");
+		return compile("^((?:<img=\\d+>)*)" + quote(me) + "((?:<[^>]*>)*(?: ?(?:<[^>]*>)*\\((?:[^():<]|<[^>]*>)*\\))?(?:<[^>]*>)*):");
 	}
 
 	void flairChatInput() {
@@ -7312,7 +7314,7 @@ public class AnvilPlugin extends Plugin {
 		// The activity keys to push counts for, filtered down to what {@link ActivityStats} can actually
 		// read, so a tile tracking an LMS or Bounty Hunter RANK — which the client has no counter for —
 		// never enters the push path and quietly keeps its hiscores-sweep behaviour.
-		trackedActivityKeys = names(has ? cfg.trackedActivityKeys : null, k -> ActivityStats.isReadable(k.trim()) ? k.trim() : null);
+		trackedActivityKeys = names(has ? cfg.trackedActivityKeys : null, k -> isReadable(k.trim()) ? k.trim() : null);
 		if (trackedActivityKeys.isEmpty()) activityPush.reset();
 	}
 
@@ -7474,9 +7476,9 @@ public class AnvilPlugin extends Plugin {
 		// fallback for whatever the client was not running to see. Reading them is a handful of
 		// varbit lookups against client memory; the send is debounced and carries absolute values,
 		// so an unchanged counter costs nothing.
-		var wanted = ActivityStats.readableKeys();
+		var wanted = readableKeys();
 		if (wanted.isEmpty() || !statPushAllowed() || !execLive()) return;
-		activityPush.queue(ActivityStats.read(wanted, client::getVarbitValue, client::getVarpValue));
+		activityPush.queue(read(wanted, client::getVarbitValue, client::getVarpValue));
 	}
 
 	/* -------------------------------------------------------------- */
@@ -8240,7 +8242,7 @@ public class AnvilPlugin extends Plugin {
 		var target = entry.getTarget();
 		// "<col=ffffff>Name" in a menu target (spaces may be the game's nbsp); cached for the last name.
 		if (!name.equals(menuFlairName)) {
-			menuFlairPattern = Pattern.compile("(?:<col=([0-9a-fA-F]{6})>)?" + Pattern.quote(name.replace('\u00a0', ' ')).replace(" ", "\\E[ \u00a0]\\Q"));
+			menuFlairPattern = compile("(?:<col=([0-9a-fA-F]{6})>)?" + quote(name.replace('\u00a0', ' ')).replace(" ", "\\E[ \u00a0]\\Q"));
 			menuFlairName = name;
 		}
 		var m = menuFlairPattern.matcher(target == null ? "" : target);
@@ -8428,7 +8430,7 @@ public class AnvilPlugin extends Plugin {
 		// How much of the log this fills in (0 until the log has synced this session; the site then
 		// leaves the count and rank out rather than guessing).
 		var f = facts("clogSlot").put("item", itemName).put("itemId", resolveItemIdByName(itemName))
-				.put("slots", ActivityStats.clogSlots(client::getVarpValue)).put("slotsMax", ActivityStats.clogSlotsMax(client::getVarpValue));
+				.put("slots", clogSlots(client::getVarpValue)).put("slotsMax", clogSlotsMax(client::getVarpValue));
 		// This item's own source first. The fallback still answers for an unlock with no loot event
 		// behind it at all — a skilling pet, a quest reward — where "the last thing that dropped"
 		// is the only signal there is.
@@ -9598,7 +9600,7 @@ public class AnvilPlugin extends Plugin {
 	boolean injecting;
 	/** Event chat lines printed in the chatbox, by their shown text: the board and channel to reply in. */
 	Map<String, String> eventLines = capped(50, false);
-	static final Pattern LEVEL = Pattern.compile("\\s*\\(level.*$");
+	static final Pattern LEVEL = compile("\\s*\\(level.*$");
 
 	/** Characters beside us (our world, clan, friends chat) with Anvil chat on, as the site names them. */
 	Set<String> relayHere = ConcurrentHashMap.newKeySet();
@@ -9809,7 +9811,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	// The account-type icons the site may send (ironman, ultimate, hardcore, group, hardcore group, unranked group); nothing else.
-	static final Pattern ICON_LEAD = Pattern.compile("^<img=(2|3|10|41|42|43)>");
+	static final Pattern ICON_LEAD = compile("^<img=(2|3|10|41|42|43)>");
 
 	/** Client thread: a relayed line. If the game already showed it, add the icon to that copy; otherwise print the line at once. */
 	void showRelay(JsonObject m) {
