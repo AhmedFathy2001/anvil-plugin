@@ -63,6 +63,8 @@ import net.runelite.client.events.*;
 import net.runelite.client.game.*;
 import net.runelite.client.plugins.*;
 import net.runelite.client.plugins.banktags.*;
+import net.runelite.client.plugins.raids.RoomType;
+import net.runelite.client.plugins.raids.events.RaidScouted;
 import net.runelite.client.plugins.banktags.tabs.*;
 import net.runelite.client.plugins.banktags.tabs.LayoutManager;
 import net.runelite.client.plugins.loottracker.*;
@@ -3095,6 +3097,8 @@ public class AnvilPlugin extends Plugin {
 					encDirty = true;
 				}
 				enc.lastHit = now();
+				encFoe = (NPC) actor;
+				if (enc.npcs.size() < 40 && !empty(actor.getName())) enc.npcs.add(actor.getName());
 			}
 			if (actor != null && actor != self) {
 				var tname = actor.getName();
@@ -4569,6 +4573,15 @@ public class AnvilPlugin extends Plugin {
 	Encounter enc = new Encounter();
 	boolean encDirty;
 	WorldPoint encAt;
+	NPC encFoe;
+	JsonArray coxRooms;
+
+	@Subscribe
+	void onRaidScouted(RaidScouted e) {
+		var a = new JsonArray();
+		for (var r : e.getRaid().getRooms()) if (r != null && r.getType() != RoomType.START && r.getType() != RoomType.END && r.getType() != RoomType.EMPTY) a.add(r.getName());
+		coxRooms = a;
+	}
 
 	/** A tile judges the fight (the site's rule table says so): only then is one tracked. */
 	boolean encWanted() {
@@ -4587,6 +4600,9 @@ public class AnvilPlugin extends Plugin {
 		// Inside an instance (a raid's rooms, a puzzle with no hits) only leaving it ends the fight.
 		if (!wasInInstance && (now() - enc.lastHit > 180_000 || wp != null && encAt != null && (wp.getPlane() != encAt.getPlane() || wp.distanceTo2D(encAt) > 20))) enc.end(now());
 		encAt = wp;
+		// Who else is fighting what we fight: the team size at a boss (strangers standing by don't count).
+		var foe = encFoe;
+		if (foe != null && enc.fighters.size() < 100) for (var p : client.getPlayers()) if (p != me && p.getInteracting() == foe && p.getName() != null) enc.fighters.add(p.getName());
 		if (!encDirty) return;
 		encDirty = false;
 		for (int c : new int[]{INV, WORN}) {
@@ -4605,6 +4621,8 @@ public class AnvilPlugin extends Plugin {
 		var k = f.has("k") ? f.get("k").getAsString() : "";
 		if (!("kill".equals(k) || "raid".equals(k) || "tile".equals(k) && f.has("sec")) || f.has("enc") || !encWanted()) return;
 		var j = enc.json(now());
+		// A CoX clear: its rooms, as RuneLite's own Chambers of Xeric plugin scouted them.
+		if (j != null && coxRooms != null && "raid".equals(k) && f.get("key").getAsString().toLowerCase().contains("chambers")) j.add("r", coxRooms);
 		if (j != null) f.add("enc", j);
 		if (!("kill".equals(k) && lastRaidPartySize > 0)) enc.end(now());
 	}

@@ -14,6 +14,8 @@ import java.util.Set;
 final class Encounter {
 	static final long KEEP_MS = 300_000;
 	Set<Integer> gear = new LinkedHashSet<>(), supplies = new LinkedHashSet<>(), ate = new LinkedHashSet<>(), drank = new LinkedHashSet<>();
+	/** NPCs we hit (which bosses a raid had), and the other players seen fighting what we fought. */
+	Set<String> npcs = new LinkedHashSet<>(), fighters = new LinkedHashSet<>();
 	boolean on, any;
 	long lastHit, endedAt;
 
@@ -22,6 +24,8 @@ final class Encounter {
 		supplies.clear();
 		ate.clear();
 		drank.clear();
+		npcs.clear();
+		fighters.clear();
 		on = any = true;
 		lastHit = now;
 	}
@@ -44,7 +48,9 @@ final class Encounter {
 	/** The fight a kill or clear fact carries: the one on now, or one that just ended. */
 	JsonObject json(long now) {
 		if (!any || !on && now - endedAt > KEEP_MS) return null;
-		return BingoApiClient.obj("g", arr(gear), "s", arr(supplies), "e", arr(ate), "d", arr(drank));
+		var n = new JsonArray();
+		npcs.forEach(n::add);
+		return BingoApiClient.obj("g", arr(gear), "s", arr(supplies), "e", arr(ate), "d", arr(drank), "n", n, "p", fighters.size() + 1);
 	}
 
 	static JsonArray arr(Set<Integer> s) {
