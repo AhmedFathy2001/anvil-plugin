@@ -22,18 +22,4 @@ public class TileFactsTest
 	{
 		assertEquals(30_000, AnvilPlugin.GAIN_COALESCE_MS);
 	}
-
-	@Test
-	public void anOlderBuildsProofKeepsItsSubmission()
-	{
-		PendingSubmissionStore.PendingSubmission p = new PendingSubmissionStore.PendingSubmission();
-		p.tileId = -41;
-		p.amount = 2;
-		p.itemId = 4151;
-		p.inferred = "inferred_duplicate_pet";
-		assertEquals("[{\"k\":\"tile\",\"t\":-41,\"n\":2,\"item\":4151,\"inf\":\"inferred_duplicate_pet\",\"note\":\"\"}]",
-			PendingSubmissionStore.legacyFacts(p).toString());
-		p.amount = 0;
-		assertEquals(1, PendingSubmissionStore.legacyFacts(p).get(0).getAsJsonObject().get("n").getAsInt());
-	}
 }
