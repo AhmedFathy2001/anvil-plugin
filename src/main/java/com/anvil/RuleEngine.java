@@ -28,9 +28,9 @@ class RuleEngine {
 		/** Source key ("pp:" for pickpocketing) -> item ids rare enough to maybe post: screenshot and let the site judge. */
 		Map<String, Set<Integer>> rare = new HashMap<>();
 		/** Every drop tile is done: item gains stop counting (the site's rule). */
-		boolean blackout;
+		boolean blackout,
 		/** A tile judges the fight: kill and clear facts carry the encounter (Encounter). */
-		boolean enc;
+			enc;
 	}
 
 	static class Rule {
@@ -70,9 +70,9 @@ class RuleEngine {
 	 */
 	static class EventRule extends Rule {
 		String on;
-		Set<String> keys;
+		Set<String> keys,
 		/** Keys that never hit, even through a wildcard (a combat task the tile already counts). */
-		Set<String> no;
+			no;
 		/** The event's value must be at most this (null = no cap) and at least {@code min}. */
 		Long max;
 		long min;
@@ -97,11 +97,11 @@ class RuleEngine {
 	static class Out {
 		List<String> say = new ArrayList<>();
 		List<JsonObject> facts = new ArrayList<>();
-		boolean shot, coop;
+		boolean shot, coop,
 		/** A gain was held for its tile's batch: flushGains sends it. */
-		boolean held;
+			held,
 		/** A stat tile reached its goal: the stat push goes now. */
-		boolean done;
+			done;
 		/** Tile id → its local count after this event, for the panel's optimistic rows. */
 		Map<Integer, Long> raised = new HashMap<>();
 		/** Drop tiles this event moved, as they stood, for the in-game "tile progress" popup. */

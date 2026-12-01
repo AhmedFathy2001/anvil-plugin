@@ -389,9 +389,9 @@ public class TileTracker {
 		int points, goal;
 		List<Team> teams;
 		/** Fetch result for "the site says this tile is not on your boards". */
-		static final Progress GONE = new Progress();
+		static final Progress GONE = new Progress(),
 		/** Fetch result for "exists, but not open for you" (a race step ahead, a closed tile). */
-		static final Progress LOCKED = new Progress();
+			LOCKED = new Progress();
 	}
 
 	static class Team {

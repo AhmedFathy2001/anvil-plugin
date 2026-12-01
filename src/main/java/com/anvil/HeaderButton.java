@@ -40,9 +40,9 @@ import net.runelite.api.widgets.*;
 @RequiredArgsConstructor
 class HeaderButton {
 	/** Matches the native header buttons: small, and tall enough to hit comfortably. */
-	static final int WIDTH = 71;
+	static final int WIDTH = 71,
 	/** The dimensions the nine-slice sprites are cut at. Stretching a corner is what looks wrong. */
-	static final int CORNER = 9, EDGE = 4;
+		CORNER = 9, EDGE = 4;
 
 	/** The stone button as it sits: raised, on the light backing. */
 	static final int[] SPRITES_IDLE = {
@@ -69,17 +69,17 @@ class HeaderButton {
 
 	final Client client;
 	/** The container to draw in — the one the neighbouring buttons use, so we share its space. */
-	final int parentId;
+	final int parentId,
 	/** A native control in that bar, read for the row's height and vertical anchoring. */
-	final int anchorId;
+		anchorId,
 	/** Distance from the bar's right edge to our left edge, in the slot left of our neighbours. */
-	final int rightOffset;
+		rightOffset,
 	/** Where to sit when the slot nearer the close button is empty. Equal to rightOffset when the
 	 *  caller has no nearer slot to fall back to (the clan window, where we are already first). */
-	final int nearOffset;
-	final String label;
+		nearOffset;
+	final String label,
 	/** The verb alone; the game appends {@link #NAME} to it. */
-	final String action;
+		action;
 	/** Whether syncing is possible right now — no site or no token means no button. */
 	final BooleanSupplier enabled;
 	final Runnable onClick;

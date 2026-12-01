@@ -31,10 +31,10 @@ public class BingoClogBannerOverlay extends Overlay {
 
 	// Animation (matches the reference gif): a thin line grows to full WIDTH, then the whole
 	// background unsquishes to full HEIGHT; close reverses it. Linear motion, no fade.
-	static final long H_EXPAND_MS = 800;    // line grows to full width
-	static final long V_EXPAND_MS = 800;    // unsquish to full height
-	static final long V_COLLAPSE_MS = 650;  // squish back down to the line
-	static final long H_COLLAPSE_MS = 650;  // line shrinks to nothing
+	static final long H_EXPAND_MS = 800,    // line grows to full width
+		V_EXPAND_MS = 800,    // unsquish to full height
+		V_COLLAPSE_MS = 650,  // squish back down to the line
+		H_COLLAPSE_MS = 650;  // line shrinks to nothing
 	static final int LINE_H = 1;            // design-px height of the thin opening line
 
 	static final Color ORANGE = new Color(255, 152, 31);
@@ -122,9 +122,9 @@ public class BingoClogBannerOverlay extends Overlay {
 			w = BASE_W * (1f - (e - vCollapseEnd) / (float) H_COLLAPSE_MS);
 		}
 
-		int iw = max(1, round(w)), ih = max(1, round(h));
-		int x = (BASE_W - iw) / 2; // centre the (partly-open) panel within the reserved area
-		int y = (BASE_H - ih) / 2;
+		int iw = max(1, round(w)), ih = max(1, round(h)),
+			x = (BASE_W - iw) / 2, // centre the (partly-open) panel within the reserved area
+			y = (BASE_H - ih) / 2;
 
 		var g2 = (Graphics2D) g.create();
 		// Glide to the dodge spot (and back) instead of jumping when the popup comes or goes; a banner

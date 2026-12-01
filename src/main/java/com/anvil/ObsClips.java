@@ -40,9 +40,9 @@ class ObsClips extends WebSocketListener {
 	/** The last save's tokens, when it was asked, and its file once OBS names it: saves due within 5s share one. */
 	List<String> batch;
 	long batchAt;
-	String path;
+	String path,
 	/** Our RSN, the OBS input capturing this client (null = unidentified); per-window wanted, no Source Record, Identified, last save via Source Record. */
-	String name, src;
+		name, src;
 	boolean perWin, noSR, up, vend;
 	/** Our clips folder on this machine (the filter saves there; only files in it are taken). Inputs left to check. */
 	volatile String dir;

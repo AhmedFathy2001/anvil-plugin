@@ -27,14 +27,14 @@ import java.util.*;
  */
 class PersonalBests {
 	/** How long a kill-count line and a duration line can be apart and still be the same kill. */
-	static final long CORRELATION_MS = 6_000;
+	static final long CORRELATION_MS = 6_000,
 	/** Settle time before a push — a raid prints several lines at once. */
-	static final long QUIET_MS = 3_000;
+		QUIET_MS = 3_000;
 
 	/** Best known time per activity, keyed lowercase. Lower is better; that's the whole model. */
-	Map<String, Integer> best = new HashMap<>();
+	Map<String, Integer> best = new HashMap<>(),
 	/** What the server already has, so an unchanged PB is never re-sent. */
-	Map<String, Integer> sent = new HashMap<>();
+		sent = new HashMap<>();
 	/** Activities whose best has moved since the last successful push. */
 	Set<String> dirty = new LinkedHashSet<>();
 
