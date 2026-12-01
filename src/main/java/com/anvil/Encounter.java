@@ -44,12 +44,7 @@ final class Encounter {
 	/** The fight a kill or clear fact carries: the one on now, or one that just ended. */
 	JsonObject json(long now) {
 		if (!any || !on && now - endedAt > KEEP_MS) return null;
-		var o = new JsonObject();
-		o.add("g", arr(gear));
-		o.add("s", arr(supplies));
-		o.add("e", arr(ate));
-		o.add("d", arr(drank));
-		return o;
+		return BingoApiClient.obj("g", arr(gear), "s", arr(supplies), "e", arr(ate), "d", arr(drank));
 	}
 
 	static JsonArray arr(Set<Integer> s) {

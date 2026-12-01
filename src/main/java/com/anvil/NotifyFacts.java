@@ -57,12 +57,7 @@ class NotifyFacts {
 			items = new JsonArray();
 			facts.add("items", items);
 		}
-		var it = new JsonObject();
-		it.addProperty("id", id);
-		it.addProperty("name", name);
-		it.addProperty("qty", qty);
-		it.addProperty("value", value);
-		items.add(it);
+		items.add(BingoApiClient.obj("id", id, "name", name, "qty", qty, "value", value));
 		return this;
 	}
 
