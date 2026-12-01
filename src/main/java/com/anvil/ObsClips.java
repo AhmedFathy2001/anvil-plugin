@@ -1,5 +1,7 @@
 package com.anvil;
 
+import static com.anvil.AnvilPlugin.msg;
+import static com.anvil.AnvilPlugin.now;
 import com.google.gson.*;
 import java.io.*;
 import java.net.*;
@@ -62,7 +64,7 @@ class ObsClips extends WebSocketListener {
 		if (!perWin && SR.equals(warn)) warn = null;
 		if (!on) close();
 		else if (host == null || host.isBlank()) warn = "Anvil clips: set the OBS host in RuneLite (Anvil, Clips (OBS))";
-		else if (ws == null && AnvilPlugin.now() >= nextTry) try {
+		else if (ws == null && now() >= nextTry) try {
 			pw = password;
 			up = noSR = false;
 			src = null;
@@ -90,16 +92,16 @@ class ObsClips extends WebSocketListener {
 	synchronized void failed(String why) {
 		ws = null;
 		warn = why != null ? why : "Anvil clips: OBS isn't reachable";
-		nextTry = AnvilPlugin.now() + 5_000;
+		nextTry = now() + 5_000;
 	}
 
 	/** Executor, at the clip's saveAt. */
 	synchronized void save(String token) {
 		if (ws == null) {
-			say.accept(AnvilPlugin.msg("clipNoObs"));
+			say.accept(msg("clipNoObs"));
 			return;
 		}
-		var now = AnvilPlugin.now();
+		var now = now();
 		if (batch != null && now - batchAt < 5_000) {
 			if (path == null) batch.add(token);
 			else saved.accept(path, token);
@@ -208,7 +210,7 @@ class ObsClips extends WebSocketListener {
 				if (!ok(d)) src = null;
 				if (src == null || "true".equals(str(data, "videoActive"))) ask(w, "SaveReplayBuffer", "a");
 				else {
-					say.accept(AnvilPlugin.msg("clipNotShown"));
+					say.accept(msg("clipNotShown"));
 					batch = null;
 				}
 			} else if ("VendorEvent".equals(type)) {
@@ -216,7 +218,7 @@ class ObsClips extends WebSocketListener {
 				var e = UiView.obj(data, "eventData");
 				if (vend && src != null && "source-record".equals(str(data, "vendorName")) && "replay_buffer_saved".equals(str(data, "eventType")) && src.equals(str(e, "source"))) {
 					if (ours(str(e, "path"))) got(str(e, "path"));
-					else say.accept(AnvilPlugin.msg("clipOutside"));
+					else say.accept(msg("clipOutside"));
 				}
 			} else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
 				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.
@@ -230,7 +232,7 @@ class ObsClips extends WebSocketListener {
 				if (!vend) got(str(data, "savedReplayPath"));
 			} else if ("SaveReplayBuffer".equals(type) && !ok(d)) {
 				batch = null;
-				say.accept(AnvilPlugin.msg("clipObsFailed"));
+				say.accept(msg("clipObsFailed"));
 			}
 		} catch (RuntimeException ignored) {
 		}
@@ -284,7 +286,7 @@ class ObsClips extends WebSocketListener {
 		}
 		var f = new File(path);
 		try {
-			if (!f.isFile() || java.nio.file.Files.isSymbolicLink(f.toPath()) || AnvilPlugin.now() - f.lastModified() > 120_000) return null;
+			if (!f.isFile() || java.nio.file.Files.isSymbolicLink(f.toPath()) || now() - f.lastModified() > 120_000) return null;
 		} catch (Exception e) {
 			return null;
 		}

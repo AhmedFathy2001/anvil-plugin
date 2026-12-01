@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static net.runelite.api.gameval.ItemID.*;
 import java.util.*;
 import java.util.function.*;
 import net.runelite.api.gameval.*;
@@ -45,16 +46,16 @@ class DuplicateInference {
 	static final Map<String, Integer> CHAMPION_SCROLLS = new LinkedHashMap<>();
 	static {
 		var m = CHAMPION_SCROLLS;
-		m.put("hobgoblin*", ItemID.CHAMPIONS_CHALLENGE_HOBGOBLIN);
-		m.put("goblin*", ItemID.CHAMPIONS_CHALLENGE_GOBLIN);
-		m.put("imp", ItemID.CHAMPIONS_CHALLENGE_IMP);
-		m.put("skeleton*", ItemID.CHAMPIONS_CHALLENGE_SKELETON);
-		m.put("zombie*", ItemID.CHAMPIONS_CHALLENGE_ZOMBIE);
-		m.put("ghoul", ItemID.CHAMPIONS_CHALLENGE_GHOUL);
-		m.put("earth warrior", ItemID.CHAMPIONS_CHALLENGE_EARTHWARRIOR);
-		m.put("jogre", ItemID.CHAMPIONS_CHALLENGE_JOGRE);
-		m.put("lesser demon", ItemID.CHAMPIONS_CHALLENGE_LESSERDEMON);
-		m.put("* giant", ItemID.CHAMPIONS_CHALLENGE_GIANT);
+		m.put("hobgoblin*", CHAMPIONS_CHALLENGE_HOBGOBLIN);
+		m.put("goblin*", CHAMPIONS_CHALLENGE_GOBLIN);
+		m.put("imp", CHAMPIONS_CHALLENGE_IMP);
+		m.put("skeleton*", CHAMPIONS_CHALLENGE_SKELETON);
+		m.put("zombie*", CHAMPIONS_CHALLENGE_ZOMBIE);
+		m.put("ghoul", CHAMPIONS_CHALLENGE_GHOUL);
+		m.put("earth warrior", CHAMPIONS_CHALLENGE_EARTHWARRIOR);
+		m.put("jogre", CHAMPIONS_CHALLENGE_JOGRE);
+		m.put("lesser demon", CHAMPIONS_CHALLENGE_LESSERDEMON);
+		m.put("* giant", CHAMPIONS_CHALLENGE_GIANT);
 	}
 
 	/** The champion's scroll item id {@code npc} drops, or null. */

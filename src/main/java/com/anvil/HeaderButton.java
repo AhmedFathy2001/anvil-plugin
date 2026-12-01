@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static net.runelite.api.gameval.SpriteID.V2StoneButtonOut.*;
 import lombok.*;
 import java.util.function.*;
 
@@ -46,8 +47,8 @@ class HeaderButton {
 
 	/** The stone button as it sits: raised, on the light backing. */
 	static final int[] SPRITES_IDLE = {
-		SpriteID.TRADEBACKING, V2StoneButtonOut.A_TOP_LEFT, V2StoneButtonOut.A_TOP_RIGHT, V2StoneButtonOut.A_BOTTOM_LEFT, V2StoneButtonOut.A_BOTTOM_RIGHT,
-		V2StoneButtonOut.A_MAP_EDGE_LEFT, V2StoneButtonOut.A_MAP_EDGE_TOP, V2StoneButtonOut.A_MAP_EDGE_RIGHT, V2StoneButtonOut.A_MAP_EDGE_BOTTOM
+		SpriteID.TRADEBACKING, A_TOP_LEFT, A_TOP_RIGHT, A_BOTTOM_LEFT, A_BOTTOM_RIGHT,
+		A_MAP_EDGE_LEFT, A_MAP_EDGE_TOP, A_MAP_EDGE_RIGHT, A_MAP_EDGE_BOTTOM
 	};
 
 	/** The same button pressed in, on the dark backing — the game's own hover state for it. */

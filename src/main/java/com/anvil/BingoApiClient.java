@@ -1,5 +1,7 @@
 package com.anvil;
 
+import static okhttp3.RequestBody.create;
+import static java.util.concurrent.TimeUnit.*;
 import static java.lang.Math.*;
 import static com.anvil.AnvilPlugin.empty;
 import static com.anvil.AnvilPlugin.msg;
@@ -33,7 +35,7 @@ public class BingoApiClient {
 		JPEG = MediaType.parse("image/jpeg");
 	/** No body (a byte-array body can be written any number of times). */
 	static final String API = "/api/plugin/";
-	static final RequestBody EMPTY = RequestBody.create(null, new byte[0]);
+	static final RequestBody EMPTY = create(null, new byte[0]);
 
 	/** JPEG by its first bytes (proofs are JPEG; older pending files and notifications are PNG). */
 	static boolean isJpeg(byte[] b) {
@@ -87,16 +89,16 @@ public class BingoApiClient {
 			var r = chain.request();
 			if (accountPaused && r.header("Authorization") != null && r.tag(AccountAction.class) == null) throw new IOException(msg("pausedIo"));
 			return chain.proceed(r);
-		}).connectTimeout(10, TimeUnit.SECONDS)
-			.readTimeout(90, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS).build();
+		}).connectTimeout(10, SECONDS)
+			.readTimeout(90, SECONDS).writeTimeout(30, SECONDS).build();
 		// Its own pool: a reconnect never rides a pooled connection that died quietly, and a handshake that
 		// hangs gives up in 15s (the shared 90s read kept chat on "reconnecting" through each try).
-		pushClient = httpClient.newBuilder().connectionPool(new ConnectionPool(1, 1, TimeUnit.MINUTES))
-				.readTimeout(15, TimeUnit.SECONDS).pingInterval(30, TimeUnit.SECONDS).build();
+		pushClient = httpClient.newBuilder().connectionPool(new ConnectionPool(1, 1, MINUTES))
+				.readTimeout(15, SECONDS).pingInterval(30, SECONDS).build();
 		// Reads the sidebar waits on (config, feed, board, cards) give up sooner: a panel stuck on
 		// "Loading…" for a minute and a half is worse than one that says the site is slow and keeps
 		// what it had. Uploads and submissions keep the long timeout above.
-		readClient = httpClient.newBuilder().readTimeout(20, TimeUnit.SECONDS).build();
+		readClient = httpClient.newBuilder().readTimeout(20, SECONDS).build();
 	}
 
 	/**
@@ -362,7 +364,7 @@ public class BingoApiClient {
 	/** Poll the device sign-in. Null on transport failure (caller treats as a pending tick). */
 	public DeviceAuthPoll authPoll(String deviceCode) {
 		if (empty(deviceCode)) return null;
-		return getOrNull(plainRequest(authUrl(API + "auth/poll")).post(RequestBody.create(MediaType.parse("application/json"),
+		return getOrNull(plainRequest(authUrl(API + "auth/poll")).post(create(MediaType.parse("application/json"),
 			gson.toJson(singletonMap("device_code", deviceCode)))), DeviceAuthPoll.class);
 	}
 
@@ -590,8 +592,8 @@ public class BingoApiClient {
 		return png != null && png.length > 0 ? form()
 			.addFormDataPart("payload_json", payloadJson)
 			.addFormDataPart("file", !empty(filename) ? filename : "image.png",
-				RequestBody.create(PNG, png))
-			.build() : RequestBody.create(JSON, payloadJson);
+				create(PNG, png))
+			.build() : create(JSON, payloadJson);
 	}
 
 	/**
@@ -708,7 +710,7 @@ public class BingoApiClient {
 
 	/** The bytes as a JPEG or PNG part, by their first bytes. */
 	static RequestBody image(byte[] b) {
-		return RequestBody.create(isJpeg(b) ? JPEG : PNG, b);
+		return create(isJpeg(b) ? JPEG : PNG, b);
 	}
 
 	/** GET chat-flair/v?since= — the Supporter list's version and the deltas to it (ChatFlairSync). Public; null on failure. */
@@ -1027,7 +1029,7 @@ public class BingoApiClient {
 	}
 
 	static RequestBody json(JsonObject payload) {
-		return RequestBody.create(JSON, payload.toString());
+		return create(JSON, payload.toString());
 	}
 
 	/**
@@ -1062,7 +1064,7 @@ public class BingoApiClient {
 	/** POST /api/plugin/clip: an OBS clip, posted under the site's one-use token for it. The status. */
 	int postClip(File f, String token) throws IOException {
 		return execute(httpClient, authedRequest(clanUrl(API + "clip")).post(form().addFormDataPart("payload_json", obj("token", token).toString())
-			.addFormDataPart("file", f.getName(), RequestBody.create(MediaType.parse(ObsClips.TYPES.get(ObsClips.ext(f.getName()))), f)).build()), (r, b) -> r.code());
+			.addFormDataPart("file", f.getName(), create(MediaType.parse(ObsClips.TYPES.get(ObsClips.ext(f.getName()))), f)).build()), (r, b) -> r.code());
 	}
 
 	/**

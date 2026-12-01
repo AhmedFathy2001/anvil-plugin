@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static com.anvil.TileTracker.Progress.*;
 import lombok.*;
 import java.awt.*;
 import java.util.*;
@@ -181,8 +182,8 @@ public class TileTracker {
 		if (w == null) return;
 		var p = fetch(w);
 		if (letGo(w, p)) {
-			drop(w, p == Progress.LOCKED ? "not open for you" : p == Progress.GONE ? "tile removed" : "couldn't load");
-		} else if (p != null && p != Progress.GONE) {
+			drop(w, p == LOCKED ? "not open for you" : p == GONE ? "tile removed" : "couldn't load");
+		} else if (p != null && p != GONE) {
 			if (p.phase != null && p.phase.contains("ended")) clear(w.event);
 			else show(w.event, tileId, w, p);
 		}
@@ -192,7 +193,7 @@ public class TileTracker {
 	 * Note one fetch on the pin and say whether to take it down: the site says the tile is gone, or it has failed {@link #MAX_FAILS} times without ever loading.
 	 */
 	static boolean letGo(Widget w, Progress p) {
-		if (p == Progress.GONE || p == Progress.LOCKED) return true; // deleted (a reseed) or off your boards: final, no retry
+		if (p == GONE || p == LOCKED) return true; // deleted (a reseed) or off your boards: final, no retry
 		if (p == null) return w.progress == null && ++w.fails >= MAX_FAILS;
 		w.fails = 0;
 		return false;
@@ -201,10 +202,10 @@ public class TileTracker {
 	/** The board's fetch; a pin with no board tries each live one. */
 	Progress fetch(Widget w) {
 		if (w.event > 0) return apiClient.fetchTileProgress(w.event, w.tileId);
-		var last = Progress.GONE;
+		var last = GONE;
 		for (int b : boards.get()) {
 			var p = apiClient.fetchTileProgress(b, w.tileId);
-			if (p != null && p != Progress.GONE) {
+			if (p != null && p != GONE) {
 				w.event = b;
 				save();
 				return p;
