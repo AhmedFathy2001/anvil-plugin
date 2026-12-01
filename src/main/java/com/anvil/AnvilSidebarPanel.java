@@ -242,8 +242,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		styleLookupModes();
 		addAll(lookupPanel, lookupModes, gap(6), lookupBox, gap(6), lookupRecentRow, lookupView);
 		lookupView.say(LOOKUP_HINT);
-		bg(tabBody, DARK_GRAY_COLOR);
-		tabBody.add(content, NORTH);
+		bg(tabBody, DARK_GRAY_COLOR).add(content, NORTH);
 		add(tabBody, CENTER);
 
 		autoRefresh = new Timer(15_000 /* POLL_INTERVAL_MS */, e -> {
@@ -264,14 +263,11 @@ public class AnvilSidebarPanel extends PluginPanel {
 		refreshButton.setPreferredSize(refreshButton.getPreferredSize());
 		refreshing(false);
 
-		var titleRow = bg(left(new JPanel(new BorderLayout())), DARK_GRAY_COLOR);
-		put(titleRow, label("Anvil Progress", BOLD, BRAND_ORANGE), WEST, refreshButton, EAST);
-		capH(titleRow);
+		var titleRow = capH(put(bg(left(new JPanel(new BorderLayout())), DARK_GRAY_COLOR), label("Anvil Progress", BOLD, BRAND_ORANGE), WEST, refreshButton, EAST));
 
 		// Sign-in affordance — visible whenever there is no token (see refreshSignInRow).
 		signInStatus.setVisible(false);
-		bg(signInRow, DARK_GRAY_COLOR);
-		put(signInRow, signInButton, NORTH, signInStatus, CENTER);
+		put(bg(signInRow, DARK_GRAY_COLOR), signInButton, NORTH, signInStatus, CENTER);
 		styleLink(pasteTokenLink, msg("pasteTokenTip"), this::pasteToken);
 		signInRow.add(pasteTokenLink, SOUTH);
 		left(capH(signInRow)).setVisible(false);
@@ -282,10 +278,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 		// One strip for who you are here: the character being tracked on the left, and everything
 		// about the sign-in itself behind the ⋯ menu on the right. BorderLayout, not FlowLayout: every
 		// label is centred on the same line, where FlowLayout sat the link on its own baseline.
-		var accountActions = bg(new JPanel(new BorderLayout(8, 0)), DARKER_GRAY_COLOR);
-		put(accountActions, accountLink, CENTER, accountMenuLink, EAST);
-		bg(accountRowPanel, DARKER_GRAY_COLOR);
-		pad(accountRowPanel, 6, 8, 6, 8);
+		var accountActions = put(bg(new JPanel(new BorderLayout(8, 0)), DARKER_GRAY_COLOR), accountLink, CENTER, accountMenuLink, EAST);
+		pad(bg(accountRowPanel, DARKER_GRAY_COLOR), 6, 8, 6, 8);
 		accountLine.setLayout(new BoxLayout(accountLine, BoxLayout.X_AXIS));
 		bare(accountLine);
 		accountLine.add(accountLabel);
@@ -293,8 +287,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		left(accountRowPanel).setVisible(false);
 
 		styleLink(seasonLink, msg("seasonTip"), () -> plug(p -> p.setShareSeasonal(!p.shareSeasonal())));
-		bg(seasonRow, DARKER_GRAY_COLOR);
-		pad(seasonRow, 4, 8, 4, 8);
+		pad(bg(seasonRow, DARKER_GRAY_COLOR), 4, 8, 4, 8);
 		put(seasonRow, seasonLabel, CENTER, seasonLink, EAST);
 		left(capH(seasonRow)).setVisible(false);
 

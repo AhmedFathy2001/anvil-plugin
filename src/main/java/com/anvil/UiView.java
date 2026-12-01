@@ -1017,9 +1017,7 @@ class UiView extends JPanel {
 		pad(body, 0, 0, line != null ? 8 : 0, 0);
 		var c = obj(n, "c");
 		if (c != null) body.add(node(c), CENTER);
-		var p = new Round(new BorderLayout(6, 0), 4, null, null, null);
-		put(p, gutter, WEST, body, CENTER);
-		return capH(p);
+		return capH(put(new Round(new BorderLayout(6, 0), 4, null, null, null), gutter, WEST, body, CENTER));
 	}
 
 	/**
@@ -1356,9 +1354,7 @@ class UiView extends JPanel {
 				spinner.setFont(SMALL);
 				darkInput(((JSpinner.DefaultEditor) spinner.getEditor()).getTextField());
 				inputs.put(name, () -> String.valueOf(spinner.getValue()));
-				var row = Ui.row(6);
-				put(row, small(str(n, "label"), MUTED), WEST, spinner, CENTER);
-				return capH(row);
+				return capH(put(Ui.row(6), small(str(n, "label"), MUTED), WEST, spinner, CENTER));
 			case "text":
 				// A typed answer (a sign-up question). One line; the site caps the length.
 				var box = new JTextField(value);
