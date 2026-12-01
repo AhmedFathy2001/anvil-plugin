@@ -188,8 +188,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		views = new UiView[]{clanView = view.get(), youView = view.get(), lookupView = view.get(), feedView = view.get()};
 
 		setLayout(new BorderLayout());
-		pad(this, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET);
-		setBackground(DARK_GRAY_COLOR);
+		bg(pad(this, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET), DARK_GRAY_COLOR);
 
 		add(buildHeader(), NORTH);
 		SlimScrollBarUI.applyTo(getWrappedPanel());
@@ -200,9 +199,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 		lookupSearch.setBorder(createEmptyBorder());
 		lookupSearch.setToolTipText("A player's name — press Enter");
 		lookupSearch.addActionListener(e -> {
-			if (lookupClans) {
-				lookupView.show("clans", singletonMap("q", lookupSearch.getText().trim()), "Searching…");
-			} else showLookup(lookupSearch.getText());
+			if (lookupClans) lookupView.show("clans", singletonMap("q", lookupSearch.getText().trim()), "Searching…");
+			else showLookup(lookupSearch.getText());
 		});
 		onEdit(lookupSearch, () -> lookupClear.setVisible(!lookupSearch.getText().isEmpty()));
 		// Players only: clan names aren't in any list the game keeps.
@@ -216,9 +214,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 			lookupSearch.requestFocusInWindow();
 			sayLookupHint();
 		});
-		bg(lookupBox, DARKER_GRAY_COLOR);
 		setBoxLine(MEDIUM_GRAY_COLOR);
-		lookupBox.add(small("Name", MUTED), WEST);
+		bg(lookupBox, DARKER_GRAY_COLOR).add(small("Name", MUTED), WEST);
 		lookupBox.add(lookupSearch, CENTER);
 		lookupBox.add(lookupClear, EAST);
 		capH(left(lookupBox));
@@ -252,20 +249,15 @@ public class AnvilSidebarPanel extends PluginPanel {
 	}
 
 	JPanel buildHeader() {
-		var header = new JPanel(new BorderLayout(0, 8));
-		bg(header, DARK_GRAY_COLOR);
-		pad(header, 0, 0, 8, 0);
-
-		var title = label("Anvil Progress", BOLD, BRAND_ORANGE);
+		var header = pad(bg(new JPanel(new BorderLayout(0, 8)), DARK_GRAY_COLOR), 0, 0, 8, 0);
 
 		// As wide as "Refreshing…" from the start, so the header doesn't shift while it works.
 		refreshing(true);
 		refreshButton.setPreferredSize(refreshButton.getPreferredSize());
 		refreshing(false);
 
-		var titleRow = left(new JPanel(new BorderLayout()));
-		bg(titleRow, DARK_GRAY_COLOR);
-		titleRow.add(title, WEST);
+		var titleRow = bg(left(new JPanel(new BorderLayout())), DARK_GRAY_COLOR);
+		titleRow.add(label("Anvil Progress", BOLD, BRAND_ORANGE), WEST);
 		titleRow.add(refreshButton, EAST);
 		capH(titleRow);
 
@@ -284,8 +276,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		// One strip for who you are here: the character being tracked on the left, and everything
 		// about the sign-in itself behind the ⋯ menu on the right. BorderLayout, not FlowLayout: every
 		// label is centred on the same line, where FlowLayout sat the link on its own baseline.
-		var accountActions = new JPanel(new BorderLayout(8, 0));
-		bg(accountActions, DARKER_GRAY_COLOR);
+		var accountActions = bg(new JPanel(new BorderLayout(8, 0)), DARKER_GRAY_COLOR);
 		accountActions.add(accountLink, CENTER);
 		accountActions.add(accountMenuLink, EAST);
 		bg(accountRowPanel, DARKER_GRAY_COLOR);
@@ -319,8 +310,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			if (sel == null || sel.slug.equals(data.chosenClan())) return;
 			switchClan(sel.slug);
 		});
-		var south = new JPanel(new BorderLayout(0, 8));
-		bg(south, DARK_GRAY_COLOR);
+		var south = bg(new JPanel(new BorderLayout(0, 8)), DARK_GRAY_COLOR);
 		bg(tabStrip, DARK_GRAY_COLOR);
 		var gc = new GridBagConstraints();
 		gc.fill = GridBagConstraints.BOTH;
@@ -329,12 +319,12 @@ public class AnvilSidebarPanel extends PluginPanel {
 			JLabel label;
 			if (t == SETTINGS) {
 				// An icon, not a fourth word: three named tabs and a narrow gear keep the strip calm.
-				label = new JLabel(new GlyphIcon(GEAR, 13), SwingConstants.CENTER);
+				label = new JLabel(new GlyphIcon(GEAR, 13), JLabel.CENTER);
 				label.setToolTipText("Syncing and settings");
 				label.setPreferredSize(new Dimension(34, label.getPreferredSize().height));
 				gc.weightx = 0;
 			} else {
-				label = new ClipLabel(t.name().charAt(0) + t.name().substring(1).toLowerCase(), SwingConstants.CENTER);
+				label = new ClipLabel(t.name().charAt(0) + t.name().substring(1).toLowerCase(), JLabel.CENTER);
 				label.setFont(SMALL);
 				gc.weightx = 1;
 			}
@@ -617,15 +607,12 @@ public class AnvilSidebarPanel extends PluginPanel {
 		lookupRecentRow.removeAll();
 		if (recentLookups.size() > 1) {
 			// Recent names as chips: a grey outline, one click looks them up again.
-			var wrap = left(new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4)));
-			bg(wrap, DARK_GRAY_COLOR);
+			var wrap = bg(left(new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4))), DARK_GRAY_COLOR);
 			for (var n : recentLookups.subList(1, recentLookups.size())) {
-				var chip = new Round(new BorderLayout(), 3, null, MEDIUM_GRAY_COLOR, null);
-				pad(chip, 2, 6, 2, 6);
+				var chip = pad(new Round(new BorderLayout(), 3, null, MEDIUM_GRAY_COLOR, null), 2, 6, 2, 6);
 				chip.add(small(plainText(n), LIGHT_GRAY_COLOR));
 				chip.setToolTipText(plainText("Look up " + n));
-				var slot = row(0);
-				pad(slot, 0, 0, 0, 4);
+				var slot = pad(row(0), 0, 0, 0, 4);
 				slot.add(onClick(chip, () -> showLookup(n)));
 				wrap.add(slot);
 			}
@@ -784,9 +771,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		} else {
 			for (var clip : clips.subList(0, Math.min(clips.size(), BANNER_CLIPS_SHOWN))) addAll(bannerCard, buildClipRow(clip, data.bannerSoundOn(clip)), gap(2));
 			if (clips.size() > BANNER_CLIPS_SHOWN) {
-				var more = small("+" + (clips.size() - BANNER_CLIPS_SHOWN) + " more in the folder", MUTED);
-				pad(more, 2, CLIP_TEXT_INSET, 0, 0);
-				bannerCard.add(more);
+				bannerCard.add(pad(small("+" + (clips.size() - BANNER_CLIPS_SHOWN) + " more in the folder", MUTED), 2, CLIP_TEXT_INSET, 0, 0));
 			}
 			bannerCard.add(gap(4));
 		}
@@ -801,20 +786,16 @@ public class AnvilSidebarPanel extends PluginPanel {
 		// MISSIONS, stated rather than configured. A mission dropping should not sound like a tile
 		// being finished, and what it sounds like is decided by whether this folder has anything in
 		// it — so the panel says which of the two is happening, and the button is how you change it.
-		bannerCard.add(gap(8));
 		var missions = data.sounds(MISSION).size();
-		bannerCard.add(small(missions == 0
+		addAll(bannerCard, gap(8), small(missions == 0
 			? "Missions: a game sound (no clip added)"
-			: "Missions: " + missions + (missions == 1 ? " clip" : " clips"), MUTED));
-		bannerCard.add(gap(4));
-		bannerCard.add(fullWidth(flatButton(missions == 0 ? "Add mission clip" : "Add mission clips",
+			: "Missions: " + missions + (missions == 1 ? " clip" : " clips"), MUTED), gap(4), fullWidth(flatButton(missions == 0 ? "Add mission clip" : "Add mission clips",
 			msg("addMissionClipTip"),
 			WHITE, () -> data.importSounds(MISSION))));
 		addCard(bannerCard);
 		addAll(settingsPanel, bold("On the Anvil website"), gap(6));
 		for (var path : List.of("/settings/announcements", "/settings", "/guide", "/whats-new")) siteRow(msg("site" + path), msg("siteSub" + path), path);
-		settingsPanel.add(gap(6));
-		settingsPanel.add(linkRow(DARKER_GRAY_COLOR, small(isSupporter() ? "★ Your Supporter perks" : "★ Become a Supporter", new Color(0xFF_D3_5C)), null,
+		addAll(settingsPanel, gap(6), linkRow(DARKER_GRAY_COLOR, small(isSupporter() ? "★ Your Supporter perks" : "★ Become a Supporter", new Color(0xFF_D3_5C)), null,
 			SUPPORTER_TIP, this::openSupporter));
 		redraw(settingsPanel);
 	}
@@ -822,8 +803,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 	/** A section as a card: the darker rounded surface, 10px in. */
 	void addCard(JPanel inner) {
 		darken(inner);
-		var card = left(new Round(new BorderLayout(), 6, DARKER_GRAY_COLOR, null, null));
-		pad(card, 10, 10, 10, 10);
+		var card = pad(left(new Round(new BorderLayout(), 6, DARKER_GRAY_COLOR, null, null)), 10, 10, 10, 10);
 		card.add(inner);
 		addAll(settingsPanel, capH(card), gap(10));
 	}
@@ -836,13 +816,11 @@ public class AnvilSidebarPanel extends PluginPanel {
 
 	/** A page of the site as a raised row: its name, ↗, and what's there under it. */
 	void siteRow(String name, String sub, String path) {
-		settingsPanel.add(linkRow(UiView.RAISED, small(name, WHITE), note(sub, 160), sub, () -> LinkBrowser.browse(api.siteLink(path))));
-		settingsPanel.add(gap(4));
+		addAll(settingsPanel, linkRow(UiView.RAISED, small(name, WHITE), note(sub, 160), sub, () -> LinkBrowser.browse(api.siteLink(path))), gap(4));
 	}
 
 	static Round linkRow(Color fill, JLabel name, JLabel sub, String tip, Runnable open) {
-		var row = left(new Round(new BorderLayout(4, 2), 4, fill, null, WIDGET_BORDER));
-		pad(row, 7, 8, 7, 8);
+		var row = pad(left(new Round(new BorderLayout(4, 2), 4, fill, null, WIDGET_BORDER)), 7, 8, 7, 8);
 		row.add(name, CENTER);
 		row.add(small("↗", MUTED), EAST);
 		if (sub != null) row.add(sub, SOUTH);
@@ -1041,21 +1019,15 @@ public class AnvilSidebarPanel extends PluginPanel {
 		if (changed && !accountActionInFlight) setAccountStatus("");
 		var name = esc(row.rsn);
 		// Everyday state (TRACKING): nothing to decide, so the action lives in the Account menu.
-		String link = null;
-		switch (row.state) {
-			case PAUSED:
-				setAccountLabel("Not tracking <b>" + name + "</b> on this computer", msg("pausedTip", row.rsn), true);
-				link = "Track again";
-				break;
-			case OTHER:
-				setAccountLabel("<b>" + name + "</b> is linked to another Anvil account", msg("otherTip", row.rsn), true);
-				link = "It's mine?";
-				break;
-			default:
-				setAccountLabel("Tracking&nbsp;", "Tracking " + row.rsn + " for your Anvil account.", false);
-				showAccountName(row.rsn);
+		var paused = row.state == AccountRow.State.PAUSED;
+		var link = paused ? "Track again" : row.state == AccountRow.State.OTHER ? "It's mine?" : null;
+		if (link == null) {
+			setAccountLabel("Tracking&nbsp;", "Tracking " + row.rsn + " for your Anvil account.", false);
+			showAccountName(row.rsn);
+		} else {
+			setAccountLabel(paused ? "Not tracking <b>" + name + "</b> on this computer" : "<b>" + name + "</b> is linked to another Anvil account", msg(paused ? "pausedTip" : "otherTip", row.rsn), true);
+			accountLink.setText(link);
 		}
-		if (link != null) accountLink.setText(link);
 		accountLink.setVisible(link != null);
 		accountLink.setEnabled(!accountActionInFlight);
 		redraw(capH(accountRowPanel));
@@ -1389,17 +1361,14 @@ public class AnvilSidebarPanel extends PluginPanel {
 	@AllArgsConstructor
 	static class ClanChoice {
 		/** Clan slug, or "" for Auto. */
-		final String slug;
-		final String label;
-		/** Second line — the board running there, or what this seat is. Never null. */
-		final String detail;
+		// detail: the second line — the board running there, or what this seat is. Never null.
+		final String slug, label, detail;
 
 		/** Auto first, then the clans in the order the site sent them (newest seat first). */
 		static List<ClanChoice> of(List<PluginConfigResponse.ClanRef> clans) {
 			var out = new ArrayList<ClanChoice>();
 			if (empty(clans)) return out;
-			var anySpace = false;
-			var anyClan = false;
+			boolean anySpace = false, anyClan = false;
 			for (var c : clans) {
 				if (c == null) continue;
 				anySpace |= c.space;
@@ -1439,9 +1408,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 	void renderLoading() {
 		// The picker STAYS. Switching clan renders this state on purpose, and yanking the control the
 		// member is holding — then putting it back a second later — reads as the click having failed.
-		var loading = new ClipLabel("Loading progress…", SwingConstants.CENTER);
+		var loading = pad(new ClipLabel("Loading progress…", JLabel.CENTER), 24, 0, 0, 0);
 		loading.setForeground(MUTED);
-		pad(loading, 24, 0, 0, 0);
 		setContent(loading);
 	}
 
@@ -1459,18 +1427,12 @@ public class AnvilSidebarPanel extends PluginPanel {
 			// still gets something out of it. The link is the only address here, and it is the same one
 			// pressing Sign in would write.
 			// A column that opens with a small gold section label (the panel's header style) and the gap under it.
-			var card = column();
-			addAll(card, small("New here?", BRAND_ORANGE), gap(6));
-			pad(card, 8, 0, 0, 0);
-			card.add(note(msg("newHere")));
-			card.add(gap(6));
-			card.add(note(msg("noClanNeeded")));
+			var card = pad(column(), 8, 0, 0, 0);
 			var site = styleLink(new ClipLabel(BingoApiClient.site().replaceFirst("^https?://", "")), "Open Anvil in your browser",
 				() -> LinkBrowser.browse(BingoApiClient.site()));
 			site.setIcon(new GlyphIcon(EXTERNAL, 11));
-			site.setHorizontalTextPosition(SwingConstants.LEADING);
-			pad(site, 6, 0, 0, 0);
-			card.add(site);
+			site.setHorizontalTextPosition(JLabel.LEADING);
+			addAll(card, small("New here?", BRAND_ORANGE), gap(6), note(msg("newHere")), gap(6), note(msg("noClanNeeded")), pad(site, 6, 0, 0, 0));
 			setContent(card);
 			return;
 		}
@@ -1557,8 +1519,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 	JPanel buildClipRow(String clip, boolean on) {
 		var display = BannerSoundService.displayName(clip);
 
-		var row = left(new JPanel(new BorderLayout(6, 0)));
-		pad(row, 2, 0, 2, 4);
+		var row = pad(left(new JPanel(new BorderLayout(6, 0))), 2, 0, 2, 4);
 		row.setToolTipText(plainText(display) + (on ? " — click to mute" : " — muted; click to unmute"));
 
 		var swatch = new JPanel();
@@ -1623,9 +1584,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 		if (checks.getComponentCount() > 0) {
 			addAll(card, gap(4), checks);
 			startProofTick = () -> {
-				if (checks.isDisplayable()) {
-					renderStartProofChecks(checks, proof);
-				} else startProofTick = null;
+				if (checks.isDisplayable()) renderStartProofChecks(checks, proof);
+				else startProofTick = null;
 			};
 		}
 
@@ -1642,10 +1602,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 			addAll(card, gap(2), expires);
 		}
 
-		if (proof.spot != null && proof.auto()) {
-			addAll(card, gap(2), small(msg("startShotAutoNote"), LIGHT_GRAY_COLOR));
-
-		}
+		if (proof.spot != null && proof.auto()) addAll(card, gap(2), small(msg("startShotAutoNote"), LIGHT_GRAY_COLOR));
 
 		var take = new JButton("Take starting shot");
 		styleFlatButton(take, BRAND_ORANGE);
@@ -1666,8 +1623,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		addAll(card, gap(6), take);
 
 		if (proof.spot != null) {
-			card.add(gap(4));
-			card.add(fullWidthButton("Route me there", msg("routeTip"),
+			addAll(card, gap(4), fullWidthButton("Route me there", msg("routeTip"),
 				() -> data.withPlugin(AnvilPlugin::routeToStartSpot)));
 		}
 
@@ -1687,9 +1643,8 @@ public class AnvilSidebarPanel extends PluginPanel {
 		for (var c : list) {
 			var ok = c.state == StartProofRules.Check.State.OK;
 			var color = ok ? PROGRESS_COMPLETE_COLOR : c.state == StartProofRules.Check.State.BAD ? PROGRESS_ERROR_COLOR : LIGHT_GRAY_COLOR;
-			var shape = ok ? CHECK : CLOSE;
 			var row = small(c.text, color);
-			row.setIcon(new GlyphIcon(shape, 9, color));
+			row.setIcon(new GlyphIcon(ok ? CHECK : CLOSE, 9, color));
 			row.setIconTextGap(4);
 			row.setToolTipText(msg("startShotCheckTip"));
 			into.add(row);
@@ -1792,7 +1747,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		combo.setUI(new BasicComboBoxUI() {
 			protected JButton createArrowButton() {
 				var arrow = new BasicArrowButton(
-					SwingConstants.SOUTH, WIDGET_BG, WIDGET_BG, BRAND_ORANGE, WIDGET_BG);
+					JLabel.SOUTH, WIDGET_BG, WIDGET_BG, BRAND_ORANGE, WIDGET_BG);
 				arrow.setBorder(createEmptyBorder());
 				return arrow;
 			}
