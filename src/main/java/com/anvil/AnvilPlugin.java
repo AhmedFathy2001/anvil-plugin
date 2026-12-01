@@ -1223,7 +1223,7 @@ public class AnvilPlugin extends Plugin {
 		resetCompletionBaseline();
 		executor = Executors.newSingleThreadScheduledExecutor();
 		obs = new ObsClips(apiClient.pushClient, (p, t) -> {
-			if (t != null) apiClient.interactiveExecutor().execute(() -> postClip(p, t));
+			if (t != null) http(() -> postClip(p, t));
 		});
 		obs.say = s -> tell(WARN, s);
 		var cd = clipsDir;
@@ -1468,6 +1468,15 @@ public class AnvilPlugin extends Plugin {
 
 	String curRsn() {
 		return apiClient.getCurrentRsn();
+	}
+
+	Player player() {
+		return client.getLocalPlayer();
+	}
+
+	/** Run {@code r} on the HTTP pool, off the single executor. */
+	void http(Runnable r) {
+		apiClient.interactiveExecutor().execute(r);
 	}
 
 	static long now() {
@@ -1927,7 +1936,7 @@ public class AnvilPlugin extends Plugin {
 		stampWorld();
 		markSeasonalWorld();
 		// Whether this world counts on a board (quiet) is the site's answer for the world just stamped.
-		submit(() -> safely("refreshConfig", this::refreshConfig));
+		refreshSoon();
 		// Hopping between the main game and a separate save swaps the whole stat table: baseline
 		// again, or one character's levels would read as the other's level-ups.
 		var realm = EnumSet.noneOf(WorldType.class);
@@ -3040,8 +3049,8 @@ public class AnvilPlugin extends Plugin {
 	 */
 	@Subscribe void onInteractingChanged(InteractingChanged e) {
 		var source = e.getSource();
-		if (source == client.getLocalPlayer() && e.getTarget() instanceof NPC && ((NPC) e.getTarget()).getCombatLevel() > 0) tripOverlay.warn = null; // the fight started: our warning goes
-		if (source == null || source == client.getLocalPlayer()) return; // our own target changing is the other question entirely
+		if (source == player() && e.getTarget() instanceof NPC && ((NPC) e.getTarget()).getCombatLevel() > 0) tripOverlay.warn = null; // the fight started: our warning goes
+		if (source == null || source == player()) return; // our own target changing is the other question entirely
 		var name = source.getName();
 		if (empty(name)) return;
 		// A follower targets its owner to follow them. That is not an attack, but without this
@@ -3050,20 +3059,20 @@ public class AnvilPlugin extends Plugin {
 			deathAttribution.stoppedTargetingUs(name);
 			return;
 		}
-		if (e.getTarget() == client.getLocalPlayer()) deathAttribution.targetedUs(name, source instanceof Player, now());
+		if (e.getTarget() == player()) deathAttribution.targetedUs(name, source instanceof Player, now());
 		else deathAttribution.stoppedTargetingUs(name);
 	}
 
 	/** An NPC that despawns while on us never "stops targeting" us: drop it, or a Kephri scarab is blamed at Zebak. */
 	@Subscribe void onNpcDespawned(NpcDespawned e) {
 		var npc = e.getNpc();
-		if (npc.getInteracting() == client.getLocalPlayer()) deathAttribution.stoppedTargetingUs(npc.getName());
+		if (npc.getInteracting() == player()) deathAttribution.stoppedTargetingUs(npc.getName());
 	}
 
 	@Subscribe void onHitsplatApplied(HitsplatApplied e) {
 		var ourHit = e.getHitsplat();
 		var actor = e.getActor();
-		var self = client.getLocalPlayer();
+		var self = player();
 		if (actor == self || ourHit.isMine()) tripOverlay.warn = null; // combat: never a warning up during it
 		if (ourHit == null) return;
 		// Damage TAKEN — the clock a death is attributed against. ANY hit landing on us counts: the
@@ -4084,7 +4093,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** The region the local player stands in, or -1. Client thread. */
 	int regionId() {
-		var me = client.getLocalPlayer();
+		var me = player();
 		var wp = me == null ? null : WorldPoint.fromLocalInstance(client, me.getLocalLocation());
 		return wp == null ? -1 : wp.getRegionID();
 	}
@@ -4333,9 +4342,7 @@ public class AnvilPlugin extends Plugin {
 	String pushHeld() {
 		// Why not, for the card ("held" arg) and the log; "1" = pushed.
 		var no = shareBlock();
-		if (no != null) {
-			return no;
-		}
+		if (no != null) return no;
 		var body = new JsonObject();
 		for (var k : new String[] {"equipment", "inventory", "bank"}) {
 			var v = itemsSeen.get(k);
@@ -4569,7 +4576,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void encTick() {
 		if (!enc.on) return;
-		var me = client.getLocalPlayer();
+		var me = player();
 		var wp = me == null ? null : me.getWorldLocation();
 		// Inside an instance (a raid's rooms, a puzzle with no hits) only leaving it ends the fight.
 		if (!wasInInstance && (now() - enc.lastHit > 180_000 || wp != null && encAt != null && (wp.getPlane() != encAt.getPlane() || wp.distanceTo2D(encAt) > 20))) enc.end(now());
@@ -5117,7 +5124,7 @@ public class AnvilPlugin extends Plugin {
  /* Player/account helpers                                          */
  /* -------------------------------------------------------------- */
 	String ownName() {
-		var p = client == null ? null : client.getLocalPlayer();
+		var p = client == null ? null : player();
 		return p == null ? null : p.getName();
 	}
 
@@ -5142,7 +5149,7 @@ public class AnvilPlugin extends Plugin {
 			if (cs != null && cs.getMembers() != null) cs.getMembers().forEach(m -> clan.add(m.getName()));
 			var fc = client.getFriendContainer();
 			if (fc != null && fc.getMembers() != null) for (var f : fc.getMembers()) friends.add(f.getName());
-			for (var p : client.getPlayers()) if (p != null && p != client.getLocalPlayer()) nearby.add(p.getName());
+			for (var p : client.getPlayers()) if (p != null && p != player()) nearby.add(p.getName());
 			then.accept(new LookupSuggestions.Names(online, friends, nearby, clan));
 		});
 	}
@@ -5153,7 +5160,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Client thread. The real-world square, not the instance copy — a POH or raid reads as itself. */
 	WorldPoint realWorldPosition() {
-		var me = client.getLocalPlayer();
+		var me = player();
 		return me == null || me.getLocalLocation() == null ? null : WorldPoint.fromLocalInstance(client, me.getLocalLocation());
 	}
 
@@ -5893,7 +5900,7 @@ public class AnvilPlugin extends Plugin {
 		}
 	}, (r, ms) -> {
 		var ex = executor;
-		if (ex != null) ex.schedule(() -> apiClient.interactiveExecutor().execute(() -> safely("chat flair", r)), ms, MILLISECONDS);
+		if (ex != null) ex.schedule(() -> http(() -> safely("chat flair", r)), ms, MILLISECONDS);
 	}, () -> ThreadLocalRandom.current().nextLong(20_000 /* JITTER_MS */), this::chatFlairChanged);
 	volatile boolean chatFlairSeeded;
 	volatile String chatFlairFile;
@@ -5915,7 +5922,7 @@ public class AnvilPlugin extends Plugin {
 		var file = chatFlairFile;
 		if (ex == null || rc == null || file == null) return;
 		synchronized (chatFlairSync) {
-			if (chatFlairSave == null || chatFlairSave.isDone()) chatFlairSave = ex.schedule(() -> apiClient.interactiveExecutor().execute(() -> rc.storeShared(file, chatFlair.toWire())), 5, SECONDS);
+			if (chatFlairSave == null || chatFlairSave.isDone()) chatFlairSave = ex.schedule(() -> http(() -> rc.storeShared(file, chatFlair.toWire())), 5, SECONDS);
 		}
 	}
 
@@ -7715,7 +7722,7 @@ public class AnvilPlugin extends Plugin {
 	 * with nobody named, still happened at Nex. Distinct names, a few.
 	 */
 	List<String> monstersInSight() {
-		var me = client.getLocalPlayer();
+		var me = player();
 		var view = client.getTopLevelWorldView();
 		if (me == null || view == null) return null;
 		var at = me.getWorldLocation();
@@ -7890,7 +7897,7 @@ public class AnvilPlugin extends Plugin {
 			var code = apiClient.postClip(f, token);
 			if (code == 503 && retry) {
 				tell(WARN, msg("clip.retry"));
-				sharedExecutor.schedule(() -> apiClient.interactiveExecutor().execute(() -> postClip(path, token, false)), 60, SECONDS);
+				sharedExecutor.schedule(() -> http(() -> postClip(path, token, false)), 60, SECONDS);
 				return;
 			}
 			tell(code == 200 ? DONE : WARN, msg(Set.of(200, 204, 413, 503).contains(code) ? "clip." + code : "clip.other", code));
@@ -7935,7 +7942,7 @@ public class AnvilPlugin extends Plugin {
 			huntShots.remove(itemId);
 		}
 		// On the upload pool: a slow upload must not hold the executor (a clip's save once waited 40s behind one).
-		apiClient.interactiveExecutor().execute(() -> {
+		http(() -> {
 			try {
 				apiClient.postProof((String) e[1], (byte[]) e[0], new JsonObject());
 			} catch (IOException x) {
@@ -8090,7 +8097,7 @@ public class AnvilPlugin extends Plugin {
 		var fighting = lastCombatTarget != null && now - lastCombatTargetAt <= 30_000 /* DEATH_ATTRIBUTION_MS */ ? lastCombatTarget : null;
 		var killer = deathAttribution.killer(fighting, now, name -> {
 			// Something of this name is within reach of us now: an attacker left behind in another room isn't.
-			var me = client.getLocalPlayer();
+			var me = player();
 			var view = client.getTopLevelWorldView();
 			if (me == null || view == null) return true;
 			var at = me.getWorldLocation();
@@ -8162,7 +8169,7 @@ public class AnvilPlugin extends Plugin {
 		if (actor instanceof Player && wasInInstance) instancePlayerDeaths++;
 
 		// Our own death → deaths channel.
-		if (actor == client.getLocalPlayer()) {
+		if (actor == player()) {
 			enc.end(now());
 			ownDeath();
 			return;
@@ -9815,7 +9822,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Client thread: a relayed line. If the game already showed it, add the icon to that copy; otherwise print the line at once. */
 	void showRelay(JsonObject m) {
-		if (!relayOn() || !loggedIn() || client.getLocalPlayer() == null) return;
+		if (!relayOn() || !loggedIn() || player() == null) return;
 		var n = m.get("n").getAsString();
 		var c = m.get("c").getAsString();
 		var said = m.get("x").getAsString();
@@ -9904,7 +9911,7 @@ public class AnvilPlugin extends Plugin {
 		var ai = m.has("ai") ? "<img=" + m.get("ai").getAsInt() + ">" : "";
 		String[] p = {line.substring(line.indexOf('[') + 1, tag), line.substring(tag + 8, colon), line.substring(colon + 2).replaceAll("</?col[^>]*>", ""), feed[2], ICON_LEAD.matcher(ai).lookingAt() ? ai : ""};
 		clientThread.invokeLater(() -> {
-			if (!loggedIn() || client.getLocalPlayer() == null) return;
+			if (!loggedIn() || player() == null) return;
 			opaqueChatbox();
 			var text = eventText(p);
 			eventLines.put(removeTags(text), feed[1] + ":" + feed[2]);
@@ -9929,7 +9936,7 @@ public class AnvilPlugin extends Plugin {
 
 	void fetchChatChans(Runnable then) {
 		try {
-			apiClient.interactiveExecutor().execute(() -> {
+			http(() -> {
 				var r = apiClient.chatChans();
 				if (r != null && r.has("chans")) {
 					chatChans = r.getAsJsonArray("chans");
@@ -9954,7 +9961,7 @@ public class AnvilPlugin extends Plugin {
 		// The game's own chat limit, which the site enforces too (a longer line was dropped there whole).
 		eventChatInput = chatboxPanelManager.openTextInput("[" + c.get("l").getAsString() + "] " + ownName() + ":").value(value.substring(0, min(80, value.length())))
 				.addCharValidator(ch -> eventChatInput == null || eventChatInput.getValue().length() < 80).onDone((Consumer<String>) t -> {
-					if (t != null && !t.trim().isEmpty()) apiClient.interactiveExecutor().execute(() -> {
+					if (t != null && !t.trim().isEmpty()) http(() -> {
 						var err = FeedList.errorOf(apiClient.postUi("chat-send", Map.of("e", c.get("e").getAsString(), "to", c.get("to").getAsString()), Map.of("msg", t.trim())));
 						if (err != null) tell(WARN, err);
 					});
@@ -10121,7 +10128,7 @@ public class AnvilPlugin extends Plugin {
 			// of third-party subscribers assume both exist. Never inject an Anvil line into that
 			// half-initialised state: doing so can cascade into unrelated plugin exceptions and an
 			// injected-client crash.
-			if (!loggedIn() || client.getLocalPlayer() == null) return;
+			if (!loggedIn() || player() == null) return;
 			client.addChatMessage(GAMEMESSAGE, "", line, null);
 		});
 	}
