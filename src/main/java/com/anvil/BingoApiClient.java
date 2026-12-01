@@ -712,11 +712,6 @@ public class BingoApiClient {
 		return RequestBody.create(isJpeg(b) ? JPEG : PNG, b);
 	}
 
-	/** POST /api/plugin/notify-prefs: the notify settings RuneLite used to hold, once. */
-	void postNotifyPrefs(JsonObject prefs) throws IOException {
-		postJson(configUrl("/api/plugin/notify-prefs"), obj("prefs", prefs), "Notify prefs", true);
-	}
-
 	/** GET chat-flair/v?since= — the Supporter list's version and the deltas to it (ChatFlairSync). Public; null on failure. */
 	ChatFlair.Since fetchChatFlairSince(int v) {
 		return getOrNull(plainRequest(rootUrl("/api/plugin/chat-flair/v?since=" + v)).get(), ChatFlair.Since.class);

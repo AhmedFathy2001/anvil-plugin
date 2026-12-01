@@ -227,8 +227,6 @@ public class AnvilPlugin extends Plugin {
 	liveConfigAnswered,
 	/** Set while the client is coming back from the login screen, so a hop can't be mistaken for it. */
 	freshLoginPending,
-	/** moveNotifyPrefs ran (or is running) this session. */
-	notifyPrefsMoved,
 	// ServerNpcLoot is RuneLite's server-authoritative NPC-loot event: it fires once per ACTUAL kill, so it
 	// counts barraged/clumped kills correctly, where the client-side NpcLootReceived under-fires (several
 	// NPCs despawning the same tick get missed/merged by its ground-item inference) — e.g. a slayer task the
@@ -506,10 +504,10 @@ public class AnvilPlugin extends Plugin {
 	lastAllowlistNotifyAt = new HashMap<>();
 
 	/**
-	 * Fixed text the plugin ships with — the prestige allowlist, the quest tiers and the moved notify and old chat setting keys — loaded from anvil_text.json at startUp, which says what each list is for.
+	 * Fixed text the plugin ships with — the prestige allowlist and the quest tiers — loaded from anvil_text.json at startUp, which says what each list is for.
 	 */
 	static class ShippedText {
-		List<String> alwaysNotify = emptyList(), notifyPrefKeys = emptyList(), oldChatKeys = emptyList();
+		List<String> alwaysNotify = emptyList();
 		Map<String, String> questTiers = emptyMap();
 	}
 
@@ -915,12 +913,10 @@ public class AnvilPlugin extends Plugin {
 	// and throws away the rest. Cosmetic only — never scoring. Recorded at the event and never inside
 	// a notification gate, so a member with the drops channel off still lands on the clan's feed.
 	final AnvilMoments moments = new AnvilMoments();
-	// 2: the notify settings moved to the site (moveNotifyPrefs).
-	static final int CURRENT_DEFAULTS_VERSION = 2,
 	// Ticks between safety re-reads. The varbit hook is what makes a finished clue land in seconds;
 	// this is the backstop for a counter that moves without one firing (or fires before login
 	// completes), which is cheap enough at one pass a minute to be worth not having to be sure.
-	ACTIVITY_POLL_TICKS = 100,
+	static final int ACTIVITY_POLL_TICKS = 100,
 	// OSRS lets a player change their name in game, without logging out, so the RSN stamped at login
 	// can go stale mid-session. Every request would then keep reporting the OLD name (with the right
 	// hash), the site would never see the rename, and the next roster sync would split the character
@@ -1193,22 +1189,6 @@ public class AnvilPlugin extends Plugin {
 		// Mount the always-on progress sidebar in the RuneLite toolbar.
 		sidebarNavButton = NavigationButton.builder().tooltip("Anvil progress").icon(ImageUtil.loadImageResource(getClass(), "/com/anvil/sidebar_icon.png")).priority(7).panel(sidebarPanel).build();
 		clientToolbar.addNavigation(sidebarNavButton);
-		// The chat settings before they were merged (Anvil chat, Supporter names): read once, mapped to the
-		// new ones, then gone. The colour pickers moved to the site (Settings > In-game chat).
-		// The new settings are written as their enum constants' names (AnvilConfig.Relay, AnvilConfig.Names), as the config manager stores an enum.
-		var show = cfgGet("relayShow");
-		var send = cfgGet("relaySend");
-		var pm = cfgGet("relayPm");
-		if (show != null || send != null || pm != null) cfgSet("anvilChat", "false".equals(show) ? "Off" : "true".equals(pm) ? "See_send_PMs" : "true".equals(send) ? "See_send" : "See_others");
-		var chat = cfgGet("supporterChatFlair");
-		var menus = cfgGet("menuNameFlair");
-		var names = cfgGet("supporterNames");
-		if (names == null && (chat != null || menus != null)) names = "false".equals(chat) ? "Off" : "false".equals(menus) ? "Chat" : "Chat_menus";
-		if (names != null) {
-			cfgSet("chatNames", "Off".equals(names) ? "Off" : "Animated");
-			cfgSet("menuNames", "Chat_menus".equals(names) ? "Animated" : "Off");
-		}
-		for (var k : text.oldChatKeys) if (cfgGet(k) != null) configManager.unsetConfiguration("osrsbingo", k);
 		keyManager.registerKeyListener(eventChatKey);
 		keyManager.registerKeyListener(clipKey);
 		// Registered now: a chat icon's index only exists once it has loaded, and the first line drawn
@@ -7154,7 +7134,6 @@ public class AnvilPlugin extends Plugin {
 			// keeps the last table (a blip must not stop tracking); the site rejects any tile it no longer has.
 			var table = fresh != null ? apiClient.fetchRules() : null;
 			if (table != null || fresh == null) rules.set(table);
-			moveNotifyPrefs(fresh);
 
 			// No board in the addressed clan (event: null). Boards elsewhere still ride the tracked lists
 			// and `boards`, and are tracked like any other; with none, tracking reflects that.
@@ -9214,32 +9193,6 @@ public class AnvilPlugin extends Plugin {
 	Me me() {
 		var cfg = pluginConfig;
 		return cfg == null || !seasonalWorld && !config.shareActivity() ? null : cfg.me;
-	}
-
-	/**
-	 * Once per install: hand the notify settings RuneLite still holds to the site, which keeps them now
-	 * The site only fills a person who never saved any.
-	 */
-	void moveNotifyPrefs(PluginConfigResponse cfg) {
-		if (notifyPrefsMoved || cfg == null) return;
-		notifyPrefsMoved = true;
-		// Once per install: say where the settings went, or nobody finds them.
-		if (!"1".equals(cfgGet("settingsMovedNoted"))) {
-			cfgSet("settingsMovedNoted", "1");
-			whenLoggedIn(() -> sendChatMessage(INFO, msg("notifyMoved")));
-		}
-		if (String.valueOf(CURRENT_DEFAULTS_VERSION).equals(cfgGet(CFG_DEFAULTS_VERSION))) return;
-		var o = new JsonObject();
-		for (var k : text.notifyPrefKeys) {
-			var val = cfgGet(k);
-			if (val != null) o.addProperty(k, val);
-		}
-		try {
-			apiClient.postNotifyPrefs(o);
-			configManager.setConfiguration("osrsbingo", CFG_DEFAULTS_VERSION, CURRENT_DEFAULTS_VERSION);
-		} catch (IOException e) {
-			notifyPrefsMoved = false; // the next config refresh tries again
-		}
 	}
 
 	// A stalled capture must not stall the notification: frames normally arrive within ~50ms,
