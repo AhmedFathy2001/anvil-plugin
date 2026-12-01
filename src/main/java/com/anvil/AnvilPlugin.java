@@ -1854,6 +1854,9 @@ public class AnvilPlugin extends Plugin {
 
 	@Subscribe void onWidgetLoaded(WidgetLoaded e) {
 		int g = e.getGroupId();
+		// TEMPORARY (developer mode only): how the ToA invocation board shows which invocations are on,
+		// read once it has drawn, so the site's invocation rules are built on what the game really shows.
+		if (devMode && g == InterfaceID.TOA_INVOCATIONS) later(() -> clientThread.invoke(() -> dumpWidget(client.getWidget(g, 0), 0)), 1_200);
 		// Names, rows and the clan window's header are filled in by scripts just after the group appears:
 		// paint before the next frame (onBeforeRender), which is after all of them and never a frame late.
 		if (Arrays.stream(FLAIR_ROOTS).anyMatch(r -> r >>> 16 == g) || g == CLANS_SIDEPANEL || g == CLANS_GUEST_SIDEPANEL) flairDue = true;
@@ -4570,6 +4573,15 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	// The fight a competitive or gear-ruled tile judges (Encounter). Client thread only.
+	@Inject @Named("developerMode") boolean devMode;
+
+	/** TEMPORARY: log a widget tree (developer mode only), for the ToA invocation readout. */
+	void dumpWidget(Widget w, int depth) {
+		if (w == null || depth > 6) return;
+		log.info("toa-board {} id={} idx={} text='{}' sprite={} item={} opacity={} hidden={} actions={}", "  ".repeat(depth), w.getId(), w.getIndex(), w.getText(), w.getSpriteId(), w.getItemId(), w.getOpacity(), w.isSelfHidden(), Arrays.toString(w.getActions()));
+		for (var kids : new Widget[][]{w.getStaticChildren(), w.getDynamicChildren(), w.getNestedChildren()}) if (kids != null) for (var c : kids) dumpWidget(c, depth + 1);
+	}
+
 	Encounter enc = new Encounter();
 	boolean encDirty;
 	WorldPoint encAt;
