@@ -291,9 +291,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		put(seasonRow, seasonLabel, CENTER, seasonLink, EAST);
 		left(capH(seasonRow)).setVisible(false);
 
-		var top = column();
-		addAll(top, titleRow, gap(6), signInRow, accountRowPanel, seasonRow);
-		header.add(top, NORTH);
+		header.add(addAll(column(), titleRow, gap(6), signInRow, accountRowPanel, seasonRow), NORTH);
 
 		// Clan filter — selecting a clan re-renders from the held snapshot (no refetch).
 		styleCombo(clanPicker);
@@ -1425,13 +1423,11 @@ public class AnvilSidebarPanel extends PluginPanel {
 		var empty = new PluginErrorPanel();
 		empty.setContent("Can't show your clan here", msg("panelUnreachable"));
 		renderSettings();
-		var stack = bare(column());
 		// One alignment for both: the error panel centres itself (0.5) and the cards sit left (0), and a
 		// column of mixed alignments pushed the cards half off the right edge.
 		empty.setAlignmentX(0f);
 		settingsPanel.setAlignmentX(0f);
-		addAll(stack, empty, settingsPanel);
-		setContent(stack);
+		setContent(addAll(bare(column()), empty, settingsPanel));
 	}
 
 
@@ -1476,9 +1472,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 
 	/** A card's white bold title and the gap under it. */
 	static JPanel cardTitle(String text) {
-		var p = column();
-		addAll(p, bold(text), gap(6));
-		return capH(p);
+		return capH(addAll(column(), bold(text), gap(6)));
 	}
 
 	/** Small white bold text. */

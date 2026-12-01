@@ -189,8 +189,9 @@ class Ui {
 		return c;
 	}
 
-	static void addAll(Container into, Component... parts) {
+	static <T extends Container> T addAll(T into, Component... parts) {
 		for (var c : parts) into.add(c);
+		return into;
 	}
 
 	/** {@code c} with each part added under the constraint after it: put(row, name, WEST, value, CENTER). */

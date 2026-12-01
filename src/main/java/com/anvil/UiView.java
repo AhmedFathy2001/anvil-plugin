@@ -424,9 +424,7 @@ class UiView extends JPanel {
 				host.pin(num(a, "event", 0), num(a, "tile", 0), bool(a, "on"));
 				var then = obj(a, "then");
 				if (then != null) act(then);
-				break;
-			default:
-				// An action this version doesn't know does nothing.
+			// An action this version doesn't know does nothing.
 		}
 	}
 
