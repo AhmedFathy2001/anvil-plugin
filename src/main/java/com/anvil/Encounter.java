@@ -13,7 +13,7 @@ import java.util.Set;
  */
 final class Encounter {
 	static final long KEEP_MS = 300_000;
-	final Set<Integer> gear = new LinkedHashSet<>(), supplies = new LinkedHashSet<>(), ate = new LinkedHashSet<>(), drank = new LinkedHashSet<>();
+	Set<Integer> gear = new LinkedHashSet<>(), supplies = new LinkedHashSet<>(), ate = new LinkedHashSet<>(), drank = new LinkedHashSet<>();
 	boolean on, any;
 	long lastHit, endedAt;
 

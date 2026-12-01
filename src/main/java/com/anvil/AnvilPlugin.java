@@ -343,7 +343,7 @@ public class AnvilPlugin extends Plugin {
 	manualSyncStartedAt;
 	// Who is attacking US, which is a different question from what we are attacking and the only one
 	// a death should be answered with. See DeathAttribution.
-	final DeathAttribution deathAttribution = new DeathAttribution();
+	DeathAttribution deathAttribution = new DeathAttribution();
 
 	ScheduledExecutorService executor;
 	ObsClips obs;
@@ -352,12 +352,12 @@ public class AnvilPlugin extends Plugin {
 	/** Where per-client clips go (Source Record is pointed here): inside the plugin's own folder, on each machine. */
 	Filepath clipsDir;
 	// The startup retries and the 30s loop, cancelled explicitly on shutdown.
-	final List<ScheduledFuture<?>> loopTasks = new ArrayList<>();
+	List<ScheduledFuture<?>> loopTasks = new ArrayList<>();
 
 	// The in-game Clan Coffer is an absolute coin stack. The tracker converts widget reads into a
 	// baseline or signed transition; the server owns cross-client dedupe and the audited ledger.
-	final ClanCofferTracker clanCofferTracker = new ClanCofferTracker();
-	final ModeLines modeLines = new ModeLines();
+	ClanCofferTracker clanCofferTracker = new ClanCofferTracker();
+	ModeLines modeLines = new ModeLines();
 	int clanCofferOpenTicks,
 	/** Consecutive checks that found no clan settings. Two in a row means no clan, not "still loading". */
 	gameClanMissingChecks, lastKcValue, fallbackKillTick = -1,
@@ -410,7 +410,7 @@ public class AnvilPlugin extends Plugin {
 	/** Last successful config read; lets an open sidebar tighten freshness without duplicating polls. */
 
 	/** Account progress (quest points, CAs, diaries) as the site last accepted it — see AccountProgress. */
-	final Map<String, Integer> lastSentProgress = new LinkedHashMap<>(),
+	Map<String, Integer> lastSentProgress = new LinkedHashMap<>(),
 	// Kill/clear count per source, scraped from "Your <X> kill count is: N" (and the raid
 	// "Your completed <X> count is: N") chat lines, so a rare-drop post can show the KC it
 	// landed on. Chat + loot events both run on the client thread, so no synchronisation needed.
@@ -424,13 +424,13 @@ public class AnvilPlugin extends Plugin {
 
 	// Item ID → tracked drops lookup for O(1) loot matching
 	/** The site's rule table, run locally (RuleEngine); the site matches the facts. */
-	final RuleEngine rules = new RuleEngine();
+	RuleEngine rules = new RuleEngine();
 	{
 		rules.floor = t -> this.optimistic.floor(t, now()); // event rules build on our own unconfirmed counts
 		rules.counts = this::countLine;
 	}
 	/** Facts that need no screenshot, posted together a moment after the first. */
-	final JsonArray factQueue = new JsonArray(),
+	JsonArray factQueue = new JsonArray(),
 	/** Facts handed to a send that hasn't answered yet. Under the factQueue monitor. */
 	factsSending = new JsonArray(),
 	/** Facts a screenshot is being taken for, not yet credited (one dual-frame proof per burst). */
@@ -451,7 +451,7 @@ public class AnvilPlugin extends Plugin {
 	// event per (tileId, itemId) and ignore repeats within the window. Note this is
 	// separate from the coalesce window below: dedup catches duplicate fire events;
 	// coalesce batches genuine repeated drops within a short window into one upload.
-	final Map<String, Long> lastSubmittedAt = new HashMap<>(),
+	Map<String, Long> lastSubmittedAt = new HashMap<>(),
 	// PvP-kill attribution — when a hitsplat we dealt lands on a player, remember it. If that
 	// player then dies within the window, we count it as our kill (avoids screenshotting random
 	// nearby deaths). Keyed by lowercased player name. Pruned on each kill check.
@@ -484,7 +484,7 @@ public class AnvilPlugin extends Plugin {
 	// already credited via its loot event can't ALSO credit when its "New item added to your
 	// collection log" line fires on pickup — same acquisition, but the two can land far more than the
 	// 3s loot dedup apart (open the chest, take the items later), which double-counted a CoX unique.
-	final Map<Integer, Long> recentLootItemIds = new HashMap<>(),
+	Map<Integer, Long> recentLootItemIds = new HashMap<>(),
 	// Rare-drop notification dedup — NpcLootReceived + LootReceived fire for the same NPC kill, so
 	// suppress a repeat post of the same item within a short window. Keyed by itemId.
 	lastRareNotifyAt = new HashMap<>(),
@@ -493,12 +493,12 @@ public class AnvilPlugin extends Plugin {
 	// and some content repeats either line). Parsing/matching lives in TimedClearParser (tested).
 	lastTimedSubmittedAt = new HashMap<>();
 	// The reverse order: a chat line credited first (a raid's unique at raid end), the chest's loot later.
-	final ChatCredits chatCredits = new ChatCredits();
+	ChatCredits chatCredits = new ChatCredits();
 
 
 
 	// Aggregate-loot dedup keyed by source name (same NPC kill fires NpcLootReceived + LootReceived).
-	final Map<String, Long> lastAggregateNotifyAt = new HashMap<>(),
+	Map<String, Long> lastAggregateNotifyAt = new HashMap<>(),
 	// Name-keyed dedup so a prestige item isn't posted twice when both the loot event and the
 	// collection-log unlock message fire for it.
 	lastAllowlistNotifyAt = new HashMap<>();
@@ -583,7 +583,7 @@ public class AnvilPlugin extends Plugin {
 	 * [6] combat tasks FIRST completed during the event ("Task Master"; recompletions never count).
 	 * Guarded by counterLock.
 	 */
-	final long[] ctr = new long[7];
+	long[] ctr = new long[7];
 	long lastKcAtMs, lastLootSourceAt,
 	/** Last automatic roster push, so a channel reload storm can't fire a request per event. */
 	lastAutoRosterSyncAt, pendingTimedAt;
@@ -820,7 +820,7 @@ public class AnvilPlugin extends Plugin {
 	// Quest completions come off the quest scroll (InterfaceID.QUESTSCROLL), whose QUEST_TITLE is
 	// the "You have completed <Quest>!" line. Same signal RuneLite's screenshot plugin keys off.
 	// Session dedup — the scroll widget can reload (resizing, lag) without a new completion.
-	final Set<String> announcedQuests = new LinkedHashSet<>(),
+	Set<String> announcedQuests = new LinkedHashSet<>(),
 	// Task names already announced this session. Dedups recompletions (the in-game "repeat
 	// completion" message) by NAME — which also lets multiple completions in one tick all post,
 	// unlike the old points-delta guard that saw a single rise per tick and dropped the rest.
@@ -836,7 +836,7 @@ public class AnvilPlugin extends Plugin {
 	// Parsed CA completions waiting one tick so the points varbit has settled before we read them.
 	// A queue (not a single slot): one kill can complete several CA tasks in the same tick — the
 	// game prints a message per task and we must post every one, not just the last.
-	final List<PendingCaTask> pendingCaTasks = new ArrayList<>();
+	List<PendingCaTask> pendingCaTasks = new ArrayList<>();
 
 	@RequiredArgsConstructor
 	static class PendingCaTask {
@@ -850,7 +850,7 @@ public class AnvilPlugin extends Plugin {
 	//
 	// Seeded from the live stat table (seedSkillLevels), NOT from whichever XP drop happens to arrive
 	// first. See that method for what the lazy version cost.
-	final Map<Skill, Integer> lastSkillLevel = new EnumMap<>(Skill.class),
+	Map<Skill, Integer> lastSkillLevel = new EnumMap<>(Skill.class),
 	// Last real-world XP seen per skill, so the "Active now" self-signal fires only on an actual gain —
 	// NOT on the burst of StatChanged RuneLite emits for every skill on login/resync (which otherwise
 	// mislabels every tracked skill tile as "You"). The first sighting per skill just seeds the baseline.
@@ -875,7 +875,7 @@ public class AnvilPlugin extends Plugin {
 	// ---- Kill-count tiles ----------------------------------------------------------------
 	// Lowercased NPC name -> the kill tiles that count it. Rebuilt on each config refresh.
 	// Counters read off varbits/varps (site lib/gameCounters); client thread only.
-	final GameValueCounters gameValueCounters = new GameValueCounters();
+	GameValueCounters gameValueCounters = new GameValueCounters();
 
 
 
@@ -885,7 +885,7 @@ public class AnvilPlugin extends Plugin {
 
 	// Counts this client has seen move but the site hasn't confirmed yet, so the sidebar and pinned
 	// tiles move on the kill rather than on the poll after the push lands (see OptimisticProgress).
-	final OptimisticProgress optimistic = new OptimisticProgress();
+	OptimisticProgress optimistic = new OptimisticProgress();
 	// Debounce buffer: in-game boss name (as seen in chat) → latest ABSOLUTE kill count. Absolute
 	// counts are idempotent, so a kill streak collapses to a single push of the newest value.
 	final CoalescedPush kcPush = statPush("KC", false, b -> apiClient.submitStatKc(b)),
@@ -903,16 +903,16 @@ public class AnvilPlugin extends Plugin {
 	// end-of-event superlatives — never scoring). Held per-event and PERSISTED to the config store so a
 	// client restart mid-event keeps counting instead of resetting to zero; switching events resets both.
 	// Pushed as ABSOLUTE totals, debounced like KC, and max-merged server-side (idempotent).
-	final Object counterLock = new Object();
+	Object counterLock = new Object();
 	// Item ids (by lowercased name) and the source from the last loot event, so a collection-log
 	// unlock line — which carries only text — can still draw the right sprite and name where it came
 	// from. Expired against CLOG_LOOT_DEDUP_MS; guarded by its own monitor.
-	final Map<String, RecentItem> recentLootIds = new HashMap<>();
+	Map<String, RecentItem> recentLootIds = new HashMap<>();
 	// ── Highlight feed (AnvilMoments). Pets, uniques, big hauls and deaths, queued as they happen and
 	// pushed in small batches; the SITE decides which competition week or board each one belongs to
 	// and throws away the rest. Cosmetic only — never scoring. Recorded at the event and never inside
 	// a notification gate, so a member with the drops channel off still lands on the clan's feed.
-	final AnvilMoments moments = new AnvilMoments();
+	AnvilMoments moments = new AnvilMoments();
 	// Ticks between safety re-reads. The varbit hook is what makes a finished clue land in seconds;
 	// this is the backstop for a counter that moves without one firing (or fires before login
 	// completes), which is cheap enough at one pass a minute to be worth not having to be sure.
@@ -948,7 +948,7 @@ public class AnvilPlugin extends Plugin {
 	REWARD_WINDOWS = {"chambers of xeric", "theatre of blood", "tombs of amascut", "barrows", "clue scroll", "fortis colosseum", "lunar chest", "gauntlet"},
 	CLUE_TIERS = {"beginner", "easy", "medium", "hard", "elite", "master"};
 	/** Doubling wait after a push that failed for a reason that might clear (site down, no network). */
-	final SyncBackoff rosterBackoff = new SyncBackoff(),
+	SyncBackoff rosterBackoff = new SyncBackoff(),
 	// A failing push must not become a request every 30 seconds for the rest of the session. One
 	// backoff per path, so a site refusing personal bests doesn't also slow the collection log down.
 	clogBackoff = new SyncBackoff(), clogFullBackoff = new SyncBackoff(),
@@ -958,9 +958,9 @@ public class AnvilPlugin extends Plugin {
 	// Exponential backoff for pending proof retries: 30s doubling to 5 minutes, reset by any success
 	// (and by the site coming back). The 30s loop asks every tick; this decides whether to try.
 	proofBackoff = new SyncBackoff(30_000L, 300_000L);
-	final ClogSync clogSync = new ClogSync();
+	ClogSync clogSync = new ClogSync();
 	/** Whole-log sync: the accumulator for a server transmit (see ClogFullSync). */
-	final ClogFullSync clogFullSync = new ClogFullSync();
+	ClogFullSync clogFullSync = new ClogFullSync();
 	/** Game tick the transmit was asked for — the guard is held relative to this. */
 	volatile int clogTransmitTick,
 	// Captured on the client thread (onGameTick) so the party-size tile gates — which can run off the
@@ -982,7 +982,7 @@ public class AnvilPlugin extends Plugin {
 	// "Fill" moves them back, counting it would let the same fish complete a tile forever. Only items
 	// straight from the source count; anything out of storage is a move.
 	lastStorageMoveTick = -10;
-	final PersonalBests personalBests = new PersonalBests();
+	PersonalBests personalBests = new PersonalBests();
 	// The server allowlist lowercased, rebuilt with the drop index.
 	volatile Set<String> alwaysNotifyLower = emptySet(),
 	// ---- Real-time activity push (clue tiers, Colosseum glory, collection-log slots) ------------
@@ -1033,13 +1033,13 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** Item lines this tick and last, waiting to learn whether a chest opened. */
-	final List<DropLine> recentDropLines = new ArrayList<>();
-	final List<ChestLineCredit> chestLineCredits = new ArrayList<>();
+	List<DropLine> recentDropLines = new ArrayList<>();
+	List<ChestLineCredit> chestLineCredits = new ArrayList<>();
 
 	// Our overlays sit out the frame a proof is captured from (the site stamps the facts instead).
 	static volatile boolean capturing;
 	// Recent non-player chat, raw. Sent with a proof; the SITE decides which lines mean anything.
-	final ArrayDeque<JsonObject> recentChat = new ArrayDeque<>();
+	ArrayDeque<JsonObject> recentChat = new ArrayDeque<>();
 
 
 
@@ -1048,7 +1048,7 @@ public class AnvilPlugin extends Plugin {
 		final String lower;
 		final long ts;
 	}
-	final ArrayDeque<TimedMsg> recentTimedMessages = new ArrayDeque<>();
+	ArrayDeque<TimedMsg> recentTimedMessages = new ArrayDeque<>();
 	Integer pendingTimedSeconds;
 
 
@@ -3674,7 +3674,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** findTradeableItemId's answers, oldest dropped past 512 names. */
-	final Map<String, Integer> itemIdByName = synchronizedMap(capped(512, true));
+	Map<String, Integer> itemIdByName = synchronizedMap(capped(512, true));
 
 	// ---- Duplicates the game doesn't name (DuplicateInference) ----------------------------------
 	// Set only around the synthetic processLoot call below, on the client thread: it rides the loot fact to the site.
@@ -4124,7 +4124,7 @@ public class AnvilPlugin extends Plugin {
 	// 5 quiet ticks after a change, at most every 20s, only the containers that differ from the last push.
 	// Worn gear alone goes sooner (2 quiet ticks, at most every 4s) for the guide's "Your gear now".
 	static final Map<Integer, String> SHARED = Map.of(InventoryID.BANK, "bank", InventoryID.INV, "inventory", InventoryID.WORN, "equipment", InventoryID.LOOTING_BAG, "lootingBag");
-	final Map<String, JsonArray> itemsSeen = new ConcurrentHashMap<>(), itemsSent = new ConcurrentHashMap<>();
+	Map<String, JsonArray> itemsSeen = new ConcurrentHashMap<>(), itemsSent = new ConcurrentHashMap<>();
 	volatile boolean itemsDirty, wornDirty, wiping;
 	int itemsAt;
 	volatile long itemsNextAt, wornNextAt, bankNextAt;
@@ -4528,7 +4528,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	// The fight a competitive or gear-ruled tile judges (Encounter). Client thread only.
-	final Encounter enc = new Encounter();
+	Encounter enc = new Encounter();
 	boolean encDirty;
 	WorldPoint encAt;
 
@@ -4759,7 +4759,7 @@ public class AnvilPlugin extends Plugin {
 	// its cut once the party reaches the chest room — judged at the completion line, a 500 that
 	// missed its timer would still read 500. So a ToA tile with a level floor holds the run and
 	// judges it when the chest is looted, or on leaving the raid, or after HELD_RUN_MAX_MS, each
-	final List<IntConsumer> heldToaRuns = new ArrayList<>();
+	List<IntConsumer> heldToaRuns = new ArrayList<>();
 	long heldToaRunsSince;
 
 	/**
@@ -5506,14 +5506,14 @@ public class AnvilPlugin extends Plugin {
 	// seededBoards: the boards seeded so far. locallyShownTiles: tiles this client already showed a banner for via the
 	// player's own drop. Their completion is skipped here so the contributor doesn't see it twice; teammates still get
 	// the team banner.
-	final Set<Integer> notifiedCompletedTiles = new HashSet<>(), seededBoards = new HashSet<>(), locallyShownTiles = new HashSet<>();
+	Set<Integer> notifiedCompletedTiles = new HashSet<>(), seededBoards = new HashSet<>(), locallyShownTiles = new HashSet<>();
 	// When each tile was last confirmed done. A config built before that (a push merged onto the held
 	// config, a fetch already in flight) still lists it open; only a later absence means a removal.
-	final Map<Integer, Long> confirmedDoneAt = new HashMap<>();
+	Map<Integer, Long> confirmedDoneAt = new HashMap<>();
 
 	// Ladder missions board: mission tiles we've already alerted "new mission" for, and claim tiles
 	// we've already announced. Seeded on the first poll of an event (no backlog dump), cleared on change.
-	final Set<Integer> notifiedMissionTiles = new HashSet<>(), notifiedClaimTiles = new HashSet<>();
+	Set<Integer> notifiedMissionTiles = new HashSet<>(), notifiedClaimTiles = new HashSet<>();
 	Integer ladderBaselineEventId;
 
 	/** Forget which tiles were seen done, so the next poll silently absorbs whatever already is. */
@@ -5631,7 +5631,7 @@ public class AnvilPlugin extends Plugin {
 	 * "Tile complete" lines wait a moment: one kill's tiles come back from the facts reply and again
 	 * from the next poll, board by board. One line per player closes the run ("on N boards" past one).
 	 */
-	final Map<String, List<String>> doneSoon = new LinkedHashMap<>();
+	Map<String, List<String>> doneSoon = new LinkedHashMap<>();
 
 	void completeSoon(String who, List<String> lines) {
 		if (lines.isEmpty()) return;
@@ -5839,7 +5839,7 @@ public class AnvilPlugin extends Plugin {
 	 * new biggest hit, death. Sharing it froze the game for as long as the site took to answer,
 	 * most visibly right after a proof upload.
 	 */
-	final ReentrantLock configFetchLock = new ReentrantLock();
+	ReentrantLock configFetchLock = new ReentrantLock();
 
 	/** When a config fetch last FINISHED, success or not — so a failing site isn't asked again on every paint. */
 	volatile long lastConfigAttemptAt;
@@ -5855,7 +5855,7 @@ public class AnvilPlugin extends Plugin {
 	long chatPatternsFetchedAt;
 	OverridesResponse chatPatternsApplied;
 
-	final ChatFlair chatFlair = new ChatFlair();
+	ChatFlair chatFlair = new ChatFlair();
 	long chatFlairFetchedAt;
 	/** Socket deltas and jittered catch-ups (ChatFlairSync); HTTP on OkHttp's pool, never the client thread. */
 	final ChatFlairSync chatFlairSync = new ChatFlairSync(chatFlair, new ChatFlairSync.Source() {
@@ -5878,9 +5878,9 @@ public class AnvilPlugin extends Plugin {
 	static final Set<ChatMessageType> FLAIR_BROADCASTS = EnumSet.of(CLAN_CHAT, CLAN_MESSAGE, CLAN_GIM_CHAT, CLAN_GIM_MESSAGE, CLAN_GUEST_CHAT, CLAN_GUEST_MESSAGE,
 			BROADCAST, FRIENDSCHATNOTIFICATION, FRIENDNOTIFICATION, TRADEREQ, TRADE_SENT, TRADE, LOGINLOGOUTNOTIFICATION);
 	/** Client thread: keys (ChatFlair.key) of recent broadcasts that start with a Supporter's name. */
-	final Set<String> flairBroadcasts = newSetFromMap(capped(64, false));
+	Set<String> flairBroadcasts = newSetFromMap(capped(64, false));
 	/** Client thread: split-PM line texts already looked at (painted, or nothing to paint). */
-	final Set<String> splitPmSeen = new HashSet<>();
+	Set<String> splitPmSeen = new HashSet<>();
 
 	/** The list moved: repaint now, save a moment later (a burst is one write), off the client thread. */
 	void chatFlairChanged() {
@@ -6164,15 +6164,15 @@ public class AnvilPlugin extends Plugin {
 	 * frame with nothing new costs a handful of set lookups. Widget text only, like flairChatbox.
 	 */
 	// Client thread: the split-PM widgets of this frame and their layout, reused (no allocation per frame).
-	final List<Widget> pmLine = new ArrayList<>();
+	List<Widget> pmLine = new ArrayList<>();
 	int[] pmAx = new int[16], pmAy = new int[16], pmX = new int[16], pmW = new int[16], pmRecX = new int[16], pmRecW = new int[16];
 	boolean[] pmShown = new boolean[16];
 	/** Client thread: per split-PM widget, the {x, width} last set making room for a star. */
-	final Map<Widget, int[]> pmRoom = new WeakHashMap<>();
+	Map<Widget, int[]> pmRoom = new WeakHashMap<>();
 	/** Client thread: a painted split-PM sender's text, and the room its star needs. */
-	final Map<String, int[]> pmPainted = new HashMap<>();
+	Map<String, int[]> pmPainted = new HashMap<>();
 	/** Per moving PM widget: its tag-free source and the animated text currently installed. */
-	final Map<Widget, String[]> pmMoving = new WeakHashMap<>();
+	Map<Widget, String[]> pmMoving = new WeakHashMap<>();
 	long pmNameFrame = Long.MIN_VALUE;
 
 	/**
@@ -6385,7 +6385,7 @@ public class AnvilPlugin extends Plugin {
 		for (var k : f.getDynamicChildren()) k.revalidate();
 	}
 	/** Client thread: each FLAIR_LISTS list's first row when we last painted it. */
-	final Widget[] listSeen = new Widget[FLAIR_LISTS.length];
+	Widget[] listSeen = new Widget[FLAIR_LISTS.length];
 
 	Widget firstRow(int i) {
 		var list = client.getWidget(FLAIR_LISTS[i]);
@@ -6416,7 +6416,7 @@ public class AnvilPlugin extends Plugin {
 		int level;
 	}
 
-	final Map<Widget, Painted> clanTitleFlair = new WeakHashMap<>();
+	Map<Widget, Painted> clanTitleFlair = new WeakHashMap<>();
 	long clanTitleFrame = Long.MIN_VALUE;
 
 	/** Paint only the verified clan name in the channel headers (own and guest); the member count stays game-coloured. */
@@ -6523,7 +6523,7 @@ public class AnvilPlugin extends Plugin {
 
 
 	/** Only widgets in the explicitly allowed interfaces above; weak keys disappear with the UI. */
-	final Map<Widget, Painted> interfaceNameFlair = new WeakHashMap<>();
+	Map<Widget, Painted> interfaceNameFlair = new WeakHashMap<>();
 	long interfaceNameFrame = Long.MIN_VALUE;
 
 	void flairInterface(int rootId) {
@@ -6695,9 +6695,9 @@ public class AnvilPlugin extends Plugin {
 	static final int[] FLAIR_LISTS = {InterfaceID.ChatchannelCurrent.LIST, InterfaceID.ClansSidepanel.PLAYERLIST,
 			InterfaceID.ClansGuestSidepanel.PLAYERLIST, InterfaceID.Friends.LIST};
 	/** Per visible moving list row: its tag-free source and the animated text currently installed. */
-	final Map<Widget, String[]> nameListMoving = new WeakHashMap<>();
+	Map<Widget, String[]> nameListMoving = new WeakHashMap<>();
 	/** Every list row we painted, and the name the game wrote there. */
-	final Map<Widget, String> nameListPlain = new WeakHashMap<>();
+	Map<Widget, String> nameListPlain = new WeakHashMap<>();
 	long nameListFrame = Long.MIN_VALUE;
 
 	/**
@@ -7876,7 +7876,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** Item hunt drops: item id → {screenshot, the site's key for it, when}. Whichever lands second sends it. */
-	final Map<Integer, Object[]> huntShots = new HashMap<>();
+	Map<Integer, Object[]> huntShots = new HashMap<>();
 
 	/** Client thread: the next frame with this person's hidden chat left out, to {@code then} (on the draw thread). */
 	void shotThen(Consumer<BufferedImage> then) {
@@ -8588,7 +8588,7 @@ public class AnvilPlugin extends Plugin {
 	static class PendingPet {
 		final boolean duplicate;
 		/** When the pet line landed — the name is only looked for inside {@link #PET_NAME_WINDOW_MS}. */
-		final long at = now();
+		long at = now();
 		/** Captured on the client thread when the pet line arrives. */
 		final String rsn;
 		final String source;
@@ -8614,7 +8614,7 @@ public class AnvilPlugin extends Plugin {
 		Integer itemId;
 	}
 
-	final Object petLock = new Object();
+	Object petLock = new Object();
 	PendingPet pendingPet;
 	/**
 	 * How long the pet post waits for its collection-log line. Long enough to cover the unlock
@@ -9173,7 +9173,7 @@ public class AnvilPlugin extends Plugin {
 		else apiClient.postNotification("milestones", null, f, null, null);
 	}
 
-	final GrandExchangeOfferState[] geSlots = new GrandExchangeOfferState[8];
+	GrandExchangeOfferState[] geSlots = new GrandExchangeOfferState[8];
 
 	/** A finished Grand Exchange offer, when the player turned these on. A slot's first sighting is its baseline. */
 	@Subscribe
@@ -9313,7 +9313,7 @@ public class AnvilPlugin extends Plugin {
 	int shotMask;
 
 	/** Client thread: the chat rows hidden for screenshots still waiting for their frame, and how many wait. */
-	final Map<Widget, String> shotHidden = new HashMap<>();
+	Map<Widget, String> shotHidden = new HashMap<>();
 	int shotsPending;
 
 	/**
@@ -9408,7 +9408,7 @@ public class AnvilPlugin extends Plugin {
 	int chatStarIcon = -1;
 
 	/** Registered tenure icons by shape, colour and glint frame. */
-	final Map<String, Integer> tenureIcons = new HashMap<>();
+	Map<String, Integer> tenureIcons = new HashMap<>();
 
 	/**
 	 * The tenure icon in the name's own look. With a gradient it is coloured like one more letter in
@@ -9503,7 +9503,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** Per shape, glint and surface: the last tenure icon tag that had finished loading. */
-	final Map<String, String> tenureReady = new HashMap<>();
+	Map<String, String> tenureReady = new HashMap<>();
 
 	String chatStar() {
 		if (chatStarIcon < 0) {
@@ -9542,7 +9542,7 @@ public class AnvilPlugin extends Plugin {
 		chatFlairSync.sync();
 	}
 
-	final ArrayDeque<Long> feedShownAt = new ArrayDeque<>();
+	ArrayDeque<Long> feedShownAt = new ArrayDeque<>();
 	int feedHeld;
 	ScheduledFuture<?> feedHeldFlush;
 
@@ -9565,20 +9565,20 @@ public class AnvilPlugin extends Plugin {
 	// and reuses the oldest node for the next line (with a new id), so a node held here would later be
 	// some stranger's line wearing our icon.
 	/** Client thread: others' public/clan lines the game showed in the last 10 s, by relayKey: {id, seconds}. */
-	final Map<String, int[]> relaySeen = new HashMap<>();
+	Map<String, int[]> relaySeen = new HashMap<>();
 	/** Client thread: ids of lines the relay added, by relayKey: dropped if the game's own copy arrives later. */
-	final Map<String, Integer> relayNodes = capped(50, false);
+	Map<String, Integer> relayNodes = capped(50, false);
 	/** The chat types the relay reads, and its channel name for each. */
 	static final Map<ChatMessageType, String> RELAYED = Map.of(PUBLICCHAT, "public", MODCHAT, "public", CLAN_CHAT, "clan", CLAN_GUEST_CHAT, "guest", FRIENDSCHAT, "fc", PRIVATECHAT, "pm", PRIVATECHATOUT, "pm");
 
 	/** Client thread: we are adding a relayed line (its own ChatMessage must not count as the game's). */
 	boolean injecting;
 	/** Event chat lines printed in the chatbox, by their shown text: the board and channel to reply in. */
-	final Map<String, String> eventLines = capped(50, false);
+	Map<String, String> eventLines = capped(50, false);
 	static final Pattern LEVEL = Pattern.compile("\\s*\\(level.*$");
 
 	/** Characters beside us (our world, clan, friends chat) with Anvil chat on, as the site names them. */
-	final Set<String> relayHere = ConcurrentHashMap.newKeySet();
+	Set<String> relayHere = ConcurrentHashMap.newKeySet();
 	/** Where the chatbox event chat input may post, in its key's order; null until fetched. */
 	volatile JsonArray chatChans;
 	volatile boolean chatOne = true;
@@ -9654,7 +9654,7 @@ public class AnvilPlugin extends Plugin {
 	String pmModeSent = "";
 
 	/** Names we asked the relay about, and when (ms): once every 10s each at most. */
-	final Map<String, Long> relayAsked = capped(200, false);
+	Map<String, Long> relayAsked = capped(200, false);
 
 	/** Whether a player of that name is in our group ironman group (the game lists them to us). */
 	boolean inGroup(String name) {
@@ -9713,7 +9713,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** Client thread: game lines the relay also brought; their name gets the icon as the chatbox is built. */
-	final Map<Integer, String> relayMarked = capped(100, false);
+	Map<Integer, String> relayMarked = capped(100, false);
 
 	/** Mark a line for the Anvil icon after its name, and {@code icon} (an account type) before it. */
 	void relayMark(MessageNode n, String icon) {
@@ -9888,7 +9888,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** Client thread: event chat lines in the chatbox, as {tag, name, message, channel}, recoloured with the chatbox. */
-	final Map<Integer, String[]> eventNodes = capped(50, false);
+	Map<Integer, String[]> eventNodes = capped(50, false);
 	/** Tag, Team, All, Announcements: on the opaque chatbox, then the transparent one. */
 	static final String[][] EVENT_COLS = {{"b04e00", "0a6b0a", "00666e", "7a4800"}, {"ff9b30", "72e872", "3ddbe0", "ffc34d"}};
 
