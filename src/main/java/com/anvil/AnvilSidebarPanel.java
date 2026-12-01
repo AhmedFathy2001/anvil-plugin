@@ -282,7 +282,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		bg(accountRowPanel, DARKER_GRAY_COLOR);
 		pad(accountRowPanel, 6, 8, 6, 8);
 		accountLine.setLayout(new BoxLayout(accountLine, BoxLayout.X_AXIS));
-		accountLine.setOpaque(false);
+		bare(accountLine);
 		accountLine.add(accountLabel);
 		accountRowPanel.add(accountLine, CENTER);
 		accountRowPanel.add(accountActions, EAST);
@@ -1441,8 +1441,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		var empty = new PluginErrorPanel();
 		empty.setContent("Can't show your clan here", msg("panelUnreachable"));
 		renderSettings();
-		var stack = column();
-		stack.setOpaque(false);
+		var stack = bare(column());
 		// One alignment for both: the error panel centres itself (0.5) and the cards sit left (0), and a
 		// column of mixed alignments pushed the cards half off the right edge.
 		empty.setAlignmentX(0f);
@@ -1528,8 +1527,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		swatch.setBorder(createLineBorder(on
 			? PROGRESS_COMPLETE_COLOR : WIDGET_BORDER));
 		// Centre the 8px square against the text line rather than stretching it down the row.
-		var swatchBox = new JPanel(new GridBagLayout());
-		swatchBox.setOpaque(false);
+		var swatchBox = bare(new JPanel(new GridBagLayout()));
 		swatchBox.setPreferredSize(new Dimension(CLIP_TEXT_INSET - 6, 12));
 		swatchBox.add(swatch);
 
@@ -1578,8 +1576,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		// The requirements the button checks — session age, position — shown live, so a player can
 		// see each one go green instead of finding out from a refusal in chat. Ticks every second
 		// while the card is on screen, on the panel's own second tick; dropped once the card is replaced.
-		var checks = column();
-		checks.setOpaque(false);
+		var checks = bare(column());
 		renderStartProofChecks(checks, proof);
 		if (checks.getComponentCount() > 0) {
 			addAll(card, gap(4), checks);
@@ -1711,7 +1708,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		pad(b, 5, 10, 5, 10);
 		// A raised row, like the site's: a rounded fill and no outline, painted once for every button.
 		b.setContentAreaFilled(false);
-		b.setOpaque(false);
+		bare(b);
 		b.setUI(new BasicButtonUI() {
 			public void paint(Graphics g, JComponent c) {
 				var g2 = smooth(g);

@@ -101,7 +101,7 @@ class UiView extends JPanel {
 	static final Map<String, String> TABS = new HashMap<>();
 	static final int WRAP_PT = 170;
 	static final String OFFLINE = "Couldn't reach Anvil — try again in a moment.";
-	static final Color DONE_DOT = new Color(0x6fdc6f);
+	static final Color DONE_DOT = new Color(0x6fdc6f), RAISED = new Color(0x3a3a3a), INK = new Color(0x1e1e1e), RAISED_HOVER = new Color(0x474747);
 
 	Host host;
 	ItemManager items;
@@ -129,9 +129,8 @@ class UiView extends JPanel {
 	 */
 	Map<String, String> openPanes = new HashMap<>();
 	/** Countdowns on screen, run once a second while there are any. */
-	List<Runnable> tickers = new ArrayList<>();
-	/** The counts on screen that move without asking the site again ({@code live}), see {@link #tickLive}. */
-	List<Runnable> lives = new ArrayList<>();
+	/** lives: the counts on screen that move without asking the site again ({@code live}), see {@link #tickLive}. */
+	List<Runnable> tickers = new ArrayList<>(), lives = new ArrayList<>();
 	Timer ticker = new Timer(1000, e -> tickers.forEach(Runnable::run));
 	/** Live lists on screen (node {@code feed}): push rows find them by id, see {@link #feedPush}. */
 	List<FeedList> feeds = new ArrayList<>();
@@ -156,18 +155,15 @@ class UiView extends JPanel {
 	JComponent lastClicked;
 	/** Where each nav pane was scrolled to ("slot:pane"), kept across redraws. */
 	Map<String, Integer> scrolls = new HashMap<>();
-	static final Color RAISED = new Color(0x3a3a3a);
-	static final Color INK = new Color(0x1e1e1e);
-	static final Color RAISED_HOVER = new Color(0x474747);
 
-	UiView(Host host, ItemManager items, SpriteManager sprites, SkillIconManager skills) {
+	UiView(Host h, ItemManager i, SpriteManager s, SkillIconManager k) {
 		super(new BorderLayout());
 		setBackground(DARK_GRAY_COLOR);
 		setAlignmentX(LEFT_ALIGNMENT);
-		this.host = host;
-		this.items = items;
-		this.sprites = sprites;
-		this.skills = skills;
+		host = h;
+		items = i;
+		sprites = s;
+		skills = k;
 	}
 
 	/** Fetch a view and show it in place of everything; {@code waiting} shows meanwhile. */
@@ -596,9 +592,7 @@ class UiView extends JPanel {
 		var fill = card || "card".equals(bg) ? DARKER_GRAY_COLOR
 			: "raised".equals(bg) ? RAISED : "panel".equals(bg) ? DARK_GRAY_COLOR : teamColor(bg, null);
 		if (fill == null && edge == null && !n.has("on")) {
-			var p = new JPanel(layout);
-			p.setOpaque(false);
-			return p;
+			return bare(new JPanel(layout));
 		}
 		return new Round(layout, card ? num(n, "rad", 6) : 4, fill, edge,
 			"raised".equals(bg) ? RAISED_HOVER : fill == DARKER_GRAY_COLOR ? new Color(0x262626) : null);
@@ -789,7 +783,7 @@ class UiView extends JPanel {
 				body.setBounds(0, bannerH - up, getWidth(), getHeight() - bannerH + up);
 			}
 		};
-		card.setOpaque(false);
+		bare(card);
 		card.add(body); // first = painted last, over the strip
 		card.add(strip);
 		return capH(card);
@@ -798,8 +792,7 @@ class UiView extends JPanel {
 	/** A site picture: it takes no room until a valid image has decoded. */
 	JComponent img(JsonObject n) {
 		int w = max(1, min(240, num(n, "w", 64))), h = max(1, min(240, num(n, "h", 40)));
-		var l = new JLabel("", JLabel.CENTER);
-		l.setOpaque(false);
+		var l = bare(new JLabel("", JLabel.CENTER));
 		bg(l, DARKER_GRAY_COLOR);
 		var empty = new Dimension(0, 0);
 		sizeTo(l, empty);
@@ -980,7 +973,7 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		bar.setOpaque(false);
+		bare(bar);
 		bar.setPreferredSize(new Dimension(0, h));
 		return capH(bar);
 	}
@@ -1029,7 +1022,7 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		gutter.setOpaque(false);
+		bare(gutter);
 		gutter.setPreferredSize(new Dimension(18, 18));
 		var body = Ui.row(0);
 		pad(body, 0, 0, line != null ? 8 : 0, 0);
@@ -1114,8 +1107,7 @@ class UiView extends JPanel {
 	}
 
 	JComponent fold(JsonObject n) {
-		var wrap = column();
-		wrap.setOpaque(false);
+		var wrap = bare(column());
 		var head = Ui.row(5);
 		head.add(node(n.getAsJsonObject("head")), CENTER);
 		var chevron = new ClipLabel();
@@ -1141,8 +1133,7 @@ class UiView extends JPanel {
 	 * by its {@code k}, else its own text; a {@code q} row shows only while something is typed.
 	 */
 	JComponent filter(JsonObject n) {
-		var wrap = column();
-		wrap.setOpaque(false);
+		var wrap = bare(column());
 		var none = small(str(n, "none"), MUTED);
 		var more = small(str(n, "more"), MUTED);
 		int max = num(n, "max", Integer.MAX_VALUE);
@@ -1150,8 +1141,7 @@ class UiView extends JPanel {
 		String[] query = {""};
 		int[] shown = {0};
 
-		var lists = column();
-		lists.setOpaque(false);
+		var lists = bare(column());
 		for (var e : all(n, "c")) {
 			var list = e.getAsJsonObject();
 			var box = node(list);
@@ -1179,8 +1169,7 @@ class UiView extends JPanel {
 		var xs = arr(n, "x");
 		var xt = obj(n, "xt");
 		if (xs != null && xt != null) {
-			var box = column();
-			box.setOpaque(false);
+			var box = bare(column());
 			var built = new HashMap<Integer, JComponent>();
 			refills.add(() -> {
 				box.removeAll();
@@ -1223,7 +1212,7 @@ class UiView extends JPanel {
 	static JScrollPane scrollBox(JComponent view, int h) {
 		var sp = new JScrollPane(view, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 		sp.setBorder(createEmptyBorder());
-		sp.setOpaque(false);
+		bare(sp);
 		sp.getViewport().setOpaque(false);
 		sp.getVerticalScrollBar().setUnitIncrement(16);
 		SlimScrollBarUI.applyTo(sp);
@@ -1398,7 +1387,7 @@ class UiView extends JPanel {
 			case "check":
 				var check = new JCheckBox(plainText(str(n, "label")), "1".equals(value));
 				check.setFont(SMALL);
-				check.setOpaque(false);
+				bare(check);
 				inputs.put(name, () -> check.isSelected() ? "1" : "");
 				return check;
 			default:

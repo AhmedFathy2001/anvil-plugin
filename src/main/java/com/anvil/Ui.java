@@ -164,22 +164,23 @@ class Ui {
 
 	/** A {@link #column} as a card: the darker surface with an 8px inset. */
 	static JPanel block() {
-		var p = column();
-		p.setBackground(DARKER_GRAY_COLOR);
-		p.setBorder(createEmptyBorder(8, 8, 8, 8));
-		return p;
+		return pad(bg(column(), DARKER_GRAY_COLOR), 8, 8, 8, 8);
 	}
 
 	/** A transparent, left-aligned BorderLayout row with {@code hgap} between its parts. */
 	static JPanel row(int hgap) {
-		var p = new JPanel(new BorderLayout(hgap, 0));
-		p.setOpaque(false);
-		return left(p);
+		return left(bare(new JPanel(new BorderLayout(hgap, 0))));
 	}
 
 	/** {@code c} with an empty border of these insets. */
 	static <T extends JComponent> T pad(T c, int t, int l, int b, int r) {
 		c.setBorder(createEmptyBorder(t, l, b, r));
+		return c;
+	}
+
+	/** {@code c}, not opaque. */
+	static <T extends JComponent> T bare(T c) {
+		c.setOpaque(false);
 		return c;
 	}
 
