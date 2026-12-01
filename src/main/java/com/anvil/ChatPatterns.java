@@ -30,11 +30,8 @@ class ChatPatterns {
 	static class Entry {
 		String key;
 		// The catalog's "description" and "types" are for people reading it; nothing here reads them.
-		String input;
-		String match;
-		String regex;
-		List<String> groups;
-		List<String> flags;
+		String input, match, regex;
+		List<String> groups, flags;
 		/** Cheap substring the DEFAULT line always carries — checked before the regex runs. */
 		String hint;
 		List<Sample> samples;
@@ -47,8 +44,7 @@ class ChatPatterns {
 
 	/** One site override. A null regex means "use the default". */
 	static class SiteOverride {
-		String key;
-		String regex;
+		String key, regex;
 		/** Optional literal the new wording always carries — the pre-filter for this override. */
 		String hint;
 	}

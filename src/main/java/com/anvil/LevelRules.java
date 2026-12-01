@@ -10,16 +10,12 @@ import lombok.*;
 @AllArgsConstructor
 public class LevelRules {
 	boolean ninetyNines;
-	int skillStep;
-	int skillFrom;
-	int totalStep;
-	int totalFrom;
+	int skillStep, skillFrom, totalStep, totalFrom;
 	boolean maxTotal;
 
 	@AllArgsConstructor
 	static class Sets {
-		LevelRules clan;
-		LevelRules personal;
+		LevelRules clan, personal;
 
 		Sets() {
 		}

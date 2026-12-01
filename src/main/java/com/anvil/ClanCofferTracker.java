@@ -25,8 +25,7 @@ class ClanCofferTracker {
 		final boolean actorConfirmed;
 	}
 
-	Integer lastBalance;
-	Integer candidate;
+	Integer lastBalance, candidate;
 	Kind recentSelfAction;
 	long recentSelfActionAt;
 

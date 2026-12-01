@@ -832,8 +832,7 @@ class FeedList extends JPanel {
 		Map<String, List<String>> wraps = new HashMap<>();
 		int wrapWidth = -1;
 		JsonObject r;
-		boolean grouped;
-		boolean mine;
+		boolean grouped, mine;
 		List<String> lines = List.of();
 		int height;
 

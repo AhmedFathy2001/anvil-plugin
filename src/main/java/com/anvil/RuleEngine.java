@@ -36,8 +36,7 @@ class RuleEngine {
 	static class Rule {
 		int t;
 		String label;
-		long have;
-		long of;
+		long have, of;
 		List<String> src;
 	}
 
@@ -50,8 +49,7 @@ class RuleEngine {
 
 	static class KillRule extends Rule {
 		String unit;
-		boolean quiet;
-		boolean coop;
+		boolean quiet, coop;
 	}
 
 	static class ValueRule extends Rule {
@@ -78,10 +76,8 @@ class RuleEngine {
 		/** The event's value must be at most this (null = no cap) and at least {@code min}. */
 		Long max;
 		long min;
-		int party;
-		int lvl;
-		boolean team;
-		boolean coop;
+		int party, lvl;
+		boolean team, coop;
 		Set<Integer> need;
 		String say;
 		/** Judged on the site only: never counted or said here (raid tiles: {@link #raid}). */
@@ -101,8 +97,7 @@ class RuleEngine {
 	static class Out {
 		List<String> say = new ArrayList<>();
 		List<JsonObject> facts = new ArrayList<>();
-		boolean shot;
-		boolean coop;
+		boolean shot, coop;
 		/** A gain was held for its tile's batch: flushGains sends it. */
 		boolean held;
 		/** A stat tile reached its goal: the stat push goes now. */
@@ -203,8 +198,7 @@ class RuleEngine {
 			unverified.forEach(u::add);
 			f.add("unv", u);
 		}
-		if (inferred != null) f.addProperty("inf", inferred);
-		out.facts.add(f);
+		out.facts.add(put(f, "inf", inferred));
 		return out;
 	}
 
@@ -255,9 +249,7 @@ class RuleEngine {
 		out.shot = true;
 		var f = fact("loot", source, kind);
 		f.add("items", sent);
-		if (party != null) f.addProperty("party", party);
-		if (inferred != null) f.addProperty("inf", inferred);
-		out.facts.add(put(f, kv));
+		out.facts.add(put(put(f, "party", party, "inf", inferred), kv));
 		return out;
 	}
 
@@ -423,10 +415,7 @@ class RuleEngine {
 
 	/** A `tile` fact: the tile, the amount, and extras in pairs (a null value is left out). */
 	static JsonObject tile(int id, long n, Object... kv) {
-		var f = fact("tile");
-		f.addProperty("t", id);
-		f.addProperty("n", n);
-		return put(f, kv);
+		return put(put(fact("tile"), "t", id, "n", n), kv);
 	}
 
 	static JsonObject put(JsonObject f, Object... kv) {
@@ -547,9 +536,7 @@ class RuleEngine {
 	}
 
 	static JsonObject fact(String k) {
-		var f = new JsonObject();
-		f.addProperty("k", k);
-		return f;
+		return put(new JsonObject(), "k", k);
 	}
 
 	static JsonObject fact(String k, String source, String kind) {

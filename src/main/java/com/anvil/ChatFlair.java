@@ -36,14 +36,11 @@ class ChatFlair {
 		/** Tenure chat shape, 1-6 (Apprentice … Legend, tenure.png); drawn instead of {@code s}, any tier. */
 		Integer t;
 		/** The owner's own look for dark surfaces / light (parchment) ones: drawn as-is, never adapted. */
-		Surface d;
-		Surface l;
+		Surface d, l;
 		// Derived once per wire style. Entries are immutable after adoption and shared by every name
 		// wearing the same look; transient keeps these client-only caches off Gson's wire format.
-		transient String darkColor;
-		transient String opaqueColor;
-		transient List<String> darkGradient;
-		transient List<String> opaqueGradient;
+		transient String darkColor, opaqueColor;
+		transient List<String> darkGradient, opaqueGradient;
 
 		/** A Patron: the star. */
 		boolean patron() {

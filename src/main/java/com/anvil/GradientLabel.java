@@ -77,8 +77,7 @@ class GradientLabel extends JLabel {
 	boolean moving;
 
 	// The label as Swing draws it, plus a same-size buffer each frame is composed in.
-	BufferedImage base;
-	BufferedImage frame;
+	BufferedImage base, frame;
 	/** The supporter star takes the gradient too; any other icon keeps its colours. */
 	boolean tintIcon;
 	/** What the gradient fills: the text, or the text and the star. */
