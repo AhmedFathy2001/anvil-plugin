@@ -8101,11 +8101,8 @@ public class AnvilPlugin extends Plugin {
 				var me = k != null && k.equals(str(c, "key"));
 				// An automatic clip says what it's clipping (the hotkey already said "clipping...").
 				var what = str(c, "label");
-				if (!me && t != null && what != null) {
-					tell("Clipping: " + what);
-					// Shown now, before the save, so the popup is in the clip like the game's own.
-					if (config.selfTileBanner() && clogBanner.show("Anvil Clips", "Clipped!", what)) playBannerSound();
-				}
+				// A chat line only: a popup here read as a tile.
+				if (!me && t != null && what != null) tell("Clipping: " + what);
 				mine |= me;
 				// RuneLite's shared scheduler, not ours: the save is one socket message and must land on time,
 				// never queued behind a slow upload (the buffer only holds the last 20 seconds).
