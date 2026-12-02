@@ -2508,6 +2508,7 @@ public class AnvilPlugin extends Plugin {
 			// Chat line ids start over with the session, so an old mark would land on a stranger's line.
 			relayMarked.clear();
 			relaySeen.clear();
+			relayHeld.clear();
 			relayNodes.clear();
 		}
 		// SESSION CLOCK for the starting shot (StartProofRules). Only the login screen starts a new
@@ -7021,7 +7022,10 @@ public class AnvilPlugin extends Plugin {
 			// Presence (relay sockets only): who else beside us has the relay on.
 			case "here":
 				for (var n : m.getAsJsonArray("n")) relayHere.add(n.getAsString());
-				clientThread.invoke(this::relayMenuRefresh);
+				clientThread.invoke(() -> {
+					relayMenuRefresh();
+					relayFlush();
+				});
 				return;
 			case "gone":
 				var gone = m.get("n").getAsString();
@@ -9760,6 +9764,20 @@ public class AnvilPlugin extends Plugin {
 	/** The private chat setting last told to the relay ("" after a reconnect: tell it again). */
 	String pmModeSent = "";
 
+	/** Client thread: PMs sent to someone not yet known as connected ({name, text, node, ms}), held for the answer. */
+	List<Object[]> relayHeld = new ArrayList<>();
+
+	/** Client thread: held PMs whose recipient is now connected go out; any older than 10s are dropped. */
+	void relayFlush() {
+		relayHeld.removeIf(h -> {
+			var name = (String) h[0];
+			if (now() - (long) h[3] > 10_000) return true;
+			if (!relayConnected(name)) return false;
+			if (relaySay("pm", (String) h[1], name)) relayMark((MessageNode) h[2], "");
+			return true;
+		});
+	}
+
 	/** Names we asked the relay about, and when (ms): once every 10s each at most. */
 	Map<String, Long> relayAsked = capped(200, false);
 
@@ -9800,10 +9818,17 @@ public class AnvilPlugin extends Plugin {
 		var out = ct == PRIVATECHATOUT;
 		// Our own line (a PM we sent names its recipient instead).
 		if (out || standardize(name).equals(standardize(String.valueOf(ownName())))) {
-			// A PM only to someone the relay says is connected: otherwise nothing leaves the client.
-			if ((!out || relayConnected(name)) && relaySay(c, text, out ? name : null)) relayMark(e.getMessageNode(), "");
+			// A PM only to someone the relay says is connected: otherwise nothing leaves the client. Not known
+			// yet (no right-click asked): ask now and hold the line until the answer, 10s at most.
+			if (out && !relayConnected(name)) {
+				relayWho(List.of(name));
+				relayFlush(); // drops any gone stale, so the list stays short
+				relayHeld.add(new Object[]{name, text, e.getMessageNode(), now()});
+			} else if (relaySay(c, text, out ? name : null)) relayMark(e.getMessageNode(), "");
 			return;
 		}
+		// A PM from someone not known as connected: ask, so the reply relays without a right-click first.
+		if (ct == PRIVATECHAT && !relayConnected(name)) relayWho(List.of(name));
 		var key = c + relayKey(name, text);
 		var id = relayNodes.remove(key);
 		var ours = id == null ? null : client.getMessages().get(id);
