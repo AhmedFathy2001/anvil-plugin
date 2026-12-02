@@ -3856,6 +3856,7 @@ public class AnvilPlugin extends Plugin {
 		o.hunted.forEach(itemId -> shotThen(img -> later(() -> onCleanFrame(clean -> huntJpeg(itemId, composeDualProof(img, clean))), 1_200)));
 		for (var f : o.facts) {
 			encTag(f);
+			toaTag(f);
 			if (o.shot && f.has("t")) noteLocalProgress(f.get("t").getAsInt()); // "Active now": this account credited this tile
 			queueFact(f, o.shot, coop);
 		}
@@ -4725,6 +4726,25 @@ public class AnvilPlugin extends Plugin {
 		}
 	}
 
+	/**
+	 * Inside ToA, when a tile judges invocations: every kill, drop and clear carries the invocations last
+	 * seen, the level the tab showed and the level entered at (in its fight, lib/toaInvocations on the
+	 * site), and a kill the level now, so a failed timer shows.
+	 */
+	void toaTag(JsonObject f) {
+		if (toaEntryLvl <= 0 || !toaInvosWanted()) return;
+		var k = f.has("k") ? f.get("k").getAsString() : "";
+		if (!"kill".equals(k) && !"loot".equals(k) && !"raid".equals(k) && !"tile".equals(k)) return;
+		var j = f.has("enc") ? f.getAsJsonObject("enc") : new JsonObject();
+		if (toaInvos != null) {
+			j.add("i", toaInvos);
+			j.addProperty("il", toaInvoLvl);
+		}
+		j.addProperty("l0", toaEntryLvl);
+		f.add("enc", j);
+		if ("kill".equals(k) && !f.has("lvl")) f.addProperty("lvl", raidLevelNow());
+	}
+
 	/** A kill or a clear carries the fight; a kill inside a raid leaves the raid's fight running. */
 	void encTag(JsonObject f) {
 		var k = f.has("k") ? f.get("k").getAsString() : "";
@@ -4732,14 +4752,7 @@ public class AnvilPlugin extends Plugin {
 		var j = enc.json(now());
 		// A CoX clear: its rooms, as RuneLite's own Chambers of Xeric plugin scouted them.
 		if (j != null && coxRooms != null && "raid".equals(k) && f.get("key").getAsString().toLowerCase().contains("chambers")) j.add("r", coxRooms);
-		// Inside ToA: the invocations last seen, the level the tab showed, and the level entered at (lib/toaInvocations on the site).
-		if (j != null && toaEntryLvl > 0) {
-			if (toaInvos != null) {
-				j.add("i", toaInvos);
-				j.addProperty("il", toaInvoLvl);
-			}
-			j.addProperty("l0", toaEntryLvl);
-		}
+
 		if (j != null) f.add("enc", j);
 		if (!("kill".equals(k) && lastRaidPartySize > 0)) enc.end(now());
 	}
