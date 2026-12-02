@@ -234,10 +234,9 @@ class NotifyOutbox {
 				synchronized (this) {
 					var next = now + RetryPolicy.backoffMs(++it.attempts, FIRST_RETRY_MS, MAX_RETRY_MS, random());
 					for (var x : due.subList(i, due.size())) x.nextAttemptAt = max(x.nextAttemptAt, next);
-				}
-				var d = dir;
-				if (d != null) {
-					try {
+					// Only while still queued: a sign-out's clear() meanwhile must not get its file back.
+					var d = dir;
+					if (d != null && items.contains(it)) try {
 						writeAtomic(d.joinSegment(it.id + ".json"), gson.toJson(it));
 					} catch (Exception e) {
 					}

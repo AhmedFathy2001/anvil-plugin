@@ -97,8 +97,8 @@ class UiView extends JPanel {
 	}
 
 	/** Toggle faces and section choices outlive a redraw (and the card), like the old virtual-levels switch. */
-	static final Map<String, Boolean> FLIPS = new HashMap<>();
-	static final Map<String, String> TABS = new HashMap<>();
+	static final Map<String, Boolean> FLIPS = BingoApiClient.capped(200, true);
+	static final Map<String, String> TABS = BingoApiClient.capped(200, true);
 	static final int WRAP_PT = 170;
 	static final String OFFLINE = "Couldn't reach Anvil — try again in a moment.";
 	static final Color DONE_DOT = new Color(0x6fdc6f), RAISED = new Color(0x3a3a3a), INK = new Color(0x1e1e1e), RAISED_HOVER = new Color(0x474747);
@@ -131,6 +131,8 @@ class UiView extends JPanel {
 	/** Countdowns on screen, run once a second while there are any. */
 	/** lives: the counts on screen that move without asking the site again ({@code live}), see {@link #tickLive}. */
 	List<Runnable> tickers = new ArrayList<>(), lives = new ArrayList<>();
+	/** One-shot timers of what's drawn (a due refresh, a search pause): stopped with it, never firing at a gone node. */
+	List<Timer> shots = new ArrayList<>();
 	Timer ticker = new Timer(1000, e -> tickers.forEach(Runnable::run));
 	/** Live lists on screen (node {@code feed}): push rows find them by id, see {@link #feedPush}. */
 	List<FeedList> feeds = new ArrayList<>();
@@ -223,6 +225,7 @@ class UiView extends JPanel {
 		toggles.clear();
 		inputs.clear();
 		tickers.clear();
+		stopShots();
 		lives.clear();
 		// The slots are gone, so whatever they were waiting for is too.
 		for (var m : List.of(drawn, seq, lastLoads)) m.keySet().removeIf(k -> !"null".equals(k));
@@ -257,6 +260,24 @@ class UiView extends JPanel {
 				f.remove(ids);
 			} else if ("rowsreact".equals(t)) f.reaction(m);
 		}
+	}
+
+	/** Off screen (or the plugin stopped): no countdown ticks unseen, no one-shot fires. */
+	void stop() {
+		ticker.stop();
+		stopShots();
+	}
+
+	void stopShots() {
+		shots.forEach(Timer::stop);
+		shots.clear();
+	}
+
+	Timer shot(int ms, Runnable r) {
+		var t = new Timer(ms, e -> r.run());
+		t.setRepeats(false);
+		shots.add(t);
+		return t;
 	}
 
 	int bump(String place) {
@@ -1237,8 +1258,7 @@ class UiView extends JPanel {
 		inputs.put(name, () -> field.getText().trim());
 		var on = obj(n, "on");
 		if (on != null) {
-			var pause = new Timer(350, e -> fire(on));
-			pause.setRepeats(false);
+			var pause = shot(350, () -> fire(on));
 			onEdit(field, pause::restart);
 			field.addActionListener(e -> {
 				pause.stop();
@@ -1384,7 +1404,7 @@ class UiView extends JPanel {
 			var secs = max(0, (at - now()) / 1000);
 			if (armed[0] && secs == 0) {
 				armed[0] = false;
-				once(3_000 /* DUE_REFRESH_MS */, e -> refresh(true));
+				shot(3_000 /* DUE_REFRESH_MS */, () -> refresh(true)).start();
 			}
 			// Past a day, "4d 4h" — "100:15:48" reads as a clock, not as four days.
 			var h = secs / 3600;

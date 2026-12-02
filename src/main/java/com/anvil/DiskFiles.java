@@ -47,7 +47,8 @@ class DiskFiles {
 		}
 	}
 
-	static void writeAtomic(Filepath target, byte[] data) throws IOException {
+	// synchronized: one temp name per target, so two writers at once would share it.
+	static synchronized void writeAtomic(Filepath target, byte[] data) throws IOException {
 		OffThread.check("disk write");
 		var tmp = target.getParent().joinSegment(target.getFileName() + ".tmp");
 		tmp.write(data);

@@ -93,7 +93,15 @@ class PushSocket extends WebSocketListener {
 		// A blocking HTTP call: on OkHttp's pool, not the one executor thread every push and flush shares
 		// (a hung site would stall all of it for the read timeout, on every retry).
 		try {
-			api.interactiveExecutor().execute(() -> withTicket(s, api.fetchPushTicket(feed, true, relay, fc)));
+			api.interactiveExecutor().execute(() -> {
+				BingoApiClient.PushTicket t = null;
+				try {
+					t = api.fetchPushTicket(feed, true, relay, fc);
+				} catch (RuntimeException e) {
+					// treated as no ticket: the retry below, not a channel down until the next scope change
+				}
+				withTicket(s, t);
+			});
 		} catch (RejectedExecutionException e) {
 			// shutting down
 		}
@@ -107,7 +115,11 @@ class PushSocket extends WebSocketListener {
 				retryIn(backoff());
 				return;
 			}
-			socket = api.openPush(ticket, this);
+			try {
+				socket = api.openPush(ticket, this);
+			} catch (RuntimeException e) {
+				retryIn(backoff());
+			}
 		}
 	}
 
@@ -129,6 +141,7 @@ class PushSocket extends WebSocketListener {
 			// Connected; the site sends our team's view straight after.
 			synchronized (this) {
 				failures = 0;
+				helloAt = System.currentTimeMillis();
 			}
 			live = true;
 			relayOk = m.has("relay");
@@ -151,7 +164,8 @@ class PushSocket extends WebSocketListener {
 		dropped(ws, false);
 	}
 
-	long warnedAt;
+	volatile long warnedAt;
+	long helloAt;
 
 	/** Call with the monitor held. */
 	long backoff() {
@@ -163,6 +177,7 @@ class PushSocket extends WebSocketListener {
 		socket = null;
 		live = false;
 		// An expired ticket reconnects at once, the first time; a site that keeps saying so gets the backoff.
-		retryIn(ticketExpired && failures++ == 0 ? 0 : backoff());
+		// Only a socket that stayed up a while: a site closing each one at once would otherwise loop hot.
+		retryIn(ticketExpired && failures++ == 0 && System.currentTimeMillis() - helloAt > 60_000 ? 0 : backoff());
 	}
 }

@@ -842,7 +842,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		onScreen = false;
 		plug(p -> p.feedOnScreen(false));
 		autoRefresh.stop();
-		for (var v : views) v.ticker.stop(); // no countdowns tick unseen
+		for (var v : views) v.stop(); // no countdowns tick unseen
 		startProofTimer.stop();
 	}
 

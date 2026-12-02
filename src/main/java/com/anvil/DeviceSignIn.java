@@ -5,6 +5,7 @@ import static com.anvil.AnvilPlugin.empty;
 import lombok.*;
 import java.net.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
 import java.util.function.*;
 import lombok.extern.slf4j.*;
 import net.runelite.client.util.*;
@@ -60,7 +61,11 @@ public class DeviceSignIn {
 	 * {@code done} the terminal {@link Result}. Both called on the executor thread. */
 	void run(Consumer<String> status, Consumer<Result> done) {
 		this.status = status;
-		this.done = done;
+		// Once only: a done that throws lands in schedule's catch, which would call it again.
+		var fired = new AtomicBoolean();
+		this.done = r -> {
+			if (fired.compareAndSet(false, true)) done.accept(r);
+		};
 		// The first step runs on the executor too — authStart is network I/O, keep it off the EDT.
 		schedule(this::start, 0);
 	}

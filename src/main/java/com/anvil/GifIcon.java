@@ -71,6 +71,12 @@ class GifIcon implements Icon {
 		g.drawImage(frames[shown], x, y, null);
 	}
 
+	/** EDT, plugin stopping: no frames tick for pictures nothing will show (a repaint starts it again). */
+	static void stopAll() {
+		LIVE.clear();
+		TICK.stop();
+	}
+
 	/** EDT: advance every icon some showing label holds, while the client window is in front. */
 	static void tick() {
 		var now = AnvilPlugin.now();

@@ -108,7 +108,9 @@ public class PendingSubmissionStore {
 		for (var f : listFiles(dir(), n -> n.endsWith(".json"))) {
 			var sub = readJson(gson, f, PendingSubmission.class);
 			if (sub == null) {
-				log.warn("Failed to read pending submission {}", f.getFileName());
+				// Written atomically, so unreadable means corrupt for good: gone, not re-warned every load forever.
+				log.warn("Dropping unreadable pending submission {}", f.getFileName());
+				DiskFiles.deleteQuietly(f);
 				continue;
 			}
 			if (sub.timestamp > 0 && (now - sub.timestamp) > MAX_AGE_MS) {

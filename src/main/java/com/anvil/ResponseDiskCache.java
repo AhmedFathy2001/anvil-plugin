@@ -51,7 +51,7 @@ class ResponseDiskCache {
 	 * deleted (signing out, or a different account signing in), else null. Memory only — the caller
 	 * deletes off the client thread.
 	 */
-	String switchAccount(String token) {
+	synchronized String switchAccount(String token) {
 		var next = fingerprint(token);
 		var prev = account;
 		if (next.equals(prev)) return null;
@@ -83,10 +83,15 @@ class ResponseDiskCache {
 		if (marker.equals(written.get(kind))) return;
 		var f = file(kind, acct);
 		if (f == null) return;
-		try {
-			writeAtomic(f, gson.toJson(new Entry(url, etag, body, rsn, AnvilPlugin.now())));
-			written.put(kind, marker);
-		} catch (Exception ex) {
+		var json = gson.toJson(new Entry(url, etag, body, rsn, AnvilPlugin.now()));
+		// With the switch's lock: an account switched away mid-fetch doesn't get its file back after deletion.
+		synchronized (this) {
+			if (!Objects.equals(acct, account)) return;
+			try {
+				writeAtomic(f, json);
+				written.put(kind, marker);
+			} catch (Exception ex) {
+			}
 		}
 	}
 
