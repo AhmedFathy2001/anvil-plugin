@@ -118,8 +118,8 @@ class RuleEngine {
 	/** An award credited off its kill line: the loot event that brings the same item later is that one (a fire cape). */
 	Map<Integer, Long> heldItems = new HashMap<>();
 
-	synchronized void hold(Collection<ItemStack> items, long until) {
-		for (var st : items) heldItems.put(st.getId(), until);
+	synchronized void hold(int itemId, long until) {
+		heldItems.put(itemId, until);
 	}
 	Map<String, TreeSet<Long>> xpMinutes = new HashMap<>();
 	/** Gains held per tile until the batch goes or the tile completes. */

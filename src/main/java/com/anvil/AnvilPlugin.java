@@ -3367,7 +3367,7 @@ public class AnvilPlugin extends Plugin {
 					var stacks = trackedStacks(award, 1); // nothing when no tile tracks this award item
 					processLoot(kcName, stacks, "npc");
 					// The cape's own loot event can land seconds later, under the minigame's name.
-					rules.hold(stacks, now() + 60_000);
+					for (var st : stacks) rules.hold(st.getId(), now() + 60_000);
 				}
 			} catch (NumberFormatException ignored) {
 			}
