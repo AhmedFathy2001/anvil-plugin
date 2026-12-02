@@ -45,7 +45,8 @@ class ObsClips extends WebSocketListener {
 	String path,
 	/** Our RSN, the OBS input capturing this client (null = unidentified); per-window wanted, no Source Record, Identified, last save via Source Record. */
 		name, src;
-	boolean perWin, noSR, up, vend;
+	/** other: OBS captures another RuneLite client by its title, and nothing captures ours. */
+	boolean perWin, noSR, up, vend, other;
 	/** Our clips folder on this machine (the filter saves there; only files in it are taken). Inputs left to check. */
 	volatile String dir;
 	/** Makes the character's folder inside it (the plugin's file API). */
@@ -78,6 +79,7 @@ class ObsClips extends WebSocketListener {
 	/** Asks for every input's settings, to find the one capturing our window. */
 	void find(WebSocket w) {
 		src = null;
+		other = false;
 		if (name != null) ask(w, "GetInputList", "a");
 	}
 
@@ -153,7 +155,11 @@ class ObsClips extends WebSocketListener {
 	/** The main buffer; with our input known, only once OBS says it's live (else the clip shows another client). */
 	void main(WebSocket w) {
 		vend = false;
-		if (src == null) ask(w, "SaveReplayBuffer", "a");
+		// OBS records another client and not this one: its buffer would be the wrong game.
+		if (src == null && other) {
+			say.accept(msg("clipNotShown"));
+			batch = null;
+		} else if (src == null) ask(w, "SaveReplayBuffer", "a");
 		else ask(w, "GetSourceActive", "a", "sourceName", src);
 	}
 
@@ -199,6 +205,7 @@ class ObsClips extends WebSocketListener {
 				}
 			} else if ("GetInputSettings".equals(type)) {
 				// Window/game capture keep the title in "window" (Windows) or "capture_window" (Linux); Bob mustn't match Bob2.
+				if (src == null && String.valueOf(UiView.obj(data, "inputSettings")).contains("RuneLite - ")) other = true;
 				if (src == null && name != null && Pattern.compile("RuneLite - " + Pattern.quote(name.replace('\u00a0', ' ')) + "(?![\\w -])").matcher(String.valueOf(UiView.obj(data, "inputSettings")).replace('\u00a0', ' ')).find()) filter(w, str(d, "requestId"));
 				else if (--left == 0 && src == null) none(w);
 			} else if ("CreateInput".equals(type) && ok(d)) filter(w, "Anvil " + name); else if ("CreateSourceFilter".equals(type) && !ok(d) && !"601".equals(str(UiView.obj(d, "requestStatus"), "code"))) {
