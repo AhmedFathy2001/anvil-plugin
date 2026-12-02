@@ -2372,7 +2372,10 @@ public class AnvilPlugin extends Plugin {
 				encDirty = true;
 			}
 		}
-		if (!inInstance && wasInInstance) enc.end(now());
+		if (!inInstance && wasInInstance) {
+			doomEnd(); // left the lair: the descent is over, sent while its fight is still in hand
+			enc.end(now());
+		}
 		wasInInstance = inInstance;
 		// Raid party size, read from client varbits. Each raid is scoped by its own "am I in this
 		// raid" signal so a stale value from a prior raid can't bleed into another's gating, and we
@@ -3432,6 +3435,8 @@ public class AnvilPlugin extends Plugin {
 		if (find("counter.egg_offering", plain) != null) creditCounter("Bird's egg offerings" /* EGG_OFFERINGS */);
 		// counter.doom_delve deliberately credits nothing: "Doom of Mokhaiotl delves" is the sum of
 		// the per-level completion varps (site lib/gameCounters), which counts the same delves.
+		// It does follow a descent for raid tiles (doomDelve).
+		doomDelve(plain);
 		if (find("counter.reward_search", plain) != null && regionId() == 14484 /* GOTR_REGION */) creditCounter(GOTR_SEARCHES);
 		var vale = find("counter.vale_offerings", plain);
 		if (vale != null) creditCounter("five".equalsIgnoreCase(vale.group("times")) ? 5 : 1, null, VALE_RESEARCH);
@@ -4743,6 +4748,34 @@ public class AnvilPlugin extends Plugin {
 		j.addProperty("l0", toaEntryLvl);
 		f.add("enc", j);
 		if ("kill".equals(k) && !f.has("lvl")) f.addProperty("lvl", raidLevelNow());
+	}
+
+	/** One Doom of Mokhaiotl descent: the deepest delve cleared, the game's delve times added up, and the total after each delve. */
+	int doomLvl, doomSec;
+	JsonArray doomSplits = new JsonArray();
+
+	/** Client thread: "Delve level: 8+ (16) duration: 1:38" adds a delve to the descent; delve 1 (or any not deeper) starts a new one. */
+	void doomDelve(String plain) {
+		var m = find("counter.doom_delve", plain);
+		if (m == null) return;
+		int lvl = Integer.parseInt(m.group("deep") != null ? m.group("deep") : m.group("level"));
+		if (lvl <= doomLvl) doomEnd();
+		var sec = parseDurationSeconds(plain);
+		doomSec += sec == null ? 0 : sec;
+		doomSplits.add(doomSec);
+		doomLvl = lvl;
+	}
+
+	/** The descent is over (left the lair, died, or a new one began): one fact for the site's raid tiles, which judge delve, time and gear. */
+	void doomEnd() {
+		var key = doomLvl > 0 && live() ? rules.raidKey(k -> k.contains("doom of mokhaiotl")) : null;
+		if (key != null) {
+			var o = raid("key", key, "sec", doomSec, "dl", doomLvl, "deaths", instanceDeaths, "party", 1);
+			o.facts.get(0).add("sp", doomSplits);
+			emit(o);
+		}
+		doomLvl = doomSec = 0;
+		doomSplits = new JsonArray();
 	}
 
 	/** A kill or a clear carries the fight; a kill inside a raid leaves the raid's fight running. */
@@ -8331,6 +8364,7 @@ public class AnvilPlugin extends Plugin {
 
 		// Our own death → deaths channel.
 		if (actor == player()) {
+			doomEnd();
 			enc.end(now());
 			ownDeath();
 			return;
