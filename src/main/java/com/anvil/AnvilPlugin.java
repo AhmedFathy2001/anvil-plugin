@@ -2125,6 +2125,11 @@ public class AnvilPlugin extends Plugin {
 	 * anything else happens — this event fires constantly, and the check is a short array scan.
 	 */
 	@Subscribe void onVarbitChanged(VarbitChanged e) {
+		// Special attack energy dropping mid-fight: a special attack used.
+		if (e.getVarpId() == VarPlayerID.SA_ENERGY) {
+			if (e.getValue() < specEnergy) enc.specs += enc.on ? 1 : 0;
+			specEnergy = e.getValue();
+		}
 		// TEMPORARY (developer mode only): the ToA party's invocation varps as they change, to read invocations without the board.
 		int vp = e.getVarpId();
 		if (devMode && (vp >= VarPlayerID.TOA_PERM_TRANSMIT_1 && vp <= VarPlayerID.TOA_TEMP_TRANSMIT_7 || vp == VarPlayerID.TOA_PERM_TRANSMIT_4)) log.info("toa-varp {}={} bits={} lvl={}", vp, e.getValue(), Integer.toBinaryString(e.getValue()), varbit(TOA_CLIENT_RAID_LEVEL));
@@ -4680,6 +4685,8 @@ public class AnvilPlugin extends Plugin {
 		}
 	}
 
+	int specEnergy = 1000;
+
 	/** ToA invocations last seen switched on in the party's Invocations tab, the raid level it showed, when; and the level the raid was entered at. */
 	JsonArray toaInvos;
 	int toaInvoLvl, toaEntryLvl;
@@ -4844,6 +4851,9 @@ public class AnvilPlugin extends Plugin {
 		var target = e.getMenuTarget();
 		int t = tick();
 		enc.used(opt, e.getItemId() > 0 ? itemManager.canonicalize(e.getItemId()) : -1);
+		// Spells for "no X spells" rules: a clicked spell by name ("Shadow Barrage -> Leviathan"), an attack while autocasting by the setting.
+		if ("Cast".equalsIgnoreCase(opt) && target != null) enc.cast(removeTags(target).split(" -> ")[0].trim());
+		else if ("Attack".equalsIgnoreCase(opt) && varbit(VarbitID.AUTOCAST_SPELL) > 0) enc.cast("autocast " + varbit(VarbitID.AUTOCAST_SPELL));
 		if ("Take".equalsIgnoreCase(opt)) lastGroundTakeTick = t;
 		else if (isStorageMove(opt)) lastMoveTick = t;
 		else if ("Cast".equalsIgnoreCase(opt) && target != null && target.contains("Telekinetic Grab")) lastTelegrabTick = t;
@@ -8409,6 +8419,17 @@ public class AnvilPlugin extends Plugin {
 		// Our own death → deaths channel.
 		if (actor == player()) {
 			runEnd();
+			// A fight we died in: how long we lasted, for survival tiles (and what we used), judged on the site.
+			if (enc.on && encFoe != null && !empty(encFoe.getName()) && encWanted() && live()) {
+				var o = new RuleEngine.Out();
+				var f = RuleEngine.fact("fight");
+				f.addProperty("n", encFoe.getName());
+				f.addProperty("out", "death");
+				var j = enc.json(now());
+				if (j != null) f.add("enc", j);
+				o.facts.add(f);
+				emit(o);
+			}
 			enc.end(now());
 			ownDeath();
 			return;

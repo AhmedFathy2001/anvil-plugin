@@ -17,8 +17,11 @@ final class Encounter {
 	List<Integer> ate = new ArrayList<>(), drank = new ArrayList<>();
 	/** NPCs we hit (which bosses a raid had), and the other players seen fighting what we fought. */
 	Set<String> npcs = new LinkedHashSet<>(), fighters = new LinkedHashSet<>();
+	/** Spells cast (a click's spell name, or "autocast N" for the autocast setting on an attack), and special attacks used. */
+	List<String> casts = new ArrayList<>();
+	int specs;
 	boolean on, any;
-	long lastHit, endedAt;
+	long lastHit, endedAt, startedAt;
 
 	void start(long now) {
 		gear.clear();
@@ -27,8 +30,10 @@ final class Encounter {
 		drank.clear();
 		npcs.clear();
 		fighters.clear();
+		casts.clear();
+		specs = 0;
 		on = any = true;
-		lastHit = now;
+		lastHit = startedAt = now;
 	}
 
 	void end(long now) {
@@ -46,12 +51,20 @@ final class Encounter {
 		else if (option.equalsIgnoreCase("Drink") && drank.size() < 500) drank.add(id);
 	}
 
+	void cast(String spell) {
+		if (on && spell != null && casts.size() < 300) casts.add(spell);
+	}
+
 	/** The fight a kill or clear fact carries: the one on now, or one that just ended. */
 	JsonObject json(long now) {
 		if (!any || !on && now - endedAt > KEEP_MS) return null;
 		var n = new JsonArray();
 		npcs.forEach(n::add);
-		return BingoApiClient.obj("g", arr(gear), "s", arr(supplies), "e", arr(ate), "d", arr(drank), "n", n, "p", fighters.size() + 1);
+		var c = new JsonArray();
+		casts.forEach(c::add);
+		// t: how long the fight lasted (first hit to the kill, or to our death), seconds.
+		return BingoApiClient.obj("g", arr(gear), "s", arr(supplies), "e", arr(ate), "d", arr(drank), "n", n, "p", fighters.size() + 1,
+				"c", c, "sa", specs, "t", ((on ? now : endedAt) - startedAt) / 1000);
 	}
 
 	static JsonArray arr(Collection<Integer> s) {
