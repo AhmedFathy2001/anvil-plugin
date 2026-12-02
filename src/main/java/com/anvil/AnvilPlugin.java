@@ -1873,7 +1873,10 @@ public class AnvilPlugin extends Plugin {
 		int g = e.getGroupId();
 		// TEMPORARY (developer mode only): how the ToA invocation board shows which invocations are on,
 		// read once it has drawn, so the site's invocation rules are built on what the game really shows.
-		if (devMode && g == InterfaceID.TOA_INVOCATIONS) later(() -> clientThread.invoke(() -> dumpWidget(client.getWidget(g, 0), 0)), 1_200);
+		if (devMode && (g == InterfaceID.TOA_INVOCATIONS || g == InterfaceID.TOA_PARTYDETAILS || g == InterfaceID.TOA_LOBBY)) {
+			log.info("toa-board opened group={} varps={}", g, java.util.stream.IntStream.rangeClosed(VarPlayerID.TOA_PERM_TRANSMIT_1, VarPlayerID.TOA_TEMP_TRANSMIT_7).mapToObj(v -> v + ":" + client.getVarpValue(v)).collect(java.util.stream.Collectors.joining(",")));
+			later(() -> clientThread.invoke(() -> dumpWidget(client.getWidget(g, 0), 0)), 1_200);
+		}
 		// Names, rows and the clan window's header are filled in by scripts just after the group appears:
 		// paint before the next frame (onBeforeRender), which is after all of them and never a frame late.
 		if (Arrays.stream(FLAIR_ROOTS).anyMatch(r -> r >>> 16 == g) || g == CLANS_SIDEPANEL || g == CLANS_GUEST_SIDEPANEL) flairDue = true;
@@ -2122,6 +2125,9 @@ public class AnvilPlugin extends Plugin {
 	 * anything else happens — this event fires constantly, and the check is a short array scan.
 	 */
 	@Subscribe void onVarbitChanged(VarbitChanged e) {
+		// TEMPORARY (developer mode only): the ToA party's invocation varps as they change, to read invocations without the board.
+		int vp = e.getVarpId();
+		if (devMode && (vp >= VarPlayerID.TOA_PERM_TRANSMIT_1 && vp <= VarPlayerID.TOA_TEMP_TRANSMIT_7 || vp == VarPlayerID.TOA_PERM_TRANSMIT_4)) log.info("toa-varp {}={} bits={} lvl={}", vp, e.getValue(), Integer.toBinaryString(e.getValue()), varbit(TOA_CLIENT_RAID_LEVEL));
 		if (e.getVarbitId() == TOB_CLIENT_PARTYSTATUS && e.getValue() <= 0) tobMode = null;
 		if (!trackedActivityKeys.isEmpty() && isTrigger(e.getVarbitId(), e.getVarpId())) queueActivity();
 		// The chatbox went transparent or opaque: event chat lines take that surface's colours.
