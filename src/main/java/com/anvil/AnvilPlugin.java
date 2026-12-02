@@ -3363,7 +3363,12 @@ public class AnvilPlugin extends Plugin {
 				// to e.g. sourceNpcs=["TzKal-Zuk"] still matches. On a first-ever award the
 				// clog line lands in the same message batch; processLoot's per-(tile,item)
 				// dedup counts the pair exactly once.
-				if (award != null && !trackingOff()) processLoot(kcName, trackedStacks(award, 1), "npc"); // nothing when no tile tracks this award item
+				if (award != null && !trackingOff()) {
+					var stacks = trackedStacks(award, 1); // nothing when no tile tracks this award item
+					processLoot(kcName, stacks, "npc");
+					// The cape's own loot event can land seconds later, under the minigame's name.
+					rules.hold(stacks, now() + 60_000);
+				}
 			} catch (NumberFormatException ignored) {
 			}
 		}

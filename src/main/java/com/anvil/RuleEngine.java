@@ -115,6 +115,12 @@ class RuleEngine {
 
 	volatile Table table;
 	Map<Integer, Long> seenItems = new HashMap<>();
+	/** An award credited off its kill line: the loot event that brings the same item later is that one (a fire cape). */
+	Map<Integer, Long> heldItems = new HashMap<>();
+
+	synchronized void hold(Collection<ItemStack> items, long until) {
+		for (var st : items) heldItems.put(st.getId(), until);
+	}
 	Map<String, TreeSet<Long>> xpMinutes = new HashMap<>();
 	/** Gains held per tile until the batch goes or the tile completes. */
 	Map<Integer, Long> held = new HashMap<>();
@@ -218,6 +224,8 @@ class RuleEngine {
 			var clog = "clog".equals(kind);
 			var last = seenItems.get(it[0]);
 			if (!clog && last != null && now - last < 3_000 /* DEDUP_MS */) continue;
+			var held = heldItems.get(it[0]);
+			if (!clog && held != null && now < held) continue;
 			var any = false;
 			Boolean huntOk = null;
 			for (var r : rules) {
