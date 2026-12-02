@@ -4690,7 +4690,9 @@ public class AnvilPlugin extends Plugin {
 	/** ToA invocations last seen switched on in the party's Invocations tab, the raid level it showed, when; and the level the raid was entered at. */
 	JsonArray toaInvos;
 	int toaInvoLvl, toaEntryLvl;
-	long toaInvoAt, toaNudgeAt;
+	long toaInvoAt, toaNudgeAt, toaEntryAt;
+	/** Players seen in this raid (the instance is the party's own), so the site can pool the party's reads. */
+	final Set<String> toaParty = new LinkedHashSet<>();
 
 	boolean toaInvosWanted() {
 		var c = pluginConfig;
@@ -4720,14 +4722,20 @@ public class AnvilPlugin extends Plugin {
 		}
 		if (level > 0 && toaEntryLvl == 0) {
 			toaEntryLvl = level;
-			// Entered: the set seen must add up to the level the raid started at, or a tile needing invocations won't count it.
-			if (toaInvosWanted() && (toaInvos == null || toaInvoLvl != level)) {
-				var why = toaInvos == null ? "the Invocations tab wasn't opened" : "the last set seen adds up to " + toaInvoLvl + ", the raid started at " + level;
+			toaEntryAt = now();
+			toaParty.clear();
+			// Entered: the set must be seen in the last 2 minutes and add up to the level the raid started at, or a tile needing invocations won't count it.
+			long age = (toaEntryAt - toaInvoAt) / 1000;
+			if (toaInvosWanted() && (toaInvos == null || toaInvoLvl != level || age > 120)) {
+				var why = toaInvos == null ? "the Invocations tab wasn't opened" : toaInvoLvl != level ? "the last set seen adds up to " + toaInvoLvl + ", the raid started at " + level : "the tab was last seen " + age / 60 + " min before entering";
 				tell(WARN, "Invocations not confirmed: " + why + ". Tiles that need invocations won't count this run.");
 				clogBanner.show("Invocations not confirmed", why, "Tiles needing invocations won't count it");
 			}
 		}
-		if (level > 0) return;
+		if (level > 0) {
+			for (var p : client.getPlayers()) if (p != null && p.getName() != null && toaParty.size() < 8) toaParty.add(p.getName());
+			return;
+		}
 		toaEntryLvl = 0;
 		if (varbit(TOA_CLIENT_PARTYSTATUS) <= 0) {
 			toaInvos = null; // no party: the next one's set is its own
@@ -4754,8 +4762,13 @@ public class AnvilPlugin extends Plugin {
 		if (toaInvos != null) {
 			j.add("i", toaInvos);
 			j.addProperty("il", toaInvoLvl);
+			j.addProperty("ia", (toaEntryAt - toaInvoAt) / 1000);
 		}
 		j.addProperty("l0", toaEntryLvl);
+		j.addProperty("e0", toaEntryAt / 1000);
+		var pt = new JsonArray();
+		toaParty.forEach(pt::add);
+		j.add("pt", pt);
 		f.add("enc", j);
 		if ("kill".equals(k) && !f.has("lvl")) f.addProperty("lvl", raidLevelNow());
 	}
