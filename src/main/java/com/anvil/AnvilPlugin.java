@@ -2357,6 +2357,7 @@ public class AnvilPlugin extends Plugin {
 		var inInstance = topView != null && topView.isInstance();
 		if (!inInstance) raidLineOpen = false;
 		int toaLevel = varbit(TOA_CLIENT_RAID_LEVEL);
+		toaInvoTick(toaLevel);
 		if (inInstance && !wasInInstance) {
 			instanceDeaths = 0;
 			instancePlayers.clear();
@@ -4670,6 +4671,60 @@ public class AnvilPlugin extends Plugin {
 		}
 	}
 
+	/** ToA invocations last seen switched on in the party's Invocations tab, the raid level it showed, when; and the level the raid was entered at. */
+	JsonArray toaInvos;
+	int toaInvoLvl, toaEntryLvl;
+	long toaInvoAt, toaNudgeAt;
+
+	boolean toaInvosWanted() {
+		var c = pluginConfig;
+		return c != null && Boolean.TRUE.equals(c.toaInvos);
+	}
+
+	/**
+	 * Client thread, each tick. The game shows which invocations are on only in the party's Invocations
+	 * tab (no var holds them), so it is read while open: an on invocation's icon is its off sprite less
+	 * 24 (sprites 8731-8749 on, 8750+ off). Checked against the level the raid is entered at, so a set
+	 * changed after the last look comes out unconfirmed rather than wrong. Lobby and entry only: nothing in a fight.
+	 */
+	void toaInvoTick(int level) {
+		var w = client.getWidget(InterfaceID.ToaPartydetails.INVOCATIONS_CONTENT);
+		var kids = w == null || w.isHidden() ? null : w.getDynamicChildren();
+		if (kids != null && kids.length > 2) {
+			var on = new JsonArray();
+			for (int i = 0; i + 2 < kids.length; i += 3) {
+				int sp = kids[i + 1].getSpriteId();
+				if (sp >= 8731 && sp < 8750 && !empty(kids[i + 2].getText())) on.add(removeTags(kids[i + 2].getText()));
+			}
+			var lv = client.getWidget(InterfaceID.ToaPartydetails.RAID_LEVEL);
+			var m = lv == null ? null : Pattern.compile("Raid Level: (\\d+)").matcher(removeTags(lv.getText()));
+			toaInvos = on;
+			toaInvoLvl = m != null && m.find() ? Integer.parseInt(m.group(1)) : -1;
+			toaInvoAt = now();
+		}
+		if (level > 0 && toaEntryLvl == 0) {
+			toaEntryLvl = level;
+			// Entered: the set seen must add up to the level the raid started at, or a tile needing invocations won't count it.
+			if (toaInvosWanted() && (toaInvos == null || toaInvoLvl != level)) {
+				var why = toaInvos == null ? "the Invocations tab wasn't opened" : "the last set seen adds up to " + toaInvoLvl + ", the raid started at " + level;
+				tell(WARN, "Invocations not confirmed: " + why + ". Tiles that need invocations won't count this run.");
+				clogBanner.show("Invocations not confirmed", why, "Tiles needing invocations won't count it");
+			}
+		}
+		if (level > 0) return;
+		toaEntryLvl = 0;
+		if (varbit(TOA_CLIENT_PARTYSTATUS) <= 0) {
+			toaInvos = null; // no party: the next one's set is its own
+			return;
+		}
+		// In a party in the lobby, a tile needs invocations and the tab hasn't been seen lately: say so, every 2 minutes at most.
+		if (toaInvosWanted() && now() - toaInvoAt > 120_000 && now() - toaNudgeAt > 120_000) {
+			toaNudgeAt = now();
+			tell(WARN, "Open your party's Invocations tab before entering, so this raid's invocations can be confirmed.");
+			clogBanner.show("Open the Invocations tab", "so this raid's invocations", "can be confirmed");
+		}
+	}
+
 	/** A kill or a clear carries the fight; a kill inside a raid leaves the raid's fight running. */
 	void encTag(JsonObject f) {
 		var k = f.has("k") ? f.get("k").getAsString() : "";
@@ -4677,6 +4732,14 @@ public class AnvilPlugin extends Plugin {
 		var j = enc.json(now());
 		// A CoX clear: its rooms, as RuneLite's own Chambers of Xeric plugin scouted them.
 		if (j != null && coxRooms != null && "raid".equals(k) && f.get("key").getAsString().toLowerCase().contains("chambers")) j.add("r", coxRooms);
+		// Inside ToA: the invocations last seen, the level the tab showed, and the level entered at (lib/toaInvocations on the site).
+		if (j != null && toaEntryLvl > 0) {
+			if (toaInvos != null) {
+				j.add("i", toaInvos);
+				j.addProperty("il", toaInvoLvl);
+			}
+			j.addProperty("l0", toaEntryLvl);
+		}
 		if (j != null) f.add("enc", j);
 		if (!("kill".equals(k) && lastRaidPartySize > 0)) enc.end(now());
 	}

@@ -143,6 +143,8 @@ public class PluginConfigResponse {
 
 	/** Set while this character is in a running Boss Rush: its kills are reported with no board live. */
 	Boolean rush;
+	/** A tracked tile judges ToA invocations: read the party's Invocations tab, and nudge in the lobby when it hasn't been. */
+	Boolean toaInvos;
 
 	boolean rushLive() {
 		return Boolean.TRUE.equals(rush);
