@@ -4691,6 +4691,7 @@ public class AnvilPlugin extends Plugin {
 	JsonArray toaInvos;
 	int toaInvoLvl, toaEntryLvl;
 	long toaInvoAt, toaNudgeAt, toaEntryAt;
+	boolean toaSent;
 	/** Players seen in this raid (the instance is the party's own), so the site can pool the party's reads. */
 	final Set<String> toaParty = new LinkedHashSet<>();
 
@@ -4724,6 +4725,7 @@ public class AnvilPlugin extends Plugin {
 			toaEntryLvl = level;
 			toaEntryAt = now();
 			toaParty.clear();
+			toaSent = false;
 			// Entered: the set must be seen in the last 2 minutes and add up to the level the raid started at, or a tile needing invocations won't count it.
 			long age = (toaEntryAt - toaInvoAt) / 1000;
 			if (toaInvosWanted() && (toaInvos == null || toaInvoLvl != level || age > 120)) {
@@ -4734,6 +4736,15 @@ public class AnvilPlugin extends Plugin {
 		}
 		if (level > 0) {
 			for (var p : client.getPlayers()) if (p != null && p.getName() != null && toaParty.size() < 8) toaParty.add(p.getName());
+			// 5s in (the party has loaded): this player's read, for the site to pool with the party's before any kill is judged.
+			if (!toaSent && now() - toaEntryAt > 5000 && toaInvosWanted() && live()) {
+				toaSent = true;
+				var f = RuleEngine.fact("toa");
+				toaTag(f);
+				var o = new RuleEngine.Out();
+				o.facts.add(f);
+				emit(o);
+			}
 			return;
 		}
 		toaEntryLvl = 0;
@@ -4757,7 +4768,7 @@ public class AnvilPlugin extends Plugin {
 	void toaTag(JsonObject f) {
 		if (toaEntryLvl <= 0 || !toaInvosWanted()) return;
 		var k = f.has("k") ? f.get("k").getAsString() : "";
-		if (!"kill".equals(k) && !"loot".equals(k) && !"raid".equals(k) && !"tile".equals(k)) return;
+		if (!"kill".equals(k) && !"loot".equals(k) && !"raid".equals(k) && !"tile".equals(k) && !"toa".equals(k)) return;
 		var j = f.has("enc") ? f.getAsJsonObject("enc") : new JsonObject();
 		if (toaInvos != null) {
 			j.add("i", toaInvos);
