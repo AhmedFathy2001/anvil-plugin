@@ -2373,7 +2373,7 @@ public class AnvilPlugin extends Plugin {
 			}
 		}
 		if (!inInstance && wasInInstance) {
-			doomEnd(); // left the lair: the descent is over, sent while its fight is still in hand
+			runEnd(); // left: the run is over, sent while its fight is still in hand
 			enc.end(now());
 		}
 		wasInInstance = inInstance;
@@ -3403,6 +3403,9 @@ public class AnvilPlugin extends Plugin {
 				// to e.g. sourceNpcs=["TzKal-Zuk"] still matches. On a first-ever award the
 				// clog line lands in the same message batch; processLoot's per-(tile,item)
 				// dedup counts the pair exactly once.
+				// Jad and Zuk end their caves' runs: the last wave cleared.
+				if ("tztok-jad".equals(kcKey) && "fight cave".equals(runName)) runStep(runName, 63, null);
+				if ("tzkal-zuk".equals(kcKey) && "inferno".equals(runName)) runStep(runName, 69, null);
 				if (award != null && !trackingOff()) {
 					var stacks = trackedStacks(award, 1); // nothing when no tile tracks this award item
 					processLoot(kcName, stacks, "npc");
@@ -3435,8 +3438,8 @@ public class AnvilPlugin extends Plugin {
 		if (find("counter.egg_offering", plain) != null) creditCounter("Bird's egg offerings" /* EGG_OFFERINGS */);
 		// counter.doom_delve deliberately credits nothing: "Doom of Mokhaiotl delves" is the sum of
 		// the per-level completion varps (site lib/gameCounters), which counts the same delves.
-		// It does follow a descent for raid tiles (doomDelve).
-		doomDelve(plain);
+		// It does follow a descent for run tiles (runLine).
+		runLine(plain);
 		if (find("counter.reward_search", plain) != null && regionId() == 14484 /* GOTR_REGION */) creditCounter(GOTR_SEARCHES);
 		var vale = find("counter.vale_offerings", plain);
 		if (vale != null) creditCounter("five".equalsIgnoreCase(vale.group("times")) ? 5 : 1, null, VALE_RESEARCH);
@@ -4750,32 +4753,73 @@ public class AnvilPlugin extends Plugin {
 		if ("kill".equals(k) && !f.has("lvl")) f.addProperty("lvl", raidLevelNow());
 	}
 
-	/** One Doom of Mokhaiotl descent: the deepest delve cleared, the game's delve times added up, and the total after each delve. */
-	int doomLvl, doomSec;
-	JsonArray doomSplits = new JsonArray();
+	/**
+	 * One run of a depth activity (Doom delves, Colosseum, Inferno and Fight Caves waves): the deepest
+	 * step cleared, and after each step the time so far and the bites and sips so far, so the site judges
+	 * every tile at its own depth (going further never spoils a shallower one). Doom's time is the game's
+	 * delve times added up, the Colosseum's its own running wave time, the caves' the clock since wave 1.
+	 */
+	String runName;
+	int runLvl, runSec;
+	long runAt;
+	JsonArray runSp = new JsonArray(), runEat = new JsonArray(), runDrink = new JsonArray();
 
-	/** Client thread: "Delve level: 8+ (16) duration: 1:38" adds a delve to the descent; delve 1 (or any not deeper) starts a new one. */
-	void doomDelve(String plain) {
+	/** Client thread: a delve or wave line. */
+	void runLine(String plain) {
 		var m = find("counter.doom_delve", plain);
-		if (m == null) return;
-		int lvl = Integer.parseInt(m.group("deep") != null ? m.group("deep") : m.group("level"));
-		if (lvl <= doomLvl) doomEnd();
-		var sec = parseDurationSeconds(plain);
-		doomSec += sec == null ? 0 : sec;
-		doomSplits.add(doomSec);
-		doomLvl = lvl;
+		if (m != null) {
+			var sec = parseDurationSeconds(plain);
+			runStep("doom of mokhaiotl", Integer.parseInt(m.group("deep") != null ? m.group("deep") : m.group("level")), runSec + (sec == null ? 0 : sec));
+			return;
+		}
+		if ((m = find("run.colosseum_wave", plain)) != null) {
+			runStep("fortis colosseum", Integer.parseInt(m.group("wave")), parseDurationSeconds(plain));
+			return;
+		}
+		if ((m = find("run.cave_wave", plain)) == null) return;
+		var name = regionId() == 9043 /* INFERNO_REGION */ ? "inferno" : regionId() == 9551 /* FIGHT_CAVES_REGION */ ? "fight cave" : null;
+		if (name == null) return;
+		int wave = Integer.parseInt(m.group("wave"));
+		if (wave > 1) runStep(name, wave - 1, null);
+		else {
+			runEnd();
+			runName = name;
+			runAt = now();
+		}
 	}
 
-	/** The descent is over (left the lair, died, or a new one began): one fact for the site's raid tiles, which judge delve, time and gear. */
-	void doomEnd() {
-		var key = doomLvl > 0 && live() ? rules.raidKey(k -> k.contains("doom of mokhaiotl")) : null;
+	/** Step {@code lvl} of {@code name} cleared, the run's time then ({@code sec}; null = the clock since it began). Not deeper than the last: a new run. */
+	void runStep(String name, int lvl, Integer sec) {
+		if (!name.equals(runName) || lvl <= runLvl) {
+			runEnd();
+			runName = name;
+			runAt = now();
+		}
+		runSec = sec != null ? sec : (int) ((now() - runAt) / 1000);
+		runSp.add(runSec);
+		runEat.add(enc.on ? enc.ate.size() : -1);
+		runDrink.add(enc.on ? enc.drank.size() : -1);
+		runLvl = lvl;
+	}
+
+	/** The run is over (left, died, or a new one began): one fact for the site's run tiles. */
+	void runEnd() {
+		var name = runName;
+		var key = runLvl > 0 && live() && name != null ? rules.raidKey(k -> k.contains(name)) : null;
 		if (key != null) {
-			var o = raid("key", key, "sec", doomSec, "dl", doomLvl, "deaths", instanceDeaths, "party", 1);
-			o.facts.get(0).add("sp", doomSplits);
+			var o = raid("key", key, "sec", runSec, "dl", runLvl, "deaths", instanceDeaths, "party", 1);
+			var f = o.facts.get(0);
+			f.add("sp", runSp);
+			// Bites and sips so far after each step (-1: the fight wasn't being followed), so "no food to wave 30" is judged there.
+			f.add("se", runEat);
+			f.add("sd", runDrink);
 			emit(o);
 		}
-		doomLvl = doomSec = 0;
-		doomSplits = new JsonArray();
+		runName = null;
+		runLvl = runSec = 0;
+		runSp = new JsonArray();
+		runEat = new JsonArray();
+		runDrink = new JsonArray();
 	}
 
 	/** A kill or a clear carries the fight; a kill inside a raid leaves the raid's fight running. */
@@ -8364,7 +8408,7 @@ public class AnvilPlugin extends Plugin {
 
 		// Our own death → deaths channel.
 		if (actor == player()) {
-			doomEnd();
+			runEnd();
 			enc.end(now());
 			ownDeath();
 			return;
