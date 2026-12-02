@@ -213,7 +213,9 @@ class NotifyOutbox {
 			pumping = true;
 			var now = now();
 			prune(now);
-			due = items.stream().filter(it -> it.nextAttemptAt <= now).collect(Collectors.toList());
+			// Anything due means one dial; when it goes, everything goes, oldest first. Each entry keeps its own
+			// backoff, so sending only the due ones posted a later drop before an earlier one still waiting.
+			due = items.stream().anyMatch(it -> it.nextAttemptAt <= now) ? items.stream().sorted(Comparator.comparingLong(x -> x.createdAt)).collect(Collectors.toList()) : Collections.<Item>emptyList();
 		}
 		try {
 			for (int i = 0; i < due.size(); i++) {
