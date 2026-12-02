@@ -79,7 +79,7 @@ class FeedList extends JPanel {
 		}
 	};
 	final JScrollPane scroll;
-	JLabel empty, newPill = new ClipLabel("", SwingConstants.CENTER), error = new ClipLabel(), lockLine = new ClipLabel(), lockSub = new ClipLabel();
+	JLabel empty, newPill = new ClipLabel("", SwingConstants.CENTER), error = small("", PROGRESS_ERROR_COLOR), lockLine = new ClipLabel(), lockSub = small("", MUTED);
 	/** In place of the message box while locked: the reason, coral when it's the viewer's own timeout. */
 	JPanel lockBox = clear(2);
 	JPanel boxPanel;
@@ -394,8 +394,7 @@ class FeedList extends JPanel {
 			var text = label;
 			while (text.length() > 1 && fm.stringWidth(text) + pw + (pw > 0 ? 3 : 0) > w - 4) text = text.substring(0, text.length() - 1);
 			if (!text.equals(label)) text = text.substring(0, max(1, text.length() - 1)) + "\u2026";
-			int tw = fm.stringWidth(text) + (pw > 0 ? pw + 3 : 0);
-			int x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
+			int tw = fm.stringWidth(text) + (pw > 0 ? pw + 3 : 0), x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
 			g.setColor(on ? Color.WHITE : MUTED);
 			g.drawString(text, x, base);
 			if (pill != null) {
@@ -539,12 +538,8 @@ class FeedList extends JPanel {
 			}
 		});
 		var hint = small(str(send, "hint") + " — Enter to send", MUTED);
-		error.setFont(SMALL);
-		error.setForeground(PROGRESS_ERROR_COLOR);
 		error.setVisible(false);
 		lockLine.setFont(BOLD);
-		lockSub.setFont(SMALL);
-		lockSub.setForeground(MUTED);
 
 		lockBox.add(lockLine, NORTH);
 		lockBox.add(lockSub, SOUTH);
@@ -832,8 +827,7 @@ class FeedList extends JPanel {
 		Map<String, List<String>> wraps = new HashMap<>();
 		int wrapWidth = -1;
 		JsonObject r;
-		boolean grouped;
-		boolean mine;
+		boolean grouped, mine;
 		List<String> lines = List.of();
 		int height;
 

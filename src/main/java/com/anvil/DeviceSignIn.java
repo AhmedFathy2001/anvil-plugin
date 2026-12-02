@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static com.anvil.DeviceSignIn.Outcome.*;
 import static com.anvil.AnvilPlugin.empty;
 import lombok.*;
 import java.net.*;
@@ -67,7 +68,7 @@ public class DeviceSignIn {
 	void start() {
 		var start = apiClient.authStart();
 		if (start == null || empty(start.device_code)) {
-			fail(AnvilPlugin.msg("signInUnreachable", SetupNudge.SITE_HOST), Outcome.UNAVAILABLE);
+			fail(AnvilPlugin.msg("signInUnreachable", SetupNudge.SITE_HOST), UNAVAILABLE);
 			return;
 		}
 
@@ -78,7 +79,7 @@ public class DeviceSignIn {
 		if (!isConfiguredHomeUrl(BingoApiClient.site(), url)) {
 			// A response steering the browser anywhere but the member's own configured site is hostile.
 			log.warn("Off-site sign-in URL: {}", url);
-			fail(AnvilPlugin.msg("signInBlocked"), Outcome.UNAVAILABLE);
+			fail(AnvilPlugin.msg("signInBlocked"), UNAVAILABLE);
 			return;
 		}
 		// The address is on screen whether or not the browser opened. We can't tell the difference
@@ -97,7 +98,7 @@ public class DeviceSignIn {
 	 * until a terminal status or the deadline. */
 	void poll(String deviceCode, long intervalMs, long deadline) {
 		if (AnvilPlugin.now() >= deadline) {
-			fail("The code expired — try again.", Outcome.EXPIRED);
+			fail("The code expired — try again.", EXPIRED);
 			return;
 		}
 		schedule(() -> {
@@ -108,14 +109,14 @@ public class DeviceSignIn {
 					case "complete":
 						if (!empty(poll.token)) {
 							status.accept("Signed in.");
-							done.accept(new Result(Outcome.SIGNED_IN, poll.token));
-						} else done.accept(new Result(Outcome.UNAVAILABLE, null));
+							done.accept(new Result(SIGNED_IN, poll.token));
+						} else done.accept(new Result(UNAVAILABLE, null));
 						return;
 					case "denied":
-						fail("Sign-in denied on the site.", Outcome.DENIED);
+						fail("Sign-in denied on the site.", DENIED);
 						return;
 					case "expired":
-						fail("The code expired — try again.", Outcome.EXPIRED);
+						fail("The code expired — try again.", EXPIRED);
 						return;
 					case "slow_down":
 						nextIntervalMs = Math.max(intervalMs, Math.max(1, poll.interval) * 1000L);
@@ -146,7 +147,7 @@ public class DeviceSignIn {
 			try {
 				step.run();
 			} catch (RuntimeException e) {
-				fail("Sign-in failed — try again.", Outcome.UNAVAILABLE);
+				fail("Sign-in failed — try again.", UNAVAILABLE);
 			}
 		}, delayMs);
 	}

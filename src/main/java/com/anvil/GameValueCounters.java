@@ -29,9 +29,9 @@ import java.util.function.*;
  */
 class GameValueCounters {
 	/** Ticks after a session starts (or after a loading zone) before values count. */
-	static final int SETTLE_TICKS = 5;
+	static final int SETTLE_TICKS = 5,
 	/** Fallback per-source jump cap when the site sends none. */
-	static final int DEFAULT_MAX_DELTA = 1000;
+		DEFAULT_MAX_DELTA = 1000;
 
 	static class Source {
 		/** "varbit" or "varp". */
@@ -62,13 +62,13 @@ class GameValueCounters {
 		/** Largest single per-source jump that is credited; 0 → {@link #DEFAULT_MAX_DELTA}. */
 		int maxDelta;
 		/** Count 1 per tick on which any source moved, instead of summing the deltas. */
-		boolean changes;
+		boolean changes,
 		/**
 		 * A points BALANCE (Tithe Farm, Foundry reputation): a rise from 0 is the value arriving late,
 		 * not points earned, so it re-baselines. Costs one action for a player sitting on exactly 0;
 		 * never set on streaks or pools where 0 → small is the normal case.
 		 */
-		boolean balance;
+			balance;
 		/**
 		 * Skip a tick on which any of these moved the same way: "other masters" is the main slayer
 		 * streak rising when neither Mortimer's nor Krystilia's own did.

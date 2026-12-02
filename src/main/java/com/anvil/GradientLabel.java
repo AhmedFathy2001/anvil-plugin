@@ -54,8 +54,7 @@ class GradientLabel extends JLabel {
 	}
 
 	/** Played animation time: starts at the wall clock (clients begin in step) and runs only while in front. */
-	static long playedMs = System.currentTimeMillis();
-	static long lastWallMs = playedMs;
+	static long playedMs = System.currentTimeMillis(), lastWallMs = playedMs;
 
 	/**
 	 * Shared phase clock for Swing labels and game widgets (EDT and client thread). It never resets on
@@ -77,8 +76,7 @@ class GradientLabel extends JLabel {
 	boolean moving;
 
 	// The label as Swing draws it, plus a same-size buffer each frame is composed in.
-	BufferedImage base;
-	BufferedImage frame;
+	BufferedImage base, frame;
 	/** The supporter star takes the gradient too; any other icon keeps its colours. */
 	boolean tintIcon;
 	/** What the gradient fills: the text, or the text and the star. */

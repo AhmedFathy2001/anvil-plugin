@@ -83,8 +83,8 @@ class ClogPageReader {
 		// changed the drawing); either way, committing it would corrupt a synced log.
 		if (found != obtained) return null;
 
-		int[] ids = new int[found];
-		int[] quantities = new int[found];
+		int[] ids = new int[found],
+			quantities = new int[found];
 		int i = 0;
 		for (var cell : cells) {
 			if (!isObtained(cell)) continue;

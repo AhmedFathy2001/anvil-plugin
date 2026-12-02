@@ -38,8 +38,7 @@ class ProfileLookup {
 	static final String OPTION = "Anvil";
 
 	/** List options our entry goes AFTER (below) / BEFORE (above), matching the hiscores plugin. */
-	static final Set<String> AFTER_OPTIONS = Set.of("Message", "Add ignore", "Remove friend", "Delete", "Kick", "Reply");
-	static final Set<String> BEFORE_OPTIONS = Set.of("Add friend", "Remove ignore");
+	static final Set<String> AFTER_OPTIONS = Set.of("Message", "Add ignore", "Remove friend", "Delete", "Kick", "Reply"), BEFORE_OPTIONS = Set.of("Add friend", "Remove ignore");
 
 	final Client client;
 	final MenuManager menuManager;
@@ -144,8 +143,7 @@ class ProfileLookup {
 	@Subscribe
 	void onMenuEntryAdded(MenuEntryAdded event) {
 		if (!config.profileLookupMenu()) return;
-		int groupId = WidgetUtil.componentToInterface(event.getActionParam1());
-		int placement = listPlacement(groupId, event.getOption());
+		int groupId = WidgetUtil.componentToInterface(event.getActionParam1()), placement = listPlacement(groupId, event.getOption());
 		if (placement == 0 || !surfaceOn(groupId)) return;
 		// One per name. A name's menu often carries two of the options we sit beside ("Add friend" and
 		// "Add ignore" on a stranger in chat), and each used to add its own "Anvil".

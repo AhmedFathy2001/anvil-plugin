@@ -101,7 +101,7 @@ class UiView extends JPanel {
 	static final Map<String, String> TABS = new HashMap<>();
 	static final int WRAP_PT = 170;
 	static final String OFFLINE = "Couldn't reach Anvil — try again in a moment.";
-	static final Color DONE_DOT = new Color(0x6fdc6f);
+	static final Color DONE_DOT = new Color(0x6fdc6f), RAISED = new Color(0x3a3a3a), INK = new Color(0x1e1e1e), RAISED_HOVER = new Color(0x474747);
 
 	Host host;
 	ItemManager items;
@@ -129,9 +129,8 @@ class UiView extends JPanel {
 	 */
 	Map<String, String> openPanes = new HashMap<>();
 	/** Countdowns on screen, run once a second while there are any. */
-	List<Runnable> tickers = new ArrayList<>();
-	/** The counts on screen that move without asking the site again ({@code live}), see {@link #tickLive}. */
-	List<Runnable> lives = new ArrayList<>();
+	/** lives: the counts on screen that move without asking the site again ({@code live}), see {@link #tickLive}. */
+	List<Runnable> tickers = new ArrayList<>(), lives = new ArrayList<>();
 	Timer ticker = new Timer(1000, e -> tickers.forEach(Runnable::run));
 	/** Live lists on screen (node {@code feed}): push rows find them by id, see {@link #feedPush}. */
 	List<FeedList> feeds = new ArrayList<>();
@@ -156,18 +155,15 @@ class UiView extends JPanel {
 	JComponent lastClicked;
 	/** Where each nav pane was scrolled to ("slot:pane"), kept across redraws. */
 	Map<String, Integer> scrolls = new HashMap<>();
-	static final Color RAISED = new Color(0x3a3a3a);
-	static final Color INK = new Color(0x1e1e1e);
-	static final Color RAISED_HOVER = new Color(0x474747);
 
-	UiView(Host host, ItemManager items, SpriteManager sprites, SkillIconManager skills) {
+	UiView(Host h, ItemManager i, SpriteManager s, SkillIconManager k) {
 		super(new BorderLayout());
 		setBackground(DARK_GRAY_COLOR);
 		setAlignmentX(LEFT_ALIGNMENT);
-		this.host = host;
-		this.items = items;
-		this.sprites = sprites;
-		this.skills = skills;
+		host = h;
+		items = i;
+		sprites = s;
+		skills = k;
 	}
 
 	/** Fetch a view and show it in place of everything; {@code waiting} shows meanwhile. */
@@ -256,9 +252,8 @@ class UiView extends JPanel {
 			} else if (!named.contains(f.id)) {
 				// Another channel's line: its segment on the chat's switch counts it.
 				if (rows != null) f.bump(named, rows.size());
-			} else if (rows != null) {
-				f.add(rows);
-			} else if (ids != null) {
+			} else if (rows != null) f.add(rows);
+			else if (ids != null) {
 				f.remove(ids);
 			} else if ("rowsreact".equals(t)) f.reaction(m);
 		}
@@ -320,9 +315,8 @@ class UiView extends JPanel {
 		if (ui != null && ui.equals(drawn.get(key))) return; // the same answer: leave what's on screen alone
 		drawn.put(key, ui);
 		var slot = slots.get(into);
-		if (slot == null) {
-			render(view);
-		} else if (slot.first != null && ui != null) {
+		if (slot == null) render(view);
+		else if (slot.first != null && ui != null) {
 			// A page fetched into a nav slot is a page of its own: the pane left is kept for Back.
 			var vp = leave(slot, into, "~" + n);
 			replace(slot.holder, node(ui));
@@ -341,8 +335,7 @@ class UiView extends JPanel {
 		holder.removeAll();
 		holder.add(c, CENTER);
 		growCappedAncestors(c); // new content may be taller than a capped card around it was built for
-		holder.revalidate();
-		holder.repaint();
+		redraw(holder);
 	}
 
 	static JPanel message(String text) {
@@ -397,9 +390,8 @@ class UiView extends JPanel {
 				var slot = slots.get(into);
 				var name = str(a, "pane");
 				var pane = slot == null ? null : obj(slot.panes, name);
-				if (pane != null && slot.first != null) {
-					go(slot, into, name, pane);
-				} else if (pane != null) {
+				if (pane != null && slot.first != null) go(slot, into, name, pane);
+				else if (pane != null) {
 					openPanes.put(into, name);
 					drawn.remove(into);
 					replace(slot.holder, node(pane));
@@ -432,9 +424,7 @@ class UiView extends JPanel {
 				host.pin(num(a, "event", 0), num(a, "tile", 0), bool(a, "on"));
 				var then = obj(a, "then");
 				if (then != null) act(then);
-				break;
-			default:
-				// An action this version doesn't know does nothing.
+			// An action this version doesn't know does nothing.
 		}
 	}
 
@@ -542,7 +532,7 @@ class UiView extends JPanel {
 				var primary = kind.equals("primary");
 				var plain = kind.equals("plain");
 				if (primary || plain || kind.equals("outline")) {
-					b.setBackground(primary ? BRAND_ORANGE : INK);
+					bg(b, primary ? BRAND_ORANGE : INK);
 					b.setForeground(primary ? INK : plain ? new Color(0xe0e0e0) : BRAND_ORANGE);
 					if (!plain) b.setFont(BOLD);
 					b.putClientProperty("edge", primary ? null : plain ? RAISED : BRAND_ORANGE);
@@ -596,11 +586,7 @@ class UiView extends JPanel {
 		var edge = color(str(n, "edge"), null);
 		var fill = card || "card".equals(bg) ? DARKER_GRAY_COLOR
 			: "raised".equals(bg) ? RAISED : "panel".equals(bg) ? DARK_GRAY_COLOR : teamColor(bg, null);
-		if (fill == null && edge == null && !n.has("on")) {
-			var p = new JPanel(layout);
-			p.setOpaque(false);
-			return p;
-		}
+		if (fill == null && edge == null && !n.has("on")) return bare(new JPanel(layout));
 		return new Round(layout, card ? num(n, "rad", 6) : 4, fill, edge,
 			"raised".equals(bg) ? RAISED_HOVER : fill == DARKER_GRAY_COLOR ? new Color(0x262626) : null);
 	}
@@ -622,7 +608,7 @@ class UiView extends JPanel {
 	JComponent row(JsonObject n) {
 		var p = surface(n, new BorderLayout(num(n, "gap", 6), 0), false);
 		int pad = num(n, "pad", 0), inset = num(n, "inset", pad);
-		p.setBorder(createEmptyBorder(pad, inset, pad, pad));
+		pad(p, pad, inset, pad, pad);
 		for (var part : new String[][]{{"l", WEST}, {"c", CENTER}, {"r", EAST}}) {
 			var o = obj(n, part[0]);
 			if (o != null) p.add(node(o), part[1]);
@@ -689,11 +675,7 @@ class UiView extends JPanel {
 			l.setPreferredSize(d);
 			l.setMaximumSize(d);
 		} else if (w > 0) l.setPreferredSize(new Dimension(w, l.getPreferredSize().height));
-		if (bool(n, "cell")) {
-			l.setBorder(createEmptyBorder(3, 4, 3, 4));
-			l.setOpaque(true);
-			l.setBackground(DARK_GRAY_COLOR);
-		}
+		if (bool(n, "cell")) pad(bg(l, DARK_GRAY_COLOR), 3, 4, 3, 4).setOpaque(true);
 		return l;
 	}
 
@@ -705,8 +687,7 @@ class UiView extends JPanel {
 	}
 
 	JComponent icon(JsonObject n) {
-		var dim = bool(n, "dim");
-		JLabel l = !dim ? new ClipLabel() : new ClipLabel() {
+		JLabel l = !bool(n, "dim") ? new ClipLabel() : new ClipLabel() {
 			protected void paintComponent(Graphics g) {
 				var g2 = (Graphics2D) g.create();
 				g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.25f));
@@ -731,8 +712,7 @@ class UiView extends JPanel {
 		var b = new JsonObject();
 		b.add("c", n.get("c"));
 		b.addProperty("gap", 6);
-		var body = (JPanel) col(b);
-		body.setBorder(createEmptyBorder(0, 10, 10, 10));
+		var body = pad((JPanel) col(b), 0, 10, 10, 10);
 		var pic = new Icon[1];
 		var g = arr(n, "grad");
 		var two = g != null && g.size() > 1;
@@ -790,7 +770,7 @@ class UiView extends JPanel {
 				body.setBounds(0, bannerH - up, getWidth(), getHeight() - bannerH + up);
 			}
 		};
-		card.setOpaque(false);
+		bare(card);
 		card.add(body); // first = painted last, over the strip
 		card.add(strip);
 		return capH(card);
@@ -799,9 +779,8 @@ class UiView extends JPanel {
 	/** A site picture: it takes no room until a valid image has decoded. */
 	JComponent img(JsonObject n) {
 		int w = max(1, min(240, num(n, "w", 64))), h = max(1, min(240, num(n, "h", 40)));
-		var l = new JLabel("", JLabel.CENTER);
-		l.setOpaque(false);
-		l.setBackground(DARKER_GRAY_COLOR);
+		var l = bare(new JLabel("", JLabel.CENTER));
+		bg(l, DARKER_GRAY_COLOR);
 		var empty = new Dimension(0, 0);
 		sizeTo(l, empty);
 		l.setVisible(false);
@@ -942,7 +921,7 @@ class UiView extends JPanel {
 			bar.setLeftLabel("");
 			bar.setRightLabel("");
 			bar.setForeground(fg);
-			bar.setBackground(bg);
+			bg(bar, bg);
 			bar.setPreferredSize(new Dimension(0, h));
 			bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
 			return bar;
@@ -981,7 +960,7 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		bar.setOpaque(false);
+		bare(bar);
 		bar.setPreferredSize(new Dimension(0, h));
 		return capH(bar);
 	}
@@ -1030,16 +1009,13 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		gutter.setOpaque(false);
+		bare(gutter);
 		gutter.setPreferredSize(new Dimension(18, 18));
 		var body = Ui.row(0);
-		body.setBorder(createEmptyBorder(0, 0, line != null ? 8 : 0, 0));
+		pad(body, 0, 0, line != null ? 8 : 0, 0);
 		var c = obj(n, "c");
 		if (c != null) body.add(node(c), CENTER);
-		var p = new Round(new BorderLayout(6, 0), 4, null, null, null);
-		p.add(gutter, WEST);
-		p.add(body, CENTER);
-		return capH(p);
+		return capH(put(new Round(new BorderLayout(6, 0), 4, null, null, null), gutter, WEST, body, CENTER));
 	}
 
 	/**
@@ -1079,8 +1055,7 @@ class UiView extends JPanel {
 		}));
 		open.accept(first);
 		if (links.size() < bodies.size()) {
-			wrap.add(gap(4));
-			wrap.add(body);
+			addAll(wrap, gap(4), body);
 		}
 		return wrap;
 	}
@@ -1088,7 +1063,7 @@ class UiView extends JPanel {
 	/** A segmented switch: a dark rounded track, the picked segment filled orange with dark bold text. */
 	static JComponent segments(List<String> labels, String first, Consumer<String> picked) {
 		var strip = new Round(new GridLayout(1, labels.size(), 2, 0), 4, DARKER_GRAY_COLOR, null, null);
-		strip.setBorder(createEmptyBorder(2, 2, 2, 2));
+		pad(strip, 2, 2, 2, 2);
 		var segs = new LinkedHashMap<String, Round>();
 		Consumer<String> paint = name -> segs.forEach((k, seg) -> {
 			var on = k.equals(name);
@@ -1101,7 +1076,7 @@ class UiView extends JPanel {
 		for (var name : labels) {
 			var seg = new Round(new BorderLayout(), 3, BRAND_ORANGE, null, null);
 			var l = new ClipLabel(plainText(name), JLabel.CENTER);
-			l.setBorder(createEmptyBorder(3, 2, 4, 2));
+			pad(l, 3, 2, 4, 2);
 			seg.add(l, CENTER);
 			onClick(seg, () -> {
 				paint.accept(name);
@@ -1115,8 +1090,7 @@ class UiView extends JPanel {
 	}
 
 	JComponent fold(JsonObject n) {
-		var wrap = column();
-		wrap.setOpaque(false);
+		var wrap = bare(column());
 		var head = Ui.row(5);
 		head.add(node(n.getAsJsonObject("head")), CENTER);
 		var chevron = new ClipLabel();
@@ -1130,11 +1104,9 @@ class UiView extends JPanel {
 		clickable(capH(head), () -> {
 			body.setVisible(!body.isVisible());
 			paint.run();
-			wrap.revalidate();
-			wrap.repaint();
+			redraw(wrap);
 		});
-		wrap.add(head);
-		wrap.add(body);
+		addAll(wrap, head, body);
 		return wrap;
 	}
 
@@ -1143,8 +1115,7 @@ class UiView extends JPanel {
 	 * by its {@code k}, else its own text; a {@code q} row shows only while something is typed.
 	 */
 	JComponent filter(JsonObject n) {
-		var wrap = column();
-		wrap.setOpaque(false);
+		var wrap = bare(column());
 		var none = small(str(n, "none"), MUTED);
 		var more = small(str(n, "more"), MUTED);
 		int max = num(n, "max", Integer.MAX_VALUE);
@@ -1152,8 +1123,7 @@ class UiView extends JPanel {
 		String[] query = {""};
 		int[] shown = {0};
 
-		var lists = column();
-		lists.setOpaque(false);
+		var lists = bare(column());
 		for (var e : all(n, "c")) {
 			var list = e.getAsJsonObject();
 			var box = node(list);
@@ -1173,8 +1143,7 @@ class UiView extends JPanel {
 						shown[0]++;
 					}
 				}
-				box.revalidate();
-				box.repaint();
+				redraw(box);
 			});
 			lists.add(box);
 		}
@@ -1182,8 +1151,7 @@ class UiView extends JPanel {
 		var xs = arr(n, "x");
 		var xt = obj(n, "xt");
 		if (xs != null && xt != null) {
-			var box = column();
-			box.setOpaque(false);
+			var box = bare(column());
 			var built = new HashMap<Integer, JComponent>();
 			refills.add(() -> {
 				box.removeAll();
@@ -1194,8 +1162,7 @@ class UiView extends JPanel {
 					box.add(built.computeIfAbsent(i, j -> node(fill(xt, v))));
 					shown[0]++;
 				}
-				box.revalidate();
-				box.repaint();
+				redraw(box);
 			});
 			lists.add(box);
 		}
@@ -1208,19 +1175,15 @@ class UiView extends JPanel {
 		refill.run();
 		if (bool(n, "box")) {
 			var search = new SearchField(str(n, "hint"), "");
-			search.setBackground(DARK_GRAY_COLOR);
+			bg(search, DARK_GRAY_COLOR);
 			onEdit(search, () -> {
 				query[0] = search.getText().trim();
 				refill.run();
-				wrap.revalidate();
-				wrap.repaint();
+				redraw(wrap);
 			});
-			wrap.add(capH(left(search)));
-			wrap.add(gap(6));
+			addAll(wrap, capH(left(search)), gap(6));
 		}
-		wrap.add(none);
-		wrap.add(n.has("h") ? scrollBox(lists, num(n, "h", 300)) : lists);
-		wrap.add(more);
+		addAll(wrap, none, n.has("h") ? scrollBox(lists, num(n, "h", 300)) : lists, more);
 		return wrap;
 	}
 
@@ -1228,7 +1191,7 @@ class UiView extends JPanel {
 	static JScrollPane scrollBox(JComponent view, int h) {
 		var sp = new JScrollPane(view, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 		sp.setBorder(createEmptyBorder());
-		sp.setOpaque(false);
+		bare(sp);
 		sp.getViewport().setOpaque(false);
 		sp.getVerticalScrollBar().setUnitIncrement(16);
 		SlimScrollBarUI.applyTo(sp);
@@ -1389,10 +1352,7 @@ class UiView extends JPanel {
 				spinner.setFont(SMALL);
 				darkInput(((JSpinner.DefaultEditor) spinner.getEditor()).getTextField());
 				inputs.put(name, () -> String.valueOf(spinner.getValue()));
-				var row = Ui.row(6);
-				row.add(small(str(n, "label"), MUTED), WEST);
-				row.add(spinner, CENTER);
-				return capH(row);
+				return capH(put(Ui.row(6), small(str(n, "label"), MUTED), WEST, spinner, CENTER));
 			case "text":
 				// A typed answer (a sign-up question). One line; the site caps the length.
 				var box = new JTextField(value);
@@ -1403,7 +1363,7 @@ class UiView extends JPanel {
 			case "check":
 				var check = new JCheckBox(plainText(str(n, "label")), "1".equals(value));
 				check.setFont(SMALL);
-				check.setOpaque(false);
+				bare(check);
 				inputs.put(name, () -> check.isSelected() ? "1" : "");
 				return check;
 			default:
@@ -1427,11 +1387,10 @@ class UiView extends JPanel {
 				once(3_000 /* DUE_REFRESH_MS */, e -> refresh(true));
 			}
 			// Past a day, "4d 4h" — "100:15:48" reads as a clock, not as four days.
-			var clock = secs >= 86400
-				? String.format(Locale.ROOT, "%dd %dh", secs / 86400, secs % 86400 / 3600)
-				: secs >= 3600
-				? String.format(Locale.ROOT, "%d:%02d:%02d", secs / 3600, secs % 3600 / 60, secs % 60)
-				: String.format(Locale.ROOT, "%d:%02d", secs / 60, secs % 60);
+			var h = secs / 3600;
+			// "2d 5h", "5:04:09", or "4:09" under an hour (the hours arg unused).
+			var clock = h >= 24 ? String.format(Locale.ROOT, "%dd %dh", h / 24, h % 24)
+				: String.format(Locale.ROOT, h > 0 ? "%d:%02d:%02d" : "%2$d:%3$02d", h, secs % 3600 / 60, secs % 60);
 			l.setText(plainText(at < 0 ? str(n, "none") : secs == 0 ? str(n, "due") : str(n, "prefix") + clock));
 		};
 		paint.run();
@@ -1491,14 +1450,14 @@ class UiView extends JPanel {
 
 			public void mouseEntered(MouseEvent e) {
 				c.setOpaque(true);
-				c.setBackground(hover);
+				bg(c, hover);
 				c.repaint();
 			}
 
 			public void mouseExited(MouseEvent e) {
 				if (c.getMousePosition(true) == null) { // into a child is still inside
 					c.setOpaque(opaque);
-					c.setBackground(base);
+					bg(c, base);
 					c.repaint();
 				}
 			}
@@ -1569,9 +1528,8 @@ class UiView extends JPanel {
 		var sb = new StringBuilder(str(n, "s")).append(' ').append(str(n, "alt"));
 		for (var e : n.entrySet()) {
 			var v = e.getValue();
-			if (v.isJsonObject()) {
-				sb.append(' ').append(words(v.getAsJsonObject()));
-			} else if (v.isJsonArray()) {
+			if (v.isJsonObject()) sb.append(' ').append(words(v.getAsJsonObject()));
+			else if (v.isJsonArray()) {
 				for (var x : v.getAsJsonArray()) if (x.isJsonObject()) sb.append(' ').append(words(x.getAsJsonObject()));
 			}
 		}
@@ -1651,8 +1609,7 @@ class UiView extends JPanel {
 			if (e.equals(k) || fold(s.getName()).equals(k) || e.equals("the" + k)) return s;
 			// RuneLite says more than we do (barrows ↔ BARROWS_CHESTS) or less (…ExpertMode ↔ …_EXPERT);
 			// longest match wins, so the expert raid doesn't settle for the plain one.
-			var fits = e.startsWith(k) || (e.length() >= 6 && k.startsWith(e));
-			if (fits && e.length() > bestLen) {
+			if ((e.startsWith(k) || e.length() >= 6 && k.startsWith(e)) && e.length() > bestLen) {
 				best = s;
 				bestLen = e.length();
 			}

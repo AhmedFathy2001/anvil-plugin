@@ -220,9 +220,9 @@ public class AnvilSidebarDataSource {
 		static final PanelActions NONE = new PanelActions(false, false, null);
 
 		/** Show "Sync clan roster": admin, at home, with a readable clan channel. */
-		final boolean canSyncRoster;
+		final boolean canSyncRoster,
 		/** Show "Sync profile": the site takes profile data and it's the one we're signed in to. */
-		final boolean canSyncProfile;
+			canSyncProfile;
 		/** Why the roster button is absent, when the reason is worth saying. Null when it isn't. */
 		final String rosterNote;
 	}

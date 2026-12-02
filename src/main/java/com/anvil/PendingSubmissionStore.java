@@ -43,11 +43,8 @@ public class PendingSubmissionStore {
 		int eventId, tileId, teamId, amount;
 		String label, note, screenshotFile;
 		long timestamp;
-		// itemId / durationSeconds / inferred / note: read from proofs older builds saved (legacyFacts).
-		Integer itemId, durationSeconds;
-		// capturedRsn: character the drop was obtained on; only re-submitted while on it. inferred: the
-		// item was worked out, not seen (DuplicateInference); the site flags it for review.
-		String capturedRsn, inferred;
+		// capturedRsn: character the drop was obtained on; only re-submitted while on it.
+		String capturedRsn;
 		// Shared kills/runs: teammates seen + party size at the time (lib/coopRuns on the site). Null
 		// when the tile doesn't ask; kept on disk so a retried proof still says who was there.
 		List<String> coopGroup;
@@ -65,18 +62,6 @@ public class PendingSubmissionStore {
 		JsonArray facts;
 		JsonObject keys = new JsonObject();
 		long keyAt; // when the last key came: the site reverses a credit a minute after it
-	}
-
-	/**
-	 * A proof an older build saved for one tile (no facts) as the same submission in a `tile` fact:
-	 * its note marks it as one, and the site keeps that note and the saved banner.
-	 */
-	static JsonArray legacyFacts(PendingSubmission p) {
-		var f = obj("k", "tile", "t", p.tileId, "n", Math.max(1, p.amount));
-		some(f, "sec", p.durationSeconds, "item", p.itemId);
-		if (p.inferred != null) f.addProperty("inf", p.inferred);
-		f.addProperty("note", p.note == null ? "" : p.note);
-		return one(f);
 	}
 
 	/** The directory, created on demand, or null when there is nowhere to write. */
@@ -132,7 +117,6 @@ public class PendingSubmissionStore {
 				remove(sub);
 				continue;
 			}
-			if (sub.facts == null && !sub.manual) sub.facts = legacyFacts(sub);
 			result.add(sub);
 		}
 		return result;

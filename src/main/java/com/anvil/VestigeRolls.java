@@ -35,9 +35,9 @@ class VestigeRolls {
 	static class Result {
 		final State state;
 		/** True when this drop WAS the vestige. */
-		final boolean vestige;
+		final boolean vestige,
 		/** True when the next unique from this boss is guaranteed to be the vestige. */
-		final boolean vestigeNext;
+			vestigeNext;
 		/** One line for chat and the drop post, or null when there's nothing worth saying. */
 		final String line;
 	}

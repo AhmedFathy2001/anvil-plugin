@@ -36,14 +36,11 @@ class ChatFlair {
 		/** Tenure chat shape, 1-6 (Apprentice … Legend, tenure.png); drawn instead of {@code s}, any tier. */
 		Integer t;
 		/** The owner's own look for dark surfaces / light (parchment) ones: drawn as-is, never adapted. */
-		Surface d;
-		Surface l;
+		Surface d, l;
 		// Derived once per wire style. Entries are immutable after adoption and shared by every name
 		// wearing the same look; transient keeps these client-only caches off Gson's wire format.
-		transient String darkColor;
-		transient String opaqueColor;
-		transient List<String> darkGradient;
-		transient List<String> opaqueGradient;
+		transient String darkColor, opaqueColor;
+		transient List<String> darkGradient, opaqueGradient;
 
 		/** A Patron: the star. */
 		boolean patron() {
@@ -207,8 +204,7 @@ class ChatFlair {
 	}
 
 	// Compiled once: normalize runs for every chat sender and every friends / channel list row.
-	static final Pattern SPACES = Pattern.compile("[\\s_]+");
-	static final Pattern TAGS = Pattern.compile("<[^>]*>");
+	static final Pattern SPACES = Pattern.compile("[\\s_]+"), TAGS = Pattern.compile("<[^>]*>");
 	static final int MAX_NAME_LENGTH = 24;
 
 	/** A sender column's text ("[02:25] <img=1>Name:" with any colouring): the name inside, or null. */
@@ -255,8 +251,7 @@ class ChatFlair {
 				if (to < text.length() && Character.isLetterOrDigit(text.charAt(to))) continue;
 				var e = entry(text.substring(from, to));
 				if (e == null) continue;
-				int x0 = width.applyAsInt(before);
-				int x1 = width.applyAsInt(raw.substring(0, at[to - 1] + 1));
+				int x0 = width.applyAsInt(before), x1 = width.applyAsInt(raw.substring(0, at[to - 1] + 1));
 				if (x >= x0 && x < x1) return tierLabel(e);
 				break;
 			}
@@ -433,8 +428,7 @@ class ChatFlair {
 		// A sender column ends at the colon; a split-PM line is "From/To Name: …". A typed "[Clan] Bob: hi"
 		// in a message widget is neither.
 		if (!m.matches() || (pmLine ? m.group(2) == null : !m.group(4).trim().isEmpty())) return null;
-		int from = m.start(3);
-		int to = m.end(3);
+		int from = m.start(3), to = m.end(3);
 		while (from < to && s.text.charAt(from) == ' ') from++;
 		while (to > from && s.text.charAt(to - 1) == ' ') to--;
 		return from < to && to - from <= MAX_NAME_LENGTH ? paintAt(raw, s, from, to, star, opaque, shift) : null;
@@ -554,9 +548,7 @@ class ChatFlair {
 		var s = shown(target);
 		int from = s.text.indexOf(name.replace('\u00A0', ' '));
 		if (from < 0) return null;
-		int rs = s.at[from];
-		int re = s.at[from + name.length() - 1] + 1;
-		int k = shown(d).at[0];
+		int rs = s.at[from], re = s.at[from + name.length() - 1] + 1, k = shown(d).at[0];
 		if (rs >= k && target.startsWith(d, rs - k)) return null;
 		// The colour tags right before the name are whoever coloured it last: replaced with ours.
 		int start = rs;
@@ -738,8 +730,7 @@ class ChatFlair {
 	 * carries tags inside (gradient-painted already) or our paint is right before it (painted already).
 	 */
 	String paintAt(String raw, Shown s, int from, int to, String star, boolean opaque, double shift) {
-		int rs = s.at[from];
-		int re = s.at[to - 1] + 1;
+		int rs = s.at[from], re = s.at[to - 1] + 1;
 		var name = raw.substring(rs, re);
 		if (name.indexOf('<') >= 0) return null;
 		var d = decorateReadable(name, star, shift, opaque);

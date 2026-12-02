@@ -164,17 +164,45 @@ class Ui {
 
 	/** A {@link #column} as a card: the darker surface with an 8px inset. */
 	static JPanel block() {
-		var p = column();
-		p.setBackground(DARKER_GRAY_COLOR);
-		p.setBorder(createEmptyBorder(8, 8, 8, 8));
-		return p;
+		return pad(bg(column(), DARKER_GRAY_COLOR), 8, 8, 8, 8);
 	}
 
 	/** A transparent, left-aligned BorderLayout row with {@code hgap} between its parts. */
 	static JPanel row(int hgap) {
-		var p = new JPanel(new BorderLayout(hgap, 0));
-		p.setOpaque(false);
-		return left(p);
+		return left(bare(new JPanel(new BorderLayout(hgap, 0))));
+	}
+
+	/** {@code c} with an empty border of these insets. */
+	static <T extends JComponent> T pad(T c, int t, int l, int b, int r) {
+		c.setBorder(createEmptyBorder(t, l, b, r));
+		return c;
+	}
+
+	/** {@code c}, not opaque. */
+	static <T extends JComponent> T bare(T c) {
+		c.setOpaque(false);
+		return c;
+	}
+
+	static <T extends JComponent> T bg(T c, Color color) {
+		c.setBackground(color);
+		return c;
+	}
+
+	static <T extends Container> T addAll(T into, Component... parts) {
+		for (var c : parts) into.add(c);
+		return into;
+	}
+
+	/** {@code c} with each part added under the constraint after it: put(row, name, WEST, value, CENTER). */
+	static <T extends Container> T put(T c, Object... parts) {
+		for (int i = 0; i < parts.length; i += 2) c.add((Component) parts[i], parts[i + 1]);
+		return c;
+	}
+
+	static void redraw(JComponent c) {
+		c.revalidate();
+		c.repaint();
 	}
 
 	static Component gap(int h) {

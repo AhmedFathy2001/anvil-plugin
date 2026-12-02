@@ -78,7 +78,7 @@ public interface AnvilConfig extends Config {
 	// Not shown in settings. RuneLite only draws a plugin's settings page when it's opened, so a page
 	// left open across a sign-in kept showing an empty box — and its focus-out save could write that
 	// empty value back and sign the member out. The side panel owns signing in and out instead.
-	@ConfigItem(keyName = "playerToken", name = "Account Token", description = "Set by Sign in in the Anvil side panel.", position = 2, secret = true, hidden = true)
+	@ConfigItem(keyName = "playerToken", name = "Account Token", description = "", secret = true, hidden = true)
 	default String playerToken() { return ""; }
 
 	@ConfigItem(keyName = "profileLookupMenu", name = "Anvil lookup on players", description = "An \"Anvil\" option on player names opens their profile; off hides it everywhere.", position = 0, section = lookupSection)
@@ -121,7 +121,7 @@ public interface AnvilConfig extends Config {
 
 	// Hidden from the settings panel: the play-cycle allowlist is managed via the Anvil side panel's
 	// sound toggles, which read/write this key. Kept as a config key so the selection persists/syncs.
-	@ConfigItem(keyName = "bannerSoundClip", name = "Banner sound clip", description = "Banner clips to cycle (blank = all), managed in the side panel.", position = 7, section = bingoSection, hidden = true)
+	@ConfigItem(keyName = "bannerSoundClip", name = "Banner sound clip", description = "", hidden = true)
 	default String bannerSoundClip() { return ""; }
 
 	@ConfigItem(keyName = "shareActivity", name = "Share clan posts", description = "Post your drops, pets, deaths, levels and achievements to your clan's Discord. Which ones: Anvil website, Settings > Announcements.", position = 0, section = deathsSection)

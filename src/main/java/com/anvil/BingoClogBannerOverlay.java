@@ -23,8 +23,7 @@ import java.util.concurrent.atomic.*;
  */
 public class BingoClogBannerOverlay extends Overlay {
 	// Design space (matches Skeldoor's .collection-log-panel). 1.0 = original asset size.
-	static final int BASE_W = 178;
-	static final int BASE_H = 100;
+	static final int BASE_W = 178, BASE_H = 100;
 
 	// The bottom label wraps onto a second line at full size when it's too wide — the RS font is a
 
@@ -32,18 +31,17 @@ public class BingoClogBannerOverlay extends Overlay {
 
 	// Animation (matches the reference gif): a thin line grows to full WIDTH, then the whole
 	// background unsquishes to full HEIGHT; close reverses it. Linear motion, no fade.
-	static final long H_EXPAND_MS = 800;    // line grows to full width
-	static final long V_EXPAND_MS = 800;    // unsquish to full height
-	static final long V_COLLAPSE_MS = 650;  // squish back down to the line
-	static final long H_COLLAPSE_MS = 650;  // line shrinks to nothing
+	static final long H_EXPAND_MS = 800,    // line grows to full width
+		V_EXPAND_MS = 800,    // unsquish to full height
+		V_COLLAPSE_MS = 650,  // squish back down to the line
+		H_COLLAPSE_MS = 650;  // line shrinks to nothing
 	static final int LINE_H = 1;            // design-px height of the thin opening line
 
 	static final Color ORANGE = new Color(255, 152, 31);
 
 	ConcurrentLinkedQueue<String[]> queue = new ConcurrentLinkedQueue<>();
 	final BufferedImage background;
-	final Font headerFont;
-	final Font bodyFont;
+	final Font headerFont, bodyFont;
 	String[] active; // {top, middle, bottom}
 	/** {@link #active} wrapped to the panel, once per banner rather than every frame; null until first drawn. */
 	List<List<String>> wrapped;
@@ -109,8 +107,7 @@ public class BingoClogBannerOverlay extends Overlay {
 
 		// w/h = current panel size; line = just the thin opening/closing line (no bg/text yet).
 		var line = e < hEnd || e >= vCollapseEnd;
-		float w = BASE_W;
-		float h = line ? LINE_H : BASE_H;
+		float w = BASE_W, h = line ? LINE_H : BASE_H;
 		if (e < hEnd) {
 			// P1: thin line grows to full width.
 			w = BASE_W * (e / (float) H_EXPAND_MS);
@@ -125,10 +122,9 @@ public class BingoClogBannerOverlay extends Overlay {
 			w = BASE_W * (1f - (e - vCollapseEnd) / (float) H_COLLAPSE_MS);
 		}
 
-		int iw = max(1, round(w));
-		int ih = max(1, round(h));
-		int x = (BASE_W - iw) / 2; // centre the (partly-open) panel within the reserved area
-		int y = (BASE_H - ih) / 2;
+		int iw = max(1, round(w)), ih = max(1, round(h)),
+			x = (BASE_W - iw) / 2, // centre the (partly-open) panel within the reserved area
+			y = (BASE_H - ih) / 2;
 
 		var g2 = (Graphics2D) g.create();
 		// Glide to the dodge spot (and back) instead of jumping when the popup comes or goes; a banner
@@ -201,8 +197,7 @@ public class BingoClogBannerOverlay extends Overlay {
 			var shown = lines.get(i);
 			g.setFont(Ui.fit(font, shown));
 			var fm = g.getFontMetrics();
-			int x = (BASE_W - fm.stringWidth(shown)) / 2;
-			int baseline = topY + i * 15 /* WRAP_LINE_H */ + fm.getAscent();
+			int x = (BASE_W - fm.stringWidth(shown)) / 2, baseline = topY + i * 15 /* WRAP_LINE_H */ + fm.getAscent();
 			g.setColor(Color.BLACK);
 			g.drawString(shown, x + 1, baseline + 1);
 			g.setColor(color);

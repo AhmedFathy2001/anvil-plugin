@@ -67,15 +67,14 @@ class AccountProgress {
 		var out = new LinkedHashMap<String, Integer>();
 		if (client == null) return out;
 
-		int questPoints = client.getVarpValue(VarPlayerID.QP);
-		int caPoints = client.getVarbitValue(VarbitID.CA_POINTS);
+		int questPoints = client.getVarpValue(VarPlayerID.QP), caPoints = client.getVarbitValue(VarbitID.CA_POINTS);
 
 		// Everything zero is what an unpopulated client looks like, not what an account looks like:
 		// even a fresh account has quest points from the tutorial's first quest soon enough, and a
 		// real one never has all of these at zero at once.
 		// Regions complete at each tier (easy, medium, hard, elite), counted off each region's mask.
-		int[] masks = new int[DIARY_VARBITS.length];
-		int[] diaries = new int[DIARY_KEYS.length];
+		int[] masks = new int[DIARY_VARBITS.length],
+			diaries = new int[DIARY_KEYS.length];
 		int diaryTotal = 0;
 		// One region's four tiers, as a mask: easy 1, medium 2, hard 4, elite 8 — the site's numbering.
 		for (int region = 0; region < masks.length; region++) for (int tier = 0; tier < diaries.length; tier++) if (client.getVarbitValue(DIARY_VARBITS[region][tier]) > 0) {

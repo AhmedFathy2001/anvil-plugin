@@ -17,11 +17,9 @@ class ClogPage {
 	/** Entry title as the log prints it — "Abyssal Sire". The site maps it to its own page id. */
 	final String name;
 	/** Obtained item ids, in the order the log lists them. Parallel to {@link #quantities}. */
-	final int[] itemIds;
-	final int[] quantities;
+	final int[] itemIds, quantities;
 	/** The log's own "Obtained: 5/9" pair — the site shows progress without owning the catalogue. */
-	final int obtained;
-	final int total;
+	final int obtained, total;
 	/** The counter lines under the title, label → value. Empty for pages that print none. */
 	final Map<String, Integer> counts;
 	/** 64-bit content hash — what makes "has this page changed?" a comparison, not a diff. */

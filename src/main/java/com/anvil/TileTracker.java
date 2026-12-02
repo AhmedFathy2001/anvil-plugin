@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static com.anvil.TileTracker.Progress.*;
 import lombok.*;
 import java.awt.*;
 import java.util.*;
@@ -98,21 +99,12 @@ public class TileTracker {
 		drawn = new ArrayList<>(pins.values());
 	}
 
-	/** Pins saved before they were kept per account, handed to the first account that logs in. */
-	String legacyPins;
-
 	/**
 	 * A fresh start: the next login restores its pins even if it's the account that was logged in when
-	 * the plugin stopped. Pins saved before they were kept per account go to the first account seen —
-	 * almost always the one that pinned them — rather than being lost on the upgrade.
+	 * the plugin stopped.
 	 */
 	synchronized void startUp() {
 		account = -1;
-		var old = configManager.getConfiguration(G, CFG_PINS);
-		if (old != null) {
-			legacyPins = old;
-			configManager.unsetConfiguration(G, CFG_PINS);
-		}
 	}
 
 	/**
@@ -125,11 +117,6 @@ public class TileTracker {
 		shutDown();
 		account = hash;
 		var saved = hash == -1 ? null : configManager.getConfiguration(G, key());
-		if (saved == null && hash != -1 && legacyPins != null) {
-			saved = legacyPins;
-			configManager.setConfiguration(G, key(), saved);
-		}
-		if (hash != -1) legacyPins = null;
 		if (saved == null || saved.isEmpty()) return;
 		try {
 			parse(saved).forEach((tile, event) -> {
@@ -195,8 +182,8 @@ public class TileTracker {
 		if (w == null) return;
 		var p = fetch(w);
 		if (letGo(w, p)) {
-			drop(w, p == Progress.LOCKED ? "not open for you" : p == Progress.GONE ? "tile removed" : "couldn't load");
-		} else if (p != null && p != Progress.GONE) {
+			drop(w, p == LOCKED ? "not open for you" : p == GONE ? "tile removed" : "couldn't load");
+		} else if (p != null && p != GONE) {
 			if (p.phase != null && p.phase.contains("ended")) clear(w.event);
 			else show(w.event, tileId, w, p);
 		}
@@ -206,7 +193,7 @@ public class TileTracker {
 	 * Note one fetch on the pin and say whether to take it down: the site says the tile is gone, or it has failed {@link #MAX_FAILS} times without ever loading.
 	 */
 	static boolean letGo(Widget w, Progress p) {
-		if (p == Progress.GONE || p == Progress.LOCKED) return true; // deleted (a reseed) or off your boards: final, no retry
+		if (p == GONE || p == LOCKED) return true; // deleted (a reseed) or off your boards: final, no retry
 		if (p == null) return w.progress == null && ++w.fails >= MAX_FAILS;
 		w.fails = 0;
 		return false;
@@ -215,10 +202,10 @@ public class TileTracker {
 	/** The board's fetch; a pin with no board tries each live one. */
 	Progress fetch(Widget w) {
 		if (w.event > 0) return apiClient.fetchTileProgress(w.event, w.tileId);
-		var last = Progress.GONE;
+		var last = GONE;
 		for (int b : boards.get()) {
 			var p = apiClient.fetchTileProgress(b, w.tileId);
-			if (p != null && p != Progress.GONE) {
+			if (p != null && p != GONE) {
 				w.event = b;
 				save();
 				return p;
@@ -397,25 +384,22 @@ public class TileTracker {
 	/** The site's answer (lib/tileTracker): the viewer's team first, then the rest by progress. */
 	static class Progress {
 		/** lib/eventTime's phase: "upcoming", "active", "ended" or "force-ended". */
-		String phase;
-		String startsAt;
+		String phase, startsAt;
 		int tileId;
 		String label;
-		int points;
-		int goal;
+		int points, goal;
 		List<Team> teams;
 		/** Fetch result for "the site says this tile is not on your boards". */
-		static final Progress GONE = new Progress();
+		static final Progress GONE = new Progress(),
 		/** Fetch result for "exists, but not open for you" (a race step ahead, a closed tile). */
-		static final Progress LOCKED = new Progress();
+			LOCKED = new Progress();
 	}
 
 	static class Team {
 		int teamId;
 		String color;
 		long current;
-		boolean complete;
-		boolean mine;
+		boolean complete, mine;
 	}
 
 	/** One pinned tile: its name, any notes, and your team's bar (or the countdown before the start). */

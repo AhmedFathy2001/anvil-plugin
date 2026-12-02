@@ -51,7 +51,6 @@
   ["lootNotifyTiles", "Enable Settings > Chat > \"Loot drop notifications\" — this board has drop tiles, and bosses that spill their loot (Maggot King, Araxxor) only announce it on that line."],
   ["lootNotifyPosts", "Enable Settings > Chat > \"Loot drop notifications\" — clan rare-drop posts for corpse-boss loot (Maggot King uniques) rely on that chat line."],
   ["lootThresholdNudge", "Your in-game loot notification threshold is above the clan rare-drop floor — lower it (Settings > Chat > Loot drop notifications) or drops like Maggot King uniques won't post."],
-  ["notifyMoved", "Your Discord post and screenshot privacy settings are on the Anvil website now: Settings > Announcements. There's a link in the Anvil panel's settings tab."],
   ["feedHeld", "+{} more in the chat feed. Choose what shows on your Anvil profile."],
   ["clogUpToDate", "Collection log checked — your profile is up to date."],
   ["clogOncePerMinute", "Synced very recently — the site allows one sync a minute. Try again in {}s."],

@@ -34,8 +34,7 @@ import java.util.regex.*;
  *                activity-name fallback matches tiles like "gwenith glide" / "tempor tantrum".
  */
 class TimedClearParser {
-	static final Pattern SPACES = Pattern.compile("\\s+");
-	static final Pattern TRAILING_NON_LETTERS = Pattern.compile("[^a-z]+$");
+	static final Pattern SPACES = Pattern.compile("\\s+"), TRAILING_NON_LETTERS = Pattern.compile("[^a-z]+$");
 
 	// A duration keyword followed (within a few non-digits) by an [h:]mm:ss token. Fractional
 	// ".ff" tails are intentionally left out of the capture group. Minutes go to three digits:
@@ -135,8 +134,7 @@ class TimedClearParser {
 	// each with its own PB) — so a rank tile must match the EXACT rank the game reports, never a time
 	// cap (a Shark run is not just a slow Marlin run). The completion line names both:
 	//   "You have completed the Gwenith Glide and achieved the Marlin rank."
-	static final String[] TRIAL_COURSES = { "tempor tantrum", "jubbly jive", "gwenith glide" };
-	static final String[] TRIAL_RANKS = { "swordfish", "shark", "marlin" };
+	static final String[] TRIAL_COURSES = { "tempor tantrum", "jubbly jive", "gwenith glide" }, TRIAL_RANKS = { "swordfish", "shark", "marlin" };
 	// → chat-patterns.json "timed.trial_completion" (ChatPatterns).
 
 	/** {course, rank} from a Barracuda Trials completion line, or null if this line isn't one. */

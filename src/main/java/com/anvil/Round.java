@@ -10,8 +10,7 @@ import javax.swing.*;
  */
 class Round extends JPanel {
 	int arc;
-	Color hover;
-	Color edge;
+	Color hover, edge;
 	boolean filled;
 
 	Round(LayoutManager layout, int arc, Color fill, Color edge, Color hover) {

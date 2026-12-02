@@ -28,14 +28,15 @@ class RuleEngine {
 		/** Source key ("pp:" for pickpocketing) -> item ids rare enough to maybe post: screenshot and let the site judge. */
 		Map<String, Set<Integer>> rare = new HashMap<>();
 		/** Every drop tile is done: item gains stop counting (the site's rule). */
-		boolean blackout;
+		boolean blackout,
+		/** A tile judges the fight: kill and clear facts carry the encounter (Encounter). */
+			enc;
 	}
 
 	static class Rule {
 		int t;
 		String label;
-		long have;
-		long of;
+		long have, of;
 		List<String> src;
 	}
 
@@ -48,8 +49,7 @@ class RuleEngine {
 
 	static class KillRule extends Rule {
 		String unit;
-		boolean quiet;
-		boolean coop;
+		boolean quiet, coop;
 	}
 
 	static class ValueRule extends Rule {
@@ -70,16 +70,14 @@ class RuleEngine {
 	 */
 	static class EventRule extends Rule {
 		String on;
-		Set<String> keys;
+		Set<String> keys,
 		/** Keys that never hit, even through a wildcard (a combat task the tile already counts). */
-		Set<String> no;
+			no;
 		/** The event's value must be at most this (null = no cap) and at least {@code min}. */
 		Long max;
 		long min;
-		int party;
-		int lvl;
-		boolean team;
-		boolean coop;
+		int party, lvl;
+		boolean team, coop;
 		Set<Integer> need;
 		String say;
 		/** Judged on the site only: never counted or said here (raid tiles: {@link #raid}). */
@@ -99,12 +97,11 @@ class RuleEngine {
 	static class Out {
 		List<String> say = new ArrayList<>();
 		List<JsonObject> facts = new ArrayList<>();
-		boolean shot;
-		boolean coop;
+		boolean shot, coop,
 		/** A gain was held for its tile's batch: flushGains sends it. */
-		boolean held;
+			held,
 		/** A stat tile reached its goal: the stat push goes now. */
-		boolean done;
+			done;
 		/** Tile id → its local count after this event, for the panel's optimistic rows. */
 		Map<Integer, Long> raised = new HashMap<>();
 		/** Drop tiles this event moved, as they stood, for the in-game "tile progress" popup. */
@@ -118,6 +115,12 @@ class RuleEngine {
 
 	volatile Table table;
 	Map<Integer, Long> seenItems = new HashMap<>();
+	/** An award credited off its kill line: the loot event that brings the same item later is that one (a fire cape). */
+	Map<Integer, Long> heldItems = new HashMap<>();
+
+	synchronized void hold(int itemId, long until) {
+		heldItems.put(itemId, until);
+	}
 	Map<String, TreeSet<Long>> xpMinutes = new HashMap<>();
 	/** Gains held per tile until the batch goes or the tile completes. */
 	Map<Integer, Long> held = new HashMap<>();
@@ -201,8 +204,7 @@ class RuleEngine {
 			unverified.forEach(u::add);
 			f.add("unv", u);
 		}
-		if (inferred != null) f.addProperty("inf", inferred);
-		out.facts.add(f);
+		out.facts.add(put(f, "inf", inferred));
 		return out;
 	}
 
@@ -222,6 +224,8 @@ class RuleEngine {
 			var clog = "clog".equals(kind);
 			var last = seenItems.get(it[0]);
 			if (!clog && last != null && now - last < 3_000 /* DEDUP_MS */) continue;
+			var held = heldItems.get(it[0]);
+			if (!clog && held != null && now < held) continue;
 			var any = false;
 			Boolean huntOk = null;
 			for (var r : rules) {
@@ -253,9 +257,7 @@ class RuleEngine {
 		out.shot = true;
 		var f = fact("loot", source, kind);
 		f.add("items", sent);
-		if (party != null) f.addProperty("party", party);
-		if (inferred != null) f.addProperty("inf", inferred);
-		out.facts.add(put(f, kv));
+		out.facts.add(put(put(f, "party", party, "inf", inferred), kv));
 		return out;
 	}
 
@@ -421,10 +423,7 @@ class RuleEngine {
 
 	/** A `tile` fact: the tile, the amount, and extras in pairs (a null value is left out). */
 	static JsonObject tile(int id, long n, Object... kv) {
-		var f = fact("tile");
-		f.addProperty("t", id);
-		f.addProperty("n", n);
-		return put(f, kv);
+		return put(put(fact("tile"), "t", id, "n", n), kv);
 	}
 
 	static JsonObject put(JsonObject f, Object... kv) {
@@ -545,9 +544,7 @@ class RuleEngine {
 	}
 
 	static JsonObject fact(String k) {
-		var f = new JsonObject();
-		f.addProperty("k", k);
-		return f;
+		return put(new JsonObject(), "k", k);
 	}
 
 	static JsonObject fact(String k, String source, String kind) {
