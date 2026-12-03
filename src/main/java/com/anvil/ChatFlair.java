@@ -1,6 +1,7 @@
 package com.anvil;
 
 import static java.lang.Math.*;
+import static java.lang.Character.*;
 import static com.anvil.AnvilPlugin.empty;
 import static com.anvil.ChatPalette.*;
 import lombok.*;
@@ -239,16 +240,16 @@ class ChatFlair {
 		var s = shown(raw);
 		var at = s.at;
 		var c = s.text.toCharArray();
-		for (int i = 0; i < c.length; i++) c[i] = Character.toLowerCase(c[i]);
+		for (int i = 0; i < c.length; i++) c[i] = toLowerCase(c[i]);
 		var text = new String(c);
 		// Every place a painted word starts, and the bounded names that could start there:
 		// a handful of lookups per line, however long the list.
 		for (int from = 0; from < text.length(); from++) {
-			if (from > 0 && Character.isLetterOrDigit(text.charAt(from - 1)) || !Character.isLetterOrDigit(text.charAt(from))) continue;
+			if (from > 0 && isLetterOrDigit(text.charAt(from - 1)) || !isLetterOrDigit(text.charAt(from))) continue;
 			var before = raw.substring(0, at[from]);
 			if (!paintedJustBefore(before)) continue;
 			for (int to = min(text.length(), from + MAX_NAME_LENGTH); to > from; to--) {
-				if (to < text.length() && Character.isLetterOrDigit(text.charAt(to))) continue;
+				if (to < text.length() && isLetterOrDigit(text.charAt(to))) continue;
 				var e = entry(text.substring(from, to));
 				if (e == null) continue;
 				int x0 = width.applyAsInt(before), x1 = width.applyAsInt(raw.substring(0, at[to - 1] + 1));
@@ -395,7 +396,7 @@ class ChatFlair {
 			if (Rsn.same(g, clan)) return Rsn.same(m.group(3), me) ? CLAN_SELF : CLAN_OTHERS;
 			if (Rsn.same(g, group)) return GROUP;
 			if (Rsn.same(g, channel)) return CHANNEL;
-			if (g.isEmpty() || !Character.isDigit(g.charAt(0))) bracket = true;
+			if (g.isEmpty() || !isDigit(g.charAt(0))) bracket = true;
 		}
 		return bracket ? 0 : PUBLIC;
 	}
@@ -585,7 +586,7 @@ class ChatFlair {
 		if (!plain.regionMatches(true, 0, name, 0, name.length())) return null;
 		if (plain.length() == name.length()) return "";
 		char next = plain.charAt(name.length());
-		return Character.isWhitespace(next) || next == '(' ? plain.substring(name.length()) : null;
+		return isWhitespace(next) || next == '(' ? plain.substring(name.length()) : null;
 	}
 
 	/**
@@ -713,14 +714,14 @@ class ChatFlair {
 		int from = leadEnd(t);
 		for (int to
  = min(t.length(), from + MAX_NAME_LENGTH); to > from; to--) {
-			if (!Character.isLetterOrDigit(t.charAt(to - 1)) || to < t.length() && nameChar(t.charAt(to))) continue;
+			if (!isLetterOrDigit(t.charAt(to - 1)) || to < t.length() && nameChar(t.charAt(to))) continue;
 			if (entry(t.substring(from, to)) != null) return to;
 		}
 		return -1;
 	}
 
 	static boolean nameChar(char c) {
-		return Character.isLetterOrDigit(c) || c == '_' || c == '-';
+		return isLetterOrDigit(c) || c == '_' || c == '-';
 	}
 
 	/**
