@@ -255,7 +255,7 @@ class UiView extends JPanel {
 		var ids = "rowsdel".equals(t) ? arr(m, "ids") : null;
 		for (var f : feeds) {
 			if ("rowslock".equals(t)) {
-				if (f.hasBox() && named.stream().anyMatch(p -> f.id.equals(p) || f.id.startsWith(p + ":"))) f.lock(str(m, "locked"), str(m, "sub"), m.has("warn"));
+				if (f.input != null && named.stream().anyMatch(p -> f.id.equals(p) || f.id.startsWith(p + ":"))) f.lock(str(m, "locked"), str(m, "sub"), m.has("warn"));
 			} else if (!named.contains(f.id)) {
 				// Another channel's line: its segment on the chat's switch counts it.
 				if (rows != null) f.bump(named, rows.size());

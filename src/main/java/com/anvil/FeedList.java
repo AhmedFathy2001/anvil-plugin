@@ -80,17 +80,19 @@ class FeedList extends JPanel {
 	};
 	final JScrollPane scroll;
 	JLabel empty, newPill = new ClipLabel("", SwingConstants.CENTER), error = small("", PROGRESS_ERROR_COLOR), lockLine = new ClipLabel(), lockSub = small("", MUTED);
-	/** In place of the message box while locked: the reason, coral when it's the viewer's own timeout. */
-	JPanel lockBox = clear(2);
-	JPanel boxPanel;
+	/** lockBox: in place of the message box while locked: the reason, coral when it's the viewer's own timeout. */
+	JPanel lockBox = clear(2), boxPanel;
 	/** Chat: the channel switch over the list (My team | All teams | Announcements). */
 	List<Seg> segs = new ArrayList<>();
 	JTextField input;
 	JsonObject send;
 	/** A chat (it has a message box): oldest at the top, newest at the bottom, pinned to the latest. */
 	final boolean chat;
-	/** Pinned to the newest line: true until the reader scrolls away from it. */
-	boolean following = true;
+	/**
+	 * following: pinned to the newest line, true until the reader scrolls away from it.
+	 * sending: a send on its way, Enter again does nothing (the box is never disabled — that moves focus).
+	 */
+	boolean following = true, sending;
 	/** Whose lines are the viewer's own, re-read at each flush. */
 	String me;
 	/** Chat: every name the viewer's own lines carry (the site's `mine`: their characters and host name), per person. */
@@ -190,9 +192,8 @@ class FeedList extends JPanel {
 
 		newPill.setFont(SMALL);
 		newPill.setOpaque(true);
-		newPill.setBackground(BRAND_ORANGE);
 		newPill.setForeground(Color.BLACK);
-		newPill.setBorder(createEmptyBorder(2, 6, 2, 6));
+		pad(bg(newPill, BRAND_ORANGE), 2, 6, 2, 6);
 		newPill.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		newPill.setVisible(false);
 		newPill.addMouseListener(new MouseAdapter() {
@@ -210,9 +211,7 @@ class FeedList extends JPanel {
 		if (!chat) top.add(newPill, NORTH);
 		else if (arr(n, "chans") != null) {
 			// The channel switch: one Seg per channel.
-			var bar = new JPanel(new GridLayout(1, 0, 2, 0));
-			bar.setBackground(SEG_BG);
-			bar.setBorder(createEmptyBorder(2, 2, 2, 2));
+			var bar = pad(bg(new JPanel(new GridLayout(1, 0, 2, 0)), SEG_BG), 2, 2, 2, 2);
 			for (var e : arr(n, "chans")) {
 				if (!e.isJsonObject()) continue;
 				var c = e.getAsJsonObject();
@@ -224,15 +223,10 @@ class FeedList extends JPanel {
 			top.add(bar, NORTH);
 		}
 		top.add(empty, SOUTH);
-		add(top, NORTH);
-		add(scroll, CENTER);
+		put(this, top, NORTH, scroll, CENTER);
 
 		if (chat) {
-			var bottom = clear(4);
-			bottom.add(newPill, NORTH);
-			bottom.add(boxPanel = sendBox(), CENTER);
-			bottom.add(lockBox, SOUTH);
-			add(bottom, SOUTH);
+			add(put(clear(4), newPill, NORTH, boxPanel = sendBox(), CENTER, lockBox, SOUTH), SOUTH);
 			lock(str(n, "locked"), str(n, "lockSub"), n.has("lockWarn"));
 			invokeLater(this::toLatest);
 		}
@@ -340,9 +334,7 @@ class FeedList extends JPanel {
 		lockLine.setForeground(warn ? CORAL : Color.WHITE);
 		lockSub.setText(plainText(sub));
 		lockSub.setVisible(sub != null && !sub.isEmpty());
-		lockBox.setBorder(createCompoundBorder(
-			createLineBorder(new Color(warn ? 0x6A_3A_34 : 0x4A_4A_4A)),
-			createEmptyBorder(6, 8, 6, 8)));
+		lockBox.setBorder(createCompoundBorder(createLineBorder(new Color(warn ? 0x6A_3A_34 : 0x4A_4A_4A)), createEmptyBorder(6, 8, 6, 8)));
 		revalidate();
 	}
 
@@ -408,9 +400,7 @@ class FeedList extends JPanel {
 		}
 	}
 
-	boolean hasBox() {
-		return input != null;
-	}
+
 
 	void stop() {
 		flush.stop();
@@ -541,19 +531,11 @@ class FeedList extends JPanel {
 		error.setVisible(false);
 		lockLine.setFont(BOLD);
 
-		lockBox.add(lockLine, NORTH);
-		lockBox.add(lockSub, SOUTH);
-		lockBox.setVisible(false);
-		var lines = row(0);
-		lines.add(hint, NORTH);
-		lines.add(error, CENTER);
-		box.add(input, NORTH);
-		box.add(lines, SOUTH);
-		return box;
+		put(lockBox, lockLine, NORTH, lockSub, SOUTH).setVisible(false);
+		return put(box, input, NORTH, put(row(0), hint, NORTH, error, CENTER), SOUTH);
 	}
 
-	/** A send on its way: Enter again does nothing (the box is never disabled — that moves focus). */
-	boolean sending;
+
 
 	/**
 	 * Post the line. Sent, the keyboard goes straight back to the game, so Key Remapping, WASD and
@@ -583,8 +565,7 @@ class FeedList extends JPanel {
 	/** An action's answer: null when it went through, else the line to show. */
 	static String errorOf(JsonObject v) {
 		var ui = obj(v, "ui");
-		if (ui == null) return OFFLINE;
-		return "text".equals(str(ui, "t")) && "error".equals(str(ui, "color")) ? str(ui, "s") : null;
+		return ui == null ? OFFLINE : "text".equals(str(ui, "t")) && "error".equals(str(ui, "color")) ? str(ui, "s") : null;
 	}
 
 	@RequiredArgsConstructor
@@ -993,8 +974,7 @@ class FeedList extends JPanel {
 
 	static Color mix(Color a, Color b, float t) {
 		return new Color(round(a.getRed() + (b.getRed() - a.getRed()) * t),
-				round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
-				round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+			round(a.getGreen() + (b.getGreen() - a.getGreen()) * t), round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
 	}
 
 	/** A Supporter's name gradient ({@code grad}: 2+ "#rrggbb"), or null. */
@@ -1023,9 +1003,7 @@ class FeedList extends JPanel {
 
 	/** A see-through panel stacking its parts {@code vgap} apart. */
 	static JPanel clear(int vgap) {
-		var p = new JPanel(new BorderLayout(0, vgap));
-		p.setOpaque(false);
-		return p;
+		return bare(new JPanel(new BorderLayout(0, vgap)));
 	}
 
 	/** {@code k}'s boolean, false when it's absent. */
@@ -1095,9 +1073,7 @@ class FeedList extends JPanel {
 
 		RowRenderer() {
 			super(new BorderLayout(6, 0));
-			setBorder(createCompoundBorder(
-				createMatteBorder(0, 0, 1, 0, DARK_GRAY_COLOR),
-				createEmptyBorder(4, 6, 4, 6)));
+			setBorder(createCompoundBorder(createMatteBorder(0, 0, 1, 0, DARK_GRAY_COLOR), createEmptyBorder(4, 6, 4, 6)));
 			icon.setVerticalAlignment(SwingConstants.TOP);
 			icon.setPreferredSize(new Dimension(ICON_W, ICON_H));
 			line1.setFont(REGULAR);
@@ -1106,25 +1082,16 @@ class FeedList extends JPanel {
 			gz.setFont(SMALL);
 			gz.setForeground(MUTED);
 			gz.setHorizontalAlignment(SwingConstants.RIGHT);
-			var middle = row(0);
-			middle.add(line1, NORTH);
-			middle.add(line2, SOUTH);
-			var right = row(0);
-			right.add(value, NORTH);
+			var middle = put(row(0), line1, NORTH, line2, SOUTH);
 			// The second line: reaction pills when the row has them, else the plain gz/time text.
-			var bottom = row(0);
-			bottom.add(gz, CENTER);
-			bottom.add(chips, EAST);
-			right.add(bottom, SOUTH);
-			add(icon, WEST);
-			add(middle, CENTER);
-			add(right, EAST);
+			var right = put(row(0), value, NORTH, put(row(0), gz, CENTER, chips, EAST), SOUTH);
+			put(this, icon, WEST, middle, CENTER, right, EAST);
 		}
 
 
 		boolean mine(JsonObject r) {
-			return flag(r, "mine") || (me != null && !me.isEmpty() && Rsn.same(me, str(r, "who")))
-					|| (!mineNames.isEmpty() && mineNames.contains(ChatFlair.normalize(str(r, "who"))));
+			return flag(r, "mine") || me != null && !me.isEmpty() && Rsn.same(me, str(r, "who"))
+				|| !mineNames.isEmpty() && mineNames.contains(ChatFlair.normalize(str(r, "who")));
 		}
 
 		public Component getListCellRendererComponent(JList<? extends JsonObject> l, JsonObject r, int index, boolean selected, boolean focus) {
@@ -1279,7 +1246,7 @@ class FeedList extends JPanel {
 		if (!str(row, "who").equals(str(prev, "who")) || !str(row, "tag").equals(str(prev, "tag"))) return false;
 		var a = millis(str(prev, "at"));
 		var b = millis(str(row, "at"));
-		return a > 0 && b > 0 && abs(a - b) <= (5 * 60_000L) /* RUN_GAP_MS */;
+		return a > 0 && b > 0 && abs(a - b) <= 5 * 60_000L /* RUN_GAP_MS */;
 	}
 
 	static long millis(String at) {
