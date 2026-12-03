@@ -2,6 +2,7 @@ package com.anvil;
 
 import static java.lang.Math.*;
 import static com.anvil.AnvilPlugin.msg;
+import static com.anvil.StartProofRules.Check.State.*;
 import lombok.*;
 import com.anvil.PluginConfigResponse.StartProof;
 
@@ -92,19 +93,19 @@ class StartProofRules {
 	 */
 	static Check sessionCheck(StartProof proof, long sessionLoginAtMs, long nowMs) {
 		if (proof == null || proof.maxSessionMinutes <= 0) return null;
-		if (sessionLoginAtMs == UNKNOWN_LOGIN) return new Check(Check.State.BAD, msg("chkRelog", proof.maxSessionMinutes));
+		if (sessionLoginAtMs == UNKNOWN_LOGIN) return new Check(BAD, msg("chkRelog", proof.maxSessionMinutes));
 		var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
-		if (minutes > proof.maxSessionMinutes) return new Check(Check.State.BAD, msg("chkOld", describeMinutes(minutes), proof.maxSessionMinutes));
-		return new Check(Check.State.OK, msg("chkFresh", describeMinutes(minutes), proof.maxSessionMinutes));
+		if (minutes > proof.maxSessionMinutes) return new Check(BAD, msg("chkOld", describeMinutes(minutes), proof.maxSessionMinutes));
+		return new Check(OK, msg("chkFresh", describeMinutes(minutes), proof.maxSessionMinutes));
 	}
 
 	/** The position requirement as the card shows it, or null when the spot has no pin to measure from. */
 	static Check positionCheck(StartProof proof, Integer x, Integer y) {
 		if (proof == null || proof.spot == null) return null;
 		int away = distance(proof, x, y);
-		if (away < 0) return new Check(Check.State.UNKNOWN, msg("chkPosUnknown"));
-		if (away > proof.spot.radius) return new Check(Check.State.BAD, msg("chkAway", away, proof.spot.radius));
-		return new Check(Check.State.OK, msg("chkAtSpot"));
+		if (away < 0) return new Check(UNKNOWN, msg("chkPosUnknown"));
+		if (away > proof.spot.radius) return new Check(BAD, msg("chkAway", away, proof.spot.radius));
+		return new Check(OK, msg("chkAtSpot"));
 	}
 
 	/**
