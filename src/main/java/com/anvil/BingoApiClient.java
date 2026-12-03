@@ -111,7 +111,7 @@ public class BingoApiClient {
 	 */
 	void configure(String playerToken) {
 		this.playerToken = playerToken;
-		apiUrl = playerToken == null || playerToken.trim().isEmpty() ? "" : site();
+		apiUrl = playerToken == null || playerToken.trim().isEmpty() ? "" : site;
 	}
 
 	/** The site base URL in use, or "" while signed out (see {@link #configure}). */
@@ -216,7 +216,7 @@ public class BingoApiClient {
 	/** The device sign-in pair — identity, not membership, and run BEFORE there is a token, so it
 	 * cannot wait for {@code apiUrl}: always the fixed site. */
 	static String authUrl(String path) {
-		return site() + path;
+		return site + path;
 	}
 
 	/**
@@ -608,9 +608,7 @@ public class BingoApiClient {
 		// No launcher hint: it names who is about to play NOW, not who the notification was for.
 		try {
 			return execute(httpClient, authedRequest(it.url, it.rsn, null, it.accountHash)
-				.post(notifyBody(it.payload, png, it.filename)), (r, body) -> {
-				return r.isSuccessful() ? SENT : RetryPolicy.isPermanent(r.code()) ? PERMANENT : RETRY;
-			});
+				.post(notifyBody(it.payload, png, it.filename)), (r, body) -> r.isSuccessful() ? SENT : RetryPolicy.isPermanent(r.code()) ? PERMANENT : RETRY);
 		} catch (Exception e) {
 			return RETRY;
 		}
@@ -656,7 +654,7 @@ public class BingoApiClient {
 			// The no-clan fallback: /api/version's capabilities, read at most every 10 minutes (VERSION_CAPS_TTL_MS).
 			if (lastConfigNoClan && now - versionCapsAt >= 10 * 60_000L) {
 				versionCapsAt = now;
-				var info = getOrNull(plainRequest(site() + "/api/version").get(), VersionInfo.class);
+				var info = getOrNull(plainRequest(site + "/api/version").get(), VersionInfo.class);
 				if (info != null) versionCaps = info.capabilities == null ? emptySet() : new HashSet<>(info.capabilities);
 			}
 			throw e;
@@ -863,7 +861,7 @@ public class BingoApiClient {
 
 	/** A page on the site this plugin talks to: a view's link names a path, never a host. */
 	String siteLink(String path) {
-		var base = HttpUrl.parse(getApiUrl().isEmpty() ? site() : getApiUrl());
+		var base = HttpUrl.parse(getApiUrl().isEmpty() ? site : getApiUrl());
 		var url = base == null ? null : base.resolve(path);
 		return url == null ? CANONICAL_SITE : url.toString();
 	}
