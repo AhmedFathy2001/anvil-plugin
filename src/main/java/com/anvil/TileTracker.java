@@ -447,7 +447,7 @@ class TileTracker {
 				var s = Math.max(0, Duration.between(Instant.now(), startsAt).getSeconds());
 				if (s != shownSecs) {
 					shownSecs = s;
-					startsIn.setRight(s >= 3600 ? (s / 3600) + "h " + (s % 3600 / 60) + "m" : s >= 60 ? (s / 60) + "m " + (s % 60) + "s" : s + "s");
+					startsIn.setRight(s >= 3600 ? s / 3600 + "h " + s % 3600 / 60 + "m" : s >= 60 ? s / 60 + "m " + s % 60 + "s" : s + "s");
 				}
 			}
 			// Your own kill counts here the moment it happens; the fetch after the push confirms it.
@@ -462,7 +462,7 @@ class TileTracker {
 			bar = null;
 			startsIn = null;
 			shownSecs = -1;
-			if (p == null || (p.teams == null && p.label == null)) {
+			if (p == null || p.teams == null && p.label == null) {
 				lines.add(TitleComponent.builder().text(msg("pinLoading")).color(GOLD).build());
 				return;
 			}
