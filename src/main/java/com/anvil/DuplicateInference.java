@@ -3,6 +3,7 @@ package com.anvil;
 import static net.runelite.api.gameval.ItemID.*;
 import java.util.*;
 import java.util.function.*;
+import com.anvil.PluginConfigResponse.DropFacts;
 import net.runelite.api.gameval.*;
 
 /**
@@ -18,20 +19,20 @@ import net.runelite.api.gameval.*;
  */
 class DuplicateInference {
 	/** The one pet {@code source} drops, or null when it drops none or several. */
-	static String petForSource(PluginConfigResponse.DropFacts facts, String source) {
+	static String petForSource(DropFacts facts, String source) {
 		var want = source == null ? "" : source.trim().toLowerCase(Locale.ROOT);
 		return onlyPet(facts, want, pet -> pet.sources != null
 			&& pet.sources.stream().anyMatch(s -> s != null && s.trim().toLowerCase(Locale.ROOT).equals(want)));
 	}
 
 	/** The one skilling pet {@code skill} gives, or null. */
-	static String petForSkill(PluginConfigResponse.DropFacts facts, String skill) {
+	static String petForSkill(DropFacts facts, String skill) {
 		var want = skill == null ? "" : skill.trim();
 		return onlyPet(facts, want, pet -> "skill".equals(pet.kind) && want.equalsIgnoreCase(pet.skill));
 	}
 
 	/** The single pet matching {@code test}, or null when none or several do (or {@code want} is blank). */
-	static String onlyPet(PluginConfigResponse.DropFacts facts, String want, Predicate<PluginConfigResponse.DropFacts.Pet> test) {
+	static String onlyPet(DropFacts facts, String want, Predicate<DropFacts.Pet> test) {
 		if (facts == null || facts.pets == null || want.isEmpty()) return null;
 		String found = null;
 		for (var e : facts.pets.entrySet()) if (e.getValue() != null && test.test(e.getValue())) {
