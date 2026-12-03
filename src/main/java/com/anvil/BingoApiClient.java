@@ -1049,7 +1049,7 @@ public class BingoApiClient {
 				TileTracker.Progress.class, trackedTiles, "tile progress fetch", null);
 		} catch (HttpStatusException e) {
 			// The site answered "not on your boards" (or hidden): final, unlike a network blip.
-			return e.code == 410 && String.valueOf(e.getMessage()).contains("\"locked\"") ? TileTracker.Progress.LOCKED
+			return e.code == 410 && ("" + e.getMessage()).contains("\"locked\"") ? TileTracker.Progress.LOCKED
 				: e.code == 404 || e.code == 403 || e.code == 410 ? TileTracker.Progress.GONE : null;
 		} catch (IOException | JsonParseException e) {
 			return null;
