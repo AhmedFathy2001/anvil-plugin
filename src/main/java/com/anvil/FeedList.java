@@ -48,13 +48,14 @@ class FeedList extends JPanel {
 	static final Color GOLD = new Color(0xFF_D3_5C), MINE_BG = new Color(0x2E_2A_22), CORAL = new Color(0xFF_7A_6B),
 		SEG_BG = new Color(0x1E_1E_1E), SEG_ON = new Color(0x3A_3A_3A);
 
-	final String id;
-	final Host host;
-	final ItemManager items;
-	final SpriteManager sprites;
-	final SkillIconManager skills;
-	final Consumer<JsonObject> act;
-	final int cap;
+	/** me: whose lines are the viewer's own, re-read at each flush. */
+	String id, me;
+	Host host;
+	ItemManager items;
+	SpriteManager sprites;
+	SkillIconManager skills;
+	Consumer<JsonObject> act;
+	int cap, unseen;
 	RowModel model = new RowModel();
 	JList<JsonObject> list = new JList<>(model) {
 		public boolean getScrollableTracksViewportWidth() {
@@ -77,7 +78,7 @@ class FeedList extends JPanel {
 			return line.isEmpty() ? null : wrapHtml(esc(fontSafe(line + (value.isEmpty() ? "" : " · " + value))), 200);
 		}
 	};
-	final JScrollPane scroll;
+	JScrollPane scroll;
 	JLabel empty, newPill = new ClipLabel("", SwingConstants.CENTER), error = small("", PROGRESS_ERROR_COLOR), lockLine = new ClipLabel(), lockSub = small("", MUTED);
 	/** lockBox: in place of the message box while locked: the reason, coral when it's the viewer's own timeout. */
 	JPanel lockBox = clear(2), boxPanel;
@@ -85,15 +86,12 @@ class FeedList extends JPanel {
 	List<Seg> segs = new ArrayList<>();
 	JTextField input;
 	JsonObject send;
-	/** A chat (it has a message box): oldest at the top, newest at the bottom, pinned to the latest. */
-	final boolean chat;
 	/**
+	 * chat: a chat (it has a message box): oldest at the top, newest at the bottom, pinned to the latest.
 	 * following: pinned to the newest line, true until the reader scrolls away from it.
 	 * sending: a send on its way, Enter again does nothing (the box is never disabled — that moves focus).
 	 */
-	boolean following = true, sending;
-	/** Whose lines are the viewer's own, re-read at each flush. */
-	String me;
+	boolean chat, following = true, sending;
 	/** Chat: every name the viewer's own lines carry (the site's `mine`: their characters and host name), per person. */
 	Set<String> mineNames = new HashSet<>();
 	/** Arrived since the last flush, oldest first. */
@@ -103,7 +101,6 @@ class FeedList extends JPanel {
 	Map<String, Held> held = new HashMap<>();
 	/** slide: repaints only the visible rows with a sliding name, ~25 times a second, and only while there are any. */
 	Timer flush = new Timer(FLUSH_MS, e -> flush()), slide = new Timer(40, e -> slideVisible());
-	int unseen;
 	Map<Integer, Icon> icons = new HashMap<>(), spriteIcons = new HashMap<>();
 	Map<String, Icon> skillIcons = new HashMap<>();
 
@@ -352,8 +349,8 @@ class FeedList extends JPanel {
 
 	/** One channel on the switch: its name, lit when open, and an unread pill when not. */
 	static class Seg extends JComponent {
-		final String label, feed;
-		final boolean on, blue;
+		String label, feed;
+		boolean on, blue;
 		int n;
 
 		Seg(JsonObject c) {
