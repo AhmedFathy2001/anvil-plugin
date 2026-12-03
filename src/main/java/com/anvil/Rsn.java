@@ -49,8 +49,7 @@ class Rsn {
 	static String normalize(String rsn) {
 		if (rsn == null) return "";
 		// U+00A0 → space BEFORE trimming, so a name padded with them trims like it does on the server.
-		var plain = rsn.replace('\u00A0', ' ').trim().toLowerCase(Locale.ROOT);
-		return FOLD.matcher(plain).replaceAll(" ").trim();
+		return FOLD.matcher(rsn.replace('\u00A0', ' ').trim().toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
 	}
 
 	/** Do these two names denote the same account? Empty never matches, including empty itself. */
