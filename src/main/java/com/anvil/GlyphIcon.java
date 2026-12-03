@@ -43,7 +43,7 @@ class GlyphIcon implements Icon {
 	public void paintIcon(Component c, Graphics graphics, int x, int y) {
 		var g = Ui.smooth(graphics);
 		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-		var ink = color != null ? color : (c != null ? c.getForeground() : Color.WHITE);
+		var ink = color != null ? color : c != null ? c.getForeground() : Color.WHITE;
 		if (c != null && !c.isEnabled()) ink = ink.darker();
 		g.setColor(ink);
 		float s = size;

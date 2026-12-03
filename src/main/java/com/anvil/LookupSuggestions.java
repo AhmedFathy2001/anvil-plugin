@@ -70,18 +70,14 @@ class LookupSuggestions extends KeyAdapter {
 			names = n;
 			// Only for the letters that asked, and only while nothing is filled in after them.
 			if (asked.equals(field.getText()) && field.isFocusOwner() && field.getSelectionStart() == field.getSelectionEnd()
-				&& field.getCaretPosition() == asked.length()) {
-				fill(asked);
-			}
+				&& field.getCaretPosition() == asked.length()) fill(asked);
 		}));
 	}
 
 	public void keyTyped(KeyEvent e) {
 		char c = e.getKeyChar();
 		if (!enabled.getAsBoolean() || Character.isISOControl(c) || !(Character.isLetterOrDigit(c) || c == ' ' || c == '_' || c == '-')
-			|| field.getSelectionEnd() != field.getText().length()) {
-			return;
-		}
+			|| field.getSelectionEnd() != field.getText().length()) return;
 		int start = field.getSelectionStart(), end = field.getSelectionEnd();
 		// The letter typed is the next one of the name already filled in: keep the name, move past it.
 		if (start < end && Rsn.normalize(field.getText().substring(start, start + 1)).equals(Rsn.normalize(String.valueOf(c)))) {
