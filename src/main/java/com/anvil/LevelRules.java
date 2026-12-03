@@ -38,13 +38,13 @@ public class LevelRules {
 	}
 
 	boolean matchesSkill(int level) {
-		return (level == 99 && ninetyNines)
-			|| (skillStep > 0 && level >= skillFrom && (level - skillFrom) % skillStep == 0);
+		return level == 99 && ninetyNines
+			|| skillStep > 0 && level >= skillFrom && (level - skillFrom) % skillStep == 0;
 	}
 
 	/** The highest level crossed ({@code prev < L <= now}) that either set wants, or 0. */
 	static int skillMilestone(int prev, int now, Sets s) {
-		for (int l = now; l > prev; l--) if ((s.clan != null && s.clan.matchesSkill(l)) || (s.personal != null && s.personal.matchesSkill(l))) return l;
+		for (int l = now; l > prev; l--) if (s.clan != null && s.clan.matchesSkill(l) || s.personal != null && s.personal.matchesSkill(l)) return l;
 		return 0;
 	}
 
@@ -61,6 +61,6 @@ public class LevelRules {
 	}
 
 	static boolean wantsMax(Sets s) {
-		return (s.clan != null && s.clan.maxTotal) || (s.personal != null && s.personal.maxTotal);
+		return s.clan != null && s.clan.maxTotal || s.personal != null && s.personal.maxTotal;
 	}
 }
