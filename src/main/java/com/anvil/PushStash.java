@@ -105,6 +105,17 @@ class PushStash {
 		}
 	}
 
+	/** Replace what's saved for {@code key} with {@code data}; nothing in it deletes the file. */
+	synchronized void put(String key, Data data) {
+		var f = file(key);
+		if (f == null) return;
+		if (data.isEmpty()) deleteQuietly(f);
+		else try {
+			writeAtomic(f, gson.toJson(data));
+		} catch (Exception e) {
+		}
+	}
+
 	/** What was saved for {@code key} (deleting it), or null when nothing fresh was. */
 	synchronized Data take(String key, long now) {
 		var f = file(key);

@@ -28,6 +28,8 @@ class OptimisticProgress {
 	 * gains hadn't reached the site yet), never overcount.
 	 */
 	Map<Integer, Long> seenSite = new ConcurrentHashMap<>();
+	/** tileId → {saved count, teammates' live gains since, expiresAt}: gone once another saved count is seen. */
+	Map<Integer, long[]> relayed = new ConcurrentHashMap<>();
 	/** Told when the site's count for a tile went DOWN (a deleted submission): views showing the old one redraw. */
 	volatile Runnable onDrop;
 
@@ -50,11 +52,22 @@ class OptimisticProgress {
 		raise(tileId, base + delta, now);
 	}
 
+	/** A teammate gained {@code n} on a tile saved at {@code saved}: counted until a different saved count arrives. */
+	void relay(int tileId, long saved, long n, long now) {
+		if (tileId == 0 || n <= 0) return;
+		relayed.merge(tileId, new long[]{saved, n, now + TTL_MS}, (o, a) -> o[0] == saved && now <= o[2] ? new long[]{saved, o[1] + n, a[2]} : a);
+	}
+
+	long relayed(int tileId, long now) {
+		var r = relayed.get(tileId);
+		return r == null || now > r[2] ? 0 : r[0] + r[1];
+	}
+
 	/** What to show for a tile the site puts at {@code siteCurrent}. */
 	long apply(int tileId, long siteCurrent, long now) {
 		seen(tileId, siteCurrent);
 		var f = live(tileId, siteCurrent, now);
-		return f == null ? siteCurrent : Math.max(siteCurrent, f[0]);
+		return Math.max(f == null ? siteCurrent : Math.max(siteCurrent, f[0]), relayed(tileId, now));
 	}
 
 	/**
@@ -64,7 +77,7 @@ class OptimisticProgress {
 	 */
 	long floor(int tileId, long now) {
 		var f = floors.get(tileId);
-		return f == null || now > f[1] ? 0 : f[0];
+		return Math.max(f == null || now > f[1] ? 0 : f[0], relayed(tileId, now));
 	}
 
 	/**
@@ -75,6 +88,8 @@ class OptimisticProgress {
 	 */
 	void seen(int tileId, long siteCurrent) {
 		if (tileId == 0 || siteCurrent < 0) return;
+		var l = relayed.get(tileId);
+		if (l != null && l[0] != siteCurrent) relayed.remove(tileId, l);
 		var before = seenSite.get(tileId);
 		if (before != null && siteCurrent < before) {
 			seenSite.put(tileId, siteCurrent);
@@ -90,9 +105,11 @@ class OptimisticProgress {
 	void clear(int tileId) {
 		floors.remove(tileId);
 		seenSite.remove(tileId);
+		relayed.remove(tileId);
 	}
 
 	void reset() {
+		relayed.clear();
 		floors.clear();
 		seenSite.clear();
 	}

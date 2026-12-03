@@ -125,4 +125,19 @@ public class OptimisticProgressTest
 		p.seen(4, 1);
 		org.junit.Assert.assertEquals("the same low number again is quiet", 1, redraws[0]);
 	}
+
+	@Test
+	public void teammatesLiveGainsLastUntilTheNextSavedCount()
+	{
+		OptimisticProgress p = new OptimisticProgress();
+		p.seen(7, 15);
+		p.relay(7, 15, 3, 0);
+		p.relay(7, 15, 3, 100);
+		assertEquals(21, p.apply(7, 15, 200));
+		assertEquals(21, p.floor(7, 200));
+		// The saved count catches up: the live part goes, nothing is counted twice.
+		assertEquals(21, p.apply(7, 21, 300));
+		assertEquals(0, p.floor(7, 300));
+		assertEquals(24, p.apply(7, 24, 400));
+	}
 }

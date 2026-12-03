@@ -1605,6 +1605,10 @@ public class AnvilPlugin extends Plugin {
 		synchronized (rules) {
 			gainsFlush = cancel(gainsFlush);
 		}
+		synchronized (gainRelay) {
+			gainRelayTask = cancel(gainRelayTask);
+			gainRelay.clear();
+		}
 		// shutdownNow drops these without cancelling them: left as they were, isDone() stayed false and
 		// neither scheduled again for the rest of the session.
 		synchronized (chatFlairSync) {
@@ -3851,6 +3855,10 @@ public class AnvilPlugin extends Plugin {
 	/** ...with who was there, read when it happened ({@code coop}). */
 	void emit(RuleEngine.Out o, CoopFingerprint coop) {
 		o.raised.forEach((t, have) -> raiseLocal(t, (int) min(have, Integer.MAX_VALUE), now()));
+		if (!o.gains.isEmpty()) {
+			o.gains.forEach(this::relayGain);
+			stashHeld();
+		}
 		say(o.say);
 		o.toasts.forEach(r -> {
 			// Opted out of popups for their own drops: the drop still counts, only the banner and its
@@ -4902,6 +4910,44 @@ public class AnvilPlugin extends Plugin {
 			gainsFlush = null;
 		}
 		emit(rules.flushGains());
+		stashHeld();
+	}
+
+	/** Character key of the held-gains file on disk, while there is one. */
+	volatile String heldKey;
+
+	/** The held gains to disk (executor), so a crash keeps them for this character's next login; none held: the file goes. */
+	void stashHeld() {
+		var stash = pushStash;
+		var data = new PushStash.Data();
+		rules.peekGains().facts.forEach(data.facts::add);
+		var key = data.isEmpty() ? heldKey : keyFor(curRsn(), apiClient.getAccountHash());
+		heldKey = data.isEmpty() ? null : key;
+		if (key == null || stash == null) return;
+		data.savedAt = now();
+		data.account = DiskFiles.fingerprint(apiClient.playerToken);
+		submit(() -> stash.put("h" + key, data));
+	}
+
+	/** Gains to relay to teammates by tile, sent together at most every 250ms (the site allows 10/s). */
+	final Map<Integer, Long> gainRelay = new HashMap<>();
+	ScheduledFuture<?> gainRelayTask;
+
+	void relayGain(int tile, long n) {
+		var p = pushSocket;
+		if (p == null || !p.live()) return;
+		synchronized (gainRelay) {
+			gainRelay.merge(tile, n, Long::sum);
+			if (gainRelayTask == null) gainRelayTask = later(() -> {
+				var c = pluginConfig;
+				var s = pushSocket;
+				synchronized (gainRelay) {
+					if (c != null && c.event != null && s != null) gainRelay.forEach((t, k) -> s.say(gson.toJson(obj("t", "gain", "e", c.event.id, "i", t, "n", k))));
+					gainRelay.clear();
+					gainRelayTask = null;
+				}
+			}, 250);
+		}
 	}
 
 
@@ -5528,8 +5574,15 @@ public class AnvilPlugin extends Plugin {
 			data.facts.addAll(drain(factQueue));
 			factQueueCoop = null;
 		}
+		// Held gains go with them; their crash copy (stashHeld) is then dropped.
+		rules.flushGains().facts.forEach(data.facts::add);
+		var hk = heldKey;
+		heldKey = null;
 		data.account = DiskFiles.fingerprint(apiClient.playerToken);
-		return data.isEmpty() ? null : () -> stash.save(key, data);
+		return data.isEmpty() ? null : () -> {
+			stash.save(key, data);
+			if (hk != null) stash.put("h" + hk, new PushStash.Data());
+		};
 	}
 
 	/** This character logged in: queue again what an earlier session couldn't send. Executor only (disk). */
@@ -5539,7 +5592,7 @@ public class AnvilPlugin extends Plugin {
 		var t = now();
 		PushStash.Data data = null;
 		// By hash first; by name for one saved before the hash was known.
-		for (var key : new String[]{keyFor(null, accountHash), keyFor(rsn, null)}) if (key != null) data = merge(data, stash.take(key, t));
+		for (var key : new String[]{keyFor(null, accountHash), keyFor(rsn, null)}) if (key != null) for (var h : new String[]{"", "h"}) data = merge(data, stash.take(h + key, t)); // "h": held gains (stashHeld)
 		if (data == null || data.isEmpty()) return;
 		log.info("Resending {} count(s), {} moment(s)", sizeOf(data.kc) + sizeOf(data.xp) + sizeOf(data.activity), sizeOf(data.moments));
 		kcPush.restore(data.kc);
@@ -7271,6 +7324,16 @@ public class AnvilPlugin extends Plugin {
 
 		var held = cfg != null && cfg.event != null && cfg.event.id == eventId;
 		var ours = held && myTeam == m.get("teamId").getAsInt();
+		// A teammate's gain, live: the tile's count moves now, until the next saved count for it.
+		if ("gain".equals(kind)) {
+			indexNotes(cfg);
+			var r = ours ? tileRows.get(m.get("tileId").getAsInt()) : null;
+			if (r != null) {
+				optimistic.relay(r.t, r.have, m.get("n").getAsLong(), now());
+				liveCountsMoved();
+			}
+			return;
+		}
 
 		var panel = sidebarPanel;
 		var meKey = String.valueOf(me);

@@ -103,7 +103,9 @@ class RuleEngine {
 		/** A stat tile reached its goal: the stat push goes now. */
 			done;
 		/** Tile id → its local count after this event, for the panel's optimistic rows. */
-		Map<Integer, Long> raised = new HashMap<>();
+		Map<Integer, Long> raised = new HashMap<>(),
+		/** Gain tile id → units credited now, relayed live to teammates. */
+			gains = new HashMap<>();
 		/** Drop tiles this event moved, as they stood, for the in-game "tile progress" popup. */
 		List<Rule> toasts = new ArrayList<>();
 		/** Item hunt popups: the banner's three lines. */
@@ -368,6 +370,7 @@ class RuleEngine {
 		var key = r.say != null ? r.say : r.on;
 		if (t.say.containsKey(key) && !(gain && held.containsKey(r.t))) o.say.add(fill(t, key, r, "{x}", x));
 		if (gain) {
+			o.gains.merge(r.t, n, Long::sum);
 			n = held.merge(r.t, n, Long::sum);
 			if (r.have < r.of) {
 				o.held = true;
@@ -390,9 +393,15 @@ class RuleEngine {
 
 	/** Every held gain, as count-only facts (the batch timer, logout, hop). */
 	synchronized Out flushGains() {
+		var o = peekGains();
+		held.clear();
+		return o;
+	}
+
+	/** The held gains as flushGains would send them, still held. */
+	synchronized Out peekGains() {
 		var o = new Out();
 		held.forEach((t, n) -> o.facts.add(tile(t, n)));
-		held.clear();
 		return o;
 	}
 

@@ -197,6 +197,27 @@ public class DiskFilesTest
 	}
 
 	@Test
+	public void heldGainsSurviveACrashAndGoOnceFlushed()
+	{
+		PushStash.Data d = new PushStash.Data();
+		d.savedAt = 1_000;
+		d.account = "signin-a";
+		d.facts.add(fact(7));
+		stash().put("hchar", d);
+		// Rewritten as the held count grows: the newer replaces, never adds.
+		d.facts = new com.google.gson.JsonArray();
+		d.facts.add(fact(8));
+		stash().put("hchar", d);
+		PushStash.Data back = PushStash.merge(stash().take("char", 2_000), stash().take("hchar", 2_000));
+		assertEquals("signin-a", back.account);
+		assertEquals("[{\"k\":\"tile\",\"t\":8,\"n\":1}]", back.facts.toString());
+		// Flushed before any crash: the empty write deletes it.
+		stash().put("hchar", d);
+		stash().put("hchar", new PushStash.Data());
+		assertNull(stash().take("hchar", 2_000));
+	}
+
+	@Test
 	public void staleFactsAreDroppedAndAnOlderFileStillReads() throws Exception
 	{
 		PushStash.Data d = new PushStash.Data();
