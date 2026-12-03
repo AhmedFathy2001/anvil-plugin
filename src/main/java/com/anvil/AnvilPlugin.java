@@ -21,6 +21,7 @@ import static com.anvil.AnvilConfig.Names.*;
 import static net.runelite.api.ScriptID.*;
 import static com.anvil.GradientLabel.*;
 import static java.lang.Math.*;
+import static java.lang.Integer.parseInt;
 import static com.anvil.ChatPalette.Tone.*;
 import static java.util.Locale.*;
 import static com.anvil.ChatPatterns.*;
@@ -71,6 +72,7 @@ import net.runelite.client.plugins.loottracker.*;
 import net.runelite.http.api.loottracker.*;
 import net.runelite.client.ui.*;
 import net.runelite.client.ui.overlay.*;
+import net.runelite.client.ui.overlay.infobox.*;
 import net.runelite.client.util.*;
 
 import javax.imageio.*;
@@ -233,7 +235,7 @@ public class AnvilPlugin extends Plugin {
 	@Inject BingoApiClient api;
 
 	@Inject ItemManager itemManager;
-	@Inject net.runelite.client.ui.overlay.infobox.InfoBoxManager infoBoxes;
+	@Inject InfoBoxManager infoBoxes;
 
 	@Inject WorldService worldService;
 
@@ -553,7 +555,7 @@ public class AnvilPlugin extends Plugin {
 	/** {@code key}'s text from say.json, each {} filled with the next arg in order; the key itself if it's missing. */
 	static String msg(String key, Object... args) {
 		var s = SAY.getOrDefault(key, key);
-		for (var a : args) s = s.replaceFirst("\\{}", Matcher.quoteReplacement(String.valueOf(a)));
+		for (var a : args) s = s.replaceFirst("\\{}", Matcher.quoteReplacement("" + a));
 		return s;
 	}
 
@@ -2511,7 +2513,7 @@ public class AnvilPlugin extends Plugin {
 	static int parseLeadingInt(String text) {
 		if (text == null) return -1;
 		var digits = NON_DIGIT.matcher(MARKUP_TAG.matcher(text).replaceAll("")).replaceAll("");
-		return digits.isEmpty() || digits.length() > 3 ? -1 : Integer.parseInt(digits);
+		return digits.isEmpty() || digits.length() > 3 ? -1 : parseInt(digits);
 	}
 
 	@Subscribe void onGameStateChanged(GameStateChanged e) {
@@ -2847,7 +2849,7 @@ public class AnvilPlugin extends Plugin {
 		// Counted on the install, not in memory: the point of the cap is that it survives the
 		// restarts, and an in-memory count would re-arm every time RuneLite opened — which is
 		// the nag the cap exists to prevent.
-		if (kind == SetupNudge.Kind.FIRST_RUN) cfgSet(CFG_FIRST_RUN_NUDGES, String.valueOf(shown + 1));
+		if (kind == SetupNudge.Kind.FIRST_RUN) cfgSet(CFG_FIRST_RUN_NUDGES, "" + (shown + 1));
 	}
 
 
@@ -3400,7 +3402,7 @@ public class AnvilPlugin extends Plugin {
 				// parsed for kill crediting, so PB capture adds no regex to the chat hot path.
 				if (config.syncPersonalBests()) personalBests.onActivitySeen(kcName, now());
 				var firstSeen = !killCounts.containsKey(kcKey);
-				int kc = Integer.parseInt(kcMatcher.group("count").replace(",", ""));
+				int kc = parseInt(kcMatcher.group("count").replace(",", ""));
 				killCounts.put(kcKey, kc);
 				tripEnd(false);
 				kcLine(kcName, kc);
@@ -3431,7 +3433,7 @@ public class AnvilPlugin extends Plugin {
 					// The cape's own loot event can land seconds later, under the minigame's name.
 					for (var st : stacks) rules.hold(st.getId(), now() + 60_000);
 				}
-			} catch (NumberFormatException ignored) {
+			} catch (NumberFormatException x) {
 			}
 		}
 		// Doom: push the deep-delve count as its boss KC. Deliberately NOT through the kill-line path
@@ -3440,11 +3442,11 @@ public class AnvilPlugin extends Plugin {
 		var delveMatcher = find("kc.deep_delves", plain);
 		if (delveMatcher != null) {
 			try {
-				int kc = Integer.parseInt(delveMatcher.group("count").replace(",", ""));
+				int kc = parseInt(delveMatcher.group("count").replace(",", ""));
 				raidLineOpen = false;
 				kcLine(DOOM_BOSS_NAME, kc);
 				queueKc(DOOM_BOSS_NAME, kc);
-			} catch (NumberFormatException ignored) {
+			} catch (NumberFormatException x) {
 			}
 		}
 		// Hallowed Sepulchre — its own line shapes (see the patterns above). A floor clear credits
@@ -3545,12 +3547,12 @@ public class AnvilPlugin extends Plugin {
 			var lvl = find("level.up", plain);
 			if (lvl != null) {
 				try {
-					int level = Integer.parseInt(lvl.group("level"));
+					int level = parseInt(lvl.group("level"));
 					if (level == 99) recordLevelMoment(lvl.group("skill").trim(), 99, "skill");
 					// Same key as the StatChanged sighting, so whichever arrives first wins and the
 					// other collapses onto it rather than posting the level twice.
 					handleLevelMilestone(lvl.group("skill").trim(), level - 1, level);
-				} catch (NumberFormatException ignored) {
+				} catch (NumberFormatException x) {
 				}
 				// Any level gain bumps total — check for a high-total milestone (or max) crossing.
 				handleTotalMilestone();
@@ -3780,7 +3782,7 @@ public class AnvilPlugin extends Plugin {
 				itemIdByName.put(key, p.getId());
 				return p.getId();
 			}
-		} catch (Exception ignored) {
+		} catch (Exception e) {
 		}
 		return null;
 	}
@@ -4015,7 +4017,7 @@ public class AnvilPlugin extends Plugin {
 			} catch (PermanentSubmissionException e) {
 				log.info("Facts refused for good: {}", e.getMessage());
 				again = null;
-			} catch (IOException ignored) {
+			} catch (IOException e) {
 			} finally {
 				// Answered, failed (back in the queue below) or thrown out of: no longer on the wire.
 				synchronized (factQueue) {
@@ -4205,7 +4207,7 @@ public class AnvilPlugin extends Plugin {
 
 	static int parseCount(String digits) {
 		try {
-			return digits == null ? 0 : Integer.parseInt(digits.replace(",", ""));
+			return digits == null ? 0 : parseInt(digits.replace(",", ""));
 		} catch (NumberFormatException e) {
 			return 0;
 		}
@@ -4480,9 +4482,9 @@ public class AnvilPlugin extends Plugin {
 	/** A trip row's "show in bank": the bank shows only these ids (a Bank Tags tag of ours), display only. */
 	void bankFilter(String ids, String layout) {
 		var set = new HashSet<Integer>();
-		for (var s : ids.split(",")) if (s.matches("\\d+")) set.add(Integer.parseInt(s));
+		for (var s : ids.split(",")) if (s.matches("\\d+")) set.add(parseInt(s));
 		// With a layout (the site's paper doll and supply rows): the tag is laid out that way.
-		var at = layout.isEmpty() ? null : Arrays.stream(layout.split(",")).mapToInt(s -> s.matches("-?\\d+") ? Integer.parseInt(s) : -1).toArray();
+		var at = layout.isEmpty() ? null : Arrays.stream(layout.split(",")).mapToInt(s -> s.matches("-?\\d+") ? parseInt(s) : -1).toArray();
 		clientThread.invoke(() -> {
 			bankTagGone();
 			tagManager.registerTag("anvil trip", set::contains);
@@ -4632,11 +4634,11 @@ public class AnvilPlugin extends Plugin {
 		var lost = new HashMap<String, Integer>();
 		for (var e : previous.entrySet()) {
 			int left = e.getValue() - counts.getOrDefault(e.getKey(), 0);
-			if (left > 0) lost.put(String.valueOf(e.getKey()), left);
+			if (left > 0) lost.put("" + e.getKey(), left);
 		}
 		for (var e : counts.entrySet()) {
 			int delta = e.getValue() - previous.getOrDefault(e.getKey(), 0);
-			var id = String.valueOf(e.getKey());
+			var id = "" + e.getKey();
 			// Charging or emptying swaps one of a tile's ids for another (an uncharged scythe becomes a
 			// charged one): what left the same tick under a sibling id is no gain.
 			for (var k : delta > 0 ? rules.keysWith("gain", id) : Set.<String>of()) {
@@ -4767,7 +4769,7 @@ public class AnvilPlugin extends Plugin {
 	int toaInvoLvl, toaEntryLvl;
 	long toaInvoAt, toaNudgeAt, toaEntryAt;
 	boolean toaSent, toaLobbyParty, toaInRaid;
-	net.runelite.client.ui.overlay.infobox.InfoBox toaBox;
+	InfoBox toaBox;
 
 	/** The invocations warning as an infobox (hover for why), or none; chat says it once as it appears. */
 	void toaNote(String tip) {
@@ -4779,7 +4781,7 @@ public class AnvilPlugin extends Plugin {
 		if (toaBox == null) {
 			var img = client.getSprites(client.getIndexSprites(), 8737, 0);
 			if (img == null || img.length == 0) return;
-			toaBox = new net.runelite.client.ui.overlay.infobox.InfoBox(img[0].toBufferedImage(), this) {
+			toaBox = new InfoBox(img[0].toBufferedImage(), this) {
 				@Override public String getText() { return "!"; }
 				@Override public Color getTextColor() { return Color.ORANGE; }
 			};
@@ -4819,7 +4821,7 @@ public class AnvilPlugin extends Plugin {
 			var lv = client.getWidget(InterfaceID.ToaPartydetails.RAID_LEVEL);
 			var m = lv == null ? null : Pattern.compile("Raid Level: (\\d+)").matcher(removeTags(lv.getText()));
 			toaInvos = on;
-			toaInvoLvl = m != null && m.find() ? Integer.parseInt(m.group(1)) : -1;
+			toaInvoLvl = m != null && m.find() ? parseInt(m.group(1)) : -1;
 			toaInvoAt = now();
 		}
 		if (level > 0 && toaEntryLvl == 0) {
@@ -4907,17 +4909,17 @@ public class AnvilPlugin extends Plugin {
 		var m = find("counter.doom_delve", plain);
 		if (m != null) {
 			var sec = parseDurationSeconds(plain);
-			runStep("doom of mokhaiotl", Integer.parseInt(m.group("deep") != null ? m.group("deep") : m.group("level")), runSec + (sec == null ? 0 : sec));
+			runStep("doom of mokhaiotl", parseInt(m.group("deep") != null ? m.group("deep") : m.group("level")), runSec + (sec == null ? 0 : sec));
 			return;
 		}
 		if ((m = find("run.colosseum_wave", plain)) != null) {
-			runStep("fortis colosseum", Integer.parseInt(m.group("wave")), parseDurationSeconds(plain));
+			runStep("fortis colosseum", parseInt(m.group("wave")), parseDurationSeconds(plain));
 			return;
 		}
 		if ((m = find("run.cave_wave", plain)) == null) return;
 		var name = regionId() == 9043 /* INFERNO_REGION */ ? "inferno" : regionId() == 9551 /* FIGHT_CAVES_REGION */ ? "fight cave" : null;
 		if (name == null) return;
-		int wave = Integer.parseInt(m.group("wave"));
+		int wave = parseInt(m.group("wave"));
 		if (wave > 1) runStep(name, wave - 1, null);
 		else {
 			runEnd();
@@ -4982,7 +4984,7 @@ public class AnvilPlugin extends Plugin {
 				}
 			}
 			if (l.sp != null && enc.on) for (var c : enc.casts) {
-				var m = c.startsWith("autocast ") ? l.sx != null && l.sx.contains(Integer.parseInt(c.substring(9))) : l.sp.contains(c.toLowerCase());
+				var m = c.startsWith("autocast ") ? l.sx != null && l.sx.contains(parseInt(c.substring(9))) : l.sp.contains(c.toLowerCase());
 				if (m || l.sp.contains("*")) spell = c;
 			}
 			var why = l.f && bites > 0 ? "you ate " + itemManager.getItemComposition(enc.ate.get(0)).getName()
@@ -5934,7 +5936,7 @@ public class AnvilPlugin extends Plugin {
 				var rank = m.getRank();
 				if (rank != null) {
 					var title = settings.titleForRank(rank);
-					out.rank = title != null ? title.getName() : String.valueOf(rank.getRank());
+					out.rank = title != null ? title.getName() : "" + rank.getRank();
 					out.rankNum = rank.getRank();
 				}
 				var joined = m.getJoinDate();
@@ -6722,7 +6724,7 @@ public class AnvilPlugin extends Plugin {
 			// A record counts only for the line it was made for: the widgets are reused line to line, and a
 			// "From" line's message can land exactly where a "To" line's was moved to (it then stayed under the name).
 			var rec = pmRoom.get(w);
-			var ok = rec != null && rec[2] == removeTags(String.valueOf(t)).hashCode();
+			var ok = rec != null && rec[2] == removeTags("" + t).hashCode();
 			pmRecX[i] = ok ? rec[0] : Integer.MIN_VALUE;
 			pmRecW[i] = ok ? rec[1] : Integer.MIN_VALUE;
 		}
@@ -6765,7 +6767,7 @@ public class AnvilPlugin extends Plugin {
 			var w = pmLine.get(i);
 			if (pmX[i] != w.getOriginalX() || pmW[i] != w.getOriginalWidth()) {
 				w.setOriginalX(pmX[i]).setOriginalWidth(pmW[i]).revalidate();
-				pmRoom.put(w, new int[]{pmRecX[i], pmRecW[i], removeTags(String.valueOf(w.getText())).hashCode()});
+				pmRoom.put(w, new int[]{pmRecX[i], pmRecW[i], removeTags("" + w.getText()).hashCode()});
 			}
 		}
 	}
@@ -7139,7 +7141,7 @@ public class AnvilPlugin extends Plugin {
 		try {
 			// The same call RuneLite's own chat filter uses to redraw the chatbox and split private chat.
 			client.refreshChat();
-		} catch (RuntimeException ignored) {
+		} catch (RuntimeException e) {
 			// Not logged in / no chat yet: nothing painted to undo.
 		}
 	}
@@ -7153,7 +7155,7 @@ public class AnvilPlugin extends Plugin {
 		// stayed on the friends chat list until it was reopened. Back to the plain name, if it is still theirs.
 		for (var row : nameListPlain.entrySet()) {
 			var w = row.getKey();
-			if (w != null && removeTags(String.valueOf(w.getText())).equals(removeTags(row.getValue()))) w.setText(row.getValue());
+			if (w != null && removeTags("" + w.getText()).equals(removeTags(row.getValue()))) w.setText(row.getValue());
 		}
 		nameListPlain.clear();
 		nameListMoving.clear();
@@ -7314,8 +7316,8 @@ public class AnvilPlugin extends Plugin {
 
 	/** The relay presence set uses the same loose RuneScape-name shape as chat dedupe. */
 	boolean relayConnected(String name) {
-		var who = standardize(removeTags(String.valueOf(name))).replaceAll("[ _-]+", " ");
-		return relayHere.contains(who) || who.equals(standardize(String.valueOf(ownName())));
+		var who = standardize(removeTags("" + name)).replaceAll("[ _-]+", " ");
+		return relayHere.contains(who) || who.equals(standardize("" + ownName()));
 	}
 
 	/** Config-poll thread only — never the client thread: it may hit disk and the network. */
@@ -7495,7 +7497,7 @@ public class AnvilPlugin extends Plugin {
 			return;
 		}
 
-		var meKey = String.valueOf(me);
+		var meKey = "" + me;
 		if ("counts".equals(kind)) {
 			// Only counts moved: the team's by tile in c, ours over them, laid on what we hold. The
 			// panel's live counts follow at once; the rest of it (who's on what) catches up lazily.
@@ -7792,7 +7794,7 @@ public class AnvilPlugin extends Plugin {
 	static boolean eventIsOver(EventInfo ev) {
 		try {
 			return ev != null && (!empty(ev.forceEndedAt) || !empty(ev.endDate) && Instant.parse(ev.endDate).isBefore(Instant.now()));
-		} catch (Exception ignored) {
+		} catch (Exception e) {
 			return false;
 		}
 	}
@@ -8367,7 +8369,7 @@ public class AnvilPlugin extends Plugin {
 				}
 				if (!mine) tell(WARN, msg("joined".equals(why) || "limit".equals(why) ? "clip." + why : "clip.none", max(1, (wait + 59) / 60)));
 			}
-		} catch (RuntimeException ignored) {
+		} catch (RuntimeException e) {
 		}
 		// A death can take points off (Boss Rush), a hunt drop adds them: show the new score and the
 		// feed line without a Refresh click.
@@ -8413,7 +8415,7 @@ public class AnvilPlugin extends Plugin {
 	void huntJpeg(int itemId, BufferedImage img) {
 		try {
 			huntReady(itemId, null, jpeg(img));
-		} catch (IOException ignored) {
+		} catch (IOException e) {
 		}
 	}
 
@@ -9038,7 +9040,7 @@ public class AnvilPlugin extends Plugin {
 	 * regular drop.
 	 */
 	boolean isLootKeyEvent(String source) {
-		var s = String.valueOf(source).toLowerCase();
+		var s = ("" + source).toLowerCase();
 		return s.equals("loot chest") || s.contains("loot key");
 	}
 
@@ -9051,7 +9053,7 @@ public class AnvilPlugin extends Plugin {
 		try {
 			var comp = itemManager.getItemComposition(itemId);
 			if (comp != null && comp.getName() != null) return comp.getName();
-		} catch (Exception ignored) {
+		} catch (Exception e) {
 		}
 		return "Item " + itemId;
 	}
@@ -9668,12 +9670,12 @@ public class AnvilPlugin extends Plugin {
 		long ge = 0, ha = 0;
 		try {
 			ge = max(0, itemManager.getItemPrice(itemId));
-		} catch (Exception ignored) {
+		} catch (Exception e) {
 		}
 		try {
 			var comp = itemManager.getItemComposition(itemId);
 			if (comp != null) ha = max(0, comp.getHaPrice());
-		} catch (Exception ignored) {
+		} catch (Exception e) {
 		}
 		return max(ge, ha);
 	}
@@ -9958,7 +9960,7 @@ public class AnvilPlugin extends Plugin {
 		var c = nameColor(readableColor(e, opaque));
 		if (c == null || e.t < 1 || e.t > TENURE_STEPS) return "";
 		var rgb = rgbOf(readableGradient(e, opaque));
-		int ink = rgb.size() < 2 ? Integer.parseInt(c, 16) : sample(rgb, p) & 0xf8f8f8;
+		int ink = rgb.size() < 2 ? parseInt(c, 16) : sample(rgb, p) & 0xf8f8f8;
 		var key = e.t + ":" + ink + ":" + glint;
 		var shape = e.t + ":" + glint + ":" + opaque;
 		var id = tenureIcons.get(key);
@@ -10245,7 +10247,7 @@ public class AnvilPlugin extends Plugin {
 		var text = removeTags(e.getMessage());
 		var out = ct == PRIVATECHATOUT;
 		// Our own line (a PM we sent names its recipient instead).
-		if (out || standardize(name).equals(standardize(String.valueOf(ownName())))) {
+		if (out || standardize(name).equals(standardize("" + ownName()))) {
 			// A PM only to someone the relay says is connected: otherwise nothing leaves the client. Not known
 			// yet (no right-click asked): ask now and hold the line until the answer, 10s at most.
 			if (out && !relayConnected(name)) {
@@ -10296,7 +10298,7 @@ public class AnvilPlugin extends Plugin {
 		if (icon == null) return;
 		var os = client.getObjectStack();
 		int at = client.getObjectStackSize() - 3;
-		os[at] = relayName(String.valueOf(os[at]), null, icon) + relayIcon();
+		os[at] = relayName("" + os[at], null, icon) + relayIcon();
 	}
 
 	/**
@@ -10543,7 +10545,7 @@ public class AnvilPlugin extends Plugin {
 		for (var en : show > 0 ? e.getMenuEntries() : new MenuEntry[0]) {
 			// Only someone the game itself shows us as here: in the scene, in one of our channels' member
 			// lists, or online on our friends list. Never more than the game shows (no entry at all).
-			var name = en.getPlayer() == null ? LEVEL.matcher(removeTags(String.valueOf(en.getTarget()))).replaceAll("").trim() : en.getPlayer().getName();
+			var name = en.getPlayer() == null ? LEVEL.matcher(removeTags("" + en.getTarget())).replaceAll("").trim() : en.getPlayer().getName();
 			// A menu opened on the friends list follows it: logged out there (offline, or hidden from us),
 			// no line, whatever we share. Other plugins' entries in the same menu (World Hopper's Hop-to,
 			// lookups) don't carry the list's widget, so this is decided for the menu, not per entry.
@@ -10554,7 +10556,7 @@ public class AnvilPlugin extends Plugin {
 			var visible = en.getPlayer() != null || inScene(name) != null || inGroup(name) || friendOnline(name) || cc != null && cc.findMember(name) != null || gc != null && gc.findMember(name) != null || fc != null && fc.findByName(name) != null;
 			// A hidden name gets a line only off a chat line, and only on an option about a player (not a
 			// task or an item a broadcast names); an offline friend none at all.
-			if (!visible && !(overChatLine && PLAYER_OPTIONS.contains(removeTags(String.valueOf(en.getOption()))))) continue;
+			if (!visible && !(overChatLine && PLAYER_OPTIONS.contains(removeTags("" + en.getOption())))) continue;
 			var plain = removeTags(name);
 			var key = standardize(plain);
 			names.putIfAbsent(key, plain.replace('\u00a0', ' '));
