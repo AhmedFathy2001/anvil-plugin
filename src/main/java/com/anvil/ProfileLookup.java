@@ -103,8 +103,7 @@ class ProfileLookup {
 	 * that option, so a click on a name never opens a lookup.
 	 */
 	static int menuIndex(int groupId, int placement) {
-		var chat = groupId == CHATBOX || groupId == PM_CHAT;
-		return placement > 0 || chat ? -2 : -1;
+		return placement > 0 || groupId == CHATBOX || groupId == PM_CHAT ? -2 : -1;
 	}
 
 	static boolean sameTarget(String a, String b) {
