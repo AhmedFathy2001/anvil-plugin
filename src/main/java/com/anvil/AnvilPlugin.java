@@ -427,12 +427,14 @@ public class AnvilPlugin extends Plugin {
 	ScheduledFuture<?> pendingRefresh, counterPushTask, momentPushTask, gainsFlush;
 	// REFRESH_DEBOUNCE_MS = 1000, inlined at its one use.
 
-	@Getter
-	volatile PluginConfigResponse pluginConfig;
+	volatile PluginConfigResponse site;
+	PluginConfigResponse getPluginConfig() {
+		return site;
+	}
 
 	// ── SAVED ANSWERS (ResponseDiskCache) ─────────────────────────────────────────────────────
 	// The last session's config, read off disk at startUp so the side panel draws at once
-	// instead of "Loading…" for a full round trip. FOR DISPLAY ONLY: `pluginConfig` above — the one
+	// instead of "Loading…" for a full round trip. FOR DISPLAY ONLY: `site` above — the one
 	// tracking, submissions, overlays and every gate read — stays null until the site itself answers,
 	// so an event that ended (or a team that changed) since last time can never be tracked off this.
 	// The first live answer, of any kind, retires it.
@@ -475,7 +477,7 @@ public class AnvilPlugin extends Plugin {
 	PendingSubmission burst;
 
 	// Item IDs whose drop ALWAYS posts to the rare-drop channel regardless of value/rarity. The server
-	// resolves pluginConfig.alwaysNotifyItems (names) to ids so matching is by ID — not a fragile name
+	// resolves site.alwaysNotifyItems (names) to ids so matching is by ID — not a fragile name
 	// compare — the same way bingo drop tiles match. Matters most for untradeable prestige items (a ToA
 	// Cursed phalanx has no GE value to gate on). Rebuilt with the drop index; complements the name allowlist.
 	volatile Set<Integer> notableItemIds = emptySet();
@@ -1195,7 +1197,7 @@ public class AnvilPlugin extends Plugin {
 			// A pinned tile's extra lines: "3/5 runs" on a multi-run timed tile, and a combo's parts ("1 of 2
 			// done", then each part at this client's newest count). Empty for everything else. Read every frame
 			// by the tracker, so it only looks up maps built once per config.
-			var cfg = pluginConfig;
+			var cfg = site;
 			if (cfg == null) return emptyList();
 			indexNotes(cfg);
 			var runs = rules.runs(tileId);
@@ -1210,7 +1212,7 @@ public class AnvilPlugin extends Plugin {
 			return TileNotes.comboLines(combo, counts);
 		});
 		tileTracker.setBoards(() -> {
-			var c = pluginConfig;
+			var c = site;
 			var ids = new ArrayList<Integer>();
 			if (c != null && c.boards != null) c.boards.forEach(b -> ids.add(b.eventId));
 			return ids;
@@ -1367,7 +1369,7 @@ public class AnvilPlugin extends Plugin {
 				// changes, so the steady state is one settings read and no request.
 				// Clan settings are null both while they load after login and for a player in no clan, so
 				// "no clan" is reported only after two checks (30s apart) both find nothing.
-				if (!siteOn() || !loggedIn() || pluginConfig == null || now() < gameClanRetryAt) return;
+				if (!siteOn() || !loggedIn() || site == null || now() < gameClanRetryAt) return;
 				onClient(() -> {
 					var myName = ownName();
 					if (myName == null) return;
@@ -1416,7 +1418,7 @@ public class AnvilPlugin extends Plugin {
 	 * its progress is not this one's.
 	 */
 	void pushAccountProgress() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		if (!siteOn() || !loggedIn() || cfg == null) return;
 		onClient(() -> {
 			var sampled = AccountProgress.sample(client);
@@ -1649,7 +1651,7 @@ public class AnvilPlugin extends Plugin {
 			executor.shutdownNow();
 			executor = null;
 		}
-		pluginConfig = null;
+		site = null;
 		forgetSaved();
 		api.setDiskCache(null);
 		rules.set(null);
@@ -1936,7 +1938,7 @@ public class AnvilPlugin extends Plugin {
 				tripOut = !cox && !inTripRegion();
 				tripAt = now() + 600_000;
 				tripContent = cox ? "cox" : null;
-				var n = pluginConfig == null ? null : pluginConfig.tripNames;
+				var n = site == null ? null : site.tripNames;
 				if (config.tripWarning()) tripOverlay.show(obj("title", "Checking " + (cox ? "CoX" : n != null && n.containsKey(region) ? n.get(region) : "your trip") + "…", "ok", "?"));
 			} else tripAgain = true;
 			tripDue = tick() + (tripAgain ? 1 : 2);
@@ -2180,7 +2182,7 @@ public class AnvilPlugin extends Plugin {
 		int has = line.indexOf(" has ");
 		if (has <= 0 || !Rsn.same(line.substring(0, has), ownName())) return;
 		var channel = client.getClanChannel();
-		if (pluginConfig == null || channel == null || channel.getName() == null) return;
+		if (site == null || channel == null || channel.getName() == null) return;
 		var clanName = channel.getName();
 		submit(() -> {
 			try {
@@ -2193,7 +2195,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Read the visible coffer after its item widgets have had a few ticks to populate. */
 	void pollClanCoffer() {
-		if (!cofferOpen || !cofferSyncOn() || pluginConfig == null || ++cofferTicks < 3) return;
+		if (!cofferOpen || !cofferSyncOn() || site == null || ++cofferTicks < 3) return;
 		var balance = readClanCofferBalance();
 		if (balance == null) return;
 		var observation = clanCofferTracker.observe(balance, now());
@@ -2284,7 +2286,7 @@ public class AnvilPlugin extends Plugin {
 		startProofStillTicks = here != null && here.equals(startProofPosition) ? startProofStillTicks + 1 : 0;
 		startProofPosition = here;
 		autoStartShot(here);
-		var cfgNow = pluginConfig;
+		var cfgNow = site;
 		var sp = cfgNow == null ? null : cfgNow.startProof;
 		startSpotMarker.update(here != null && sp != null && sp.guide() ? StartSpotMarker.target(sp) : null, sp != null ? sp.location : null);
 		resolveDuplicateScroll();
@@ -2293,7 +2295,7 @@ public class AnvilPlugin extends Plugin {
 			repaint();
 		}
 		var modeBatch = modeLines.drain(now());
-		if (modeBatch != null && pluginConfig != null && siteOn() && config.shareSeasonal() && execLive()) captureFrameAsync(png -> {
+		if (modeBatch != null && site != null && siteOn() && config.shareSeasonal() && execLive()) captureFrameAsync(png -> {
 			try {
 				api.submitModeLines(modeBatch, png, "anvil-mode.png");
 			} catch (IOException e) {
@@ -2762,7 +2764,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void announceAccountOnce(String rsn, long accountHash) {
 		if (!siteOn() || announcedAccounts.contains(accountHash, rsn)) return;
-		var cfg = pluginConfig;
+		var cfg = site;
 		var standing = cfg == null ? null : cfg.accountStanding;
 		// Older site, or the refresh failed — nothing reliable to say yet; try at the next login.
 		if (standing == null) return;
@@ -2774,7 +2776,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Forget the previous character's event state so nothing of it lingers while this one is paused. */
 	void dropConfigForPausedAccount() {
-		pluginConfig = null;
+		site = null;
 		forgetSaved();
 		indexDrops();
 	}
@@ -2786,7 +2788,7 @@ public class AnvilPlugin extends Plugin {
 	AccountRow accountRow() {
 		var rsn = curRsn();
 		if (rsn == null || !api.isSignedIn()) return null;
-		var cfg = pluginConfig;
+		var cfg = site;
 		return new AccountRow(rsn, api.isAccountPaused() ? AccountRow.State.PAUSED : cfg != null && "other".equals(cfg.accountStanding) ? AccountRow.State.OTHER : AccountRow.State.TRACKING);
 	}
 
@@ -3852,7 +3854,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** The site's config names an event. */
 	boolean hasEvent() {
-		var c = pluginConfig;
+		var c = site;
 		return c != null && c.event != null;
 	}
 
@@ -4026,7 +4028,7 @@ public class AnvilPlugin extends Plugin {
 				warnStartProofBeforeCredit();
 				var reply = api.postFacts(facts, null, coop);
 				adoptFacts(reply);
-				var c = pluginConfig;
+				var c = site;
 				if (c != null && c.rushLive()) boardChanged(); // rush kills score with no board to push them
 				again = PendingSubmissionStore.retries(reply); // only the facts whose filing failed
 			} catch (PermanentSubmissionException e) {
@@ -4058,7 +4060,7 @@ public class AnvilPlugin extends Plugin {
 			coop = factBurstCoop;
 			facts = drain(factBurst);
 		}
-		var cfg = pluginConfig;
+		var cfg = site;
 		if (b == null || facts.size() == 0 || cfg == null || cfg.event == null || cfg.team == null || cfg.player == null) return;
 		if (b.proof == null) {
 			b.label = "your proof";
@@ -4242,7 +4244,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void tickGameCounters() {
 		if (!loggedIn()) return;
-		var cfg = pluginConfig;
+		var cfg = site;
 		gameValueCounters.configure(cfg != null ? cfg.gameCounters : null);
 		if (gameValueCounters.entries().isEmpty()) return;
 		gameValueCounters.onLoggedIn();
@@ -4423,7 +4425,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	boolean inTripRegion() {
-		var c = pluginConfig;
+		var c = site;
 		return c != null && c.tripRegions != null && c.tripRegions.contains(region);
 	}
 
@@ -4809,7 +4811,7 @@ public class AnvilPlugin extends Plugin {
 	final Set<String> toaParty = new LinkedHashSet<>();
 
 	boolean toaInvosWanted() {
-		var c = pluginConfig;
+		var c = site;
 		return c != null && Boolean.TRUE.equals(c.toaInvos);
 	}
 
@@ -5118,7 +5120,7 @@ public class AnvilPlugin extends Plugin {
 		synchronized (gainRelay) {
 			gainRelay.merge(tile, n, Long::sum);
 			if (gainRelayTask == null) gainRelayTask = later(() -> {
-				var c = pluginConfig;
+				var c = site;
 				var s = pushSocket;
 				synchronized (gainRelay) {
 					if (c != null && c.event != null && s != null) gainRelay.forEach((t, k) -> s.say(gson.toJson(obj("t", "gain", "e", c.event.id, "i", t, "n", k))));
@@ -5145,7 +5147,7 @@ public class AnvilPlugin extends Plugin {
 	/** Normalised RSNs of this team's roster, from the event roster the server ships for these tiles. */
 	Set<String> myTeamRoster() {
 		var mine = new HashSet<String>();
-		var cfg = pluginConfig;
+		var cfg = site;
 		if (cfg != null && cfg.pvpRoster != null && cfg.team != null) for (var e : cfg.pvpRoster) if (e != null && e.name != null && e.teamId == cfg.team.id) mine.add(Rsn.normalize(e.name));
 		return mine;
 	}
@@ -5354,7 +5356,7 @@ public class AnvilPlugin extends Plugin {
 		try {
 			g.setRenderingHint(KEY_TEXT_ANTIALIASING, VALUE_TEXT_ANTIALIAS_ON);
 			var meta = new ArrayList<String>();
-			var cfg = pluginConfig;
+			var cfg = site;
 			if (!empty(rsn)) meta.add("RSN: " + rsn);
 			if (cfg != null && cfg.team != null && cfg.team.name != null) meta.add("Team: " + cfg.team.name);
 			if (cfg != null && cfg.event != null && cfg.event.name != null) meta.add("Event: " + cfg.event.name);
@@ -5401,7 +5403,7 @@ public class AnvilPlugin extends Plugin {
 	 * login nudge. False on every site/event that doesn't ask for one, and the moment one is filed.
 	 */
 	boolean needsStartProof() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		var sp = cfg == null ? null : cfg.startProof;
 		return sp != null && sp.required && sp.drawn && sp.needsUpload && !startProofFiled && !cfg.quiet && cfg.event != null && AnvilOverlay.isEventActive(cfg.event);
 	}
@@ -5423,7 +5425,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	void captureStartShot() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		if (cfg == null || cfg.startProof == null || cfg.event == null || !cfg.startProof.drawn) {
 			tell(msg("noStartShot"));
 			return;
@@ -5579,7 +5581,7 @@ public class AnvilPlugin extends Plugin {
 			// just disconnected: its board list, "You: #36" in a competition the client can no
 			// longer identify anyone in, and the admin-only roster-sync button. Nothing leaves the
 			// machine, and it still asserts a session that no longer exists.
-			pluginConfig = null;
+			site = null;
 			// Nothing queued under the old sign-in may go out under the next one.
 			var outbox = notifyOutbox;
 			var stash = pushStash;
@@ -5663,7 +5665,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Client thread, every tick: take the starting shot unprompted once every check is green. */
 	void autoStartShot(WorldPoint here) {
-		var cfg = pluginConfig;
+		var cfg = site;
 		var proof = cfg == null ? null : cfg.startProof;
 		// The event's own switch (site-set; on where the site predates it).
 		if (here == null || autoStartProofTried || startProofInFlight || proof == null || !proof.auto()) return;
@@ -5685,7 +5687,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** The sidebar's "Route me there": hand the start spot to Shortest Path, if it's installed. */
 	void routeToStartSpot() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		var target = cfg == null ? null : StartSpotMarker.target(cfg.startProof);
 		onClientLater(() -> startSpotMarker.route(target));
 	}
@@ -5701,7 +5703,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Whether there is a config to serve per-tile progress for the pinned in-game tracker. */
 	boolean supportsTileTracker() {
-		return pluginConfig != null;
+		return site != null;
 	}
 
 	TileTracker tileTracker() {
@@ -5712,7 +5714,7 @@ public class AnvilPlugin extends Plugin {
 	void setTrackedTile(int eventId, int tileId, boolean on) {
 		if (!TileNotes.pinnable(tileId)) return; // a cap counter's virtual entry is never pinned
 		// A combo's part pins its combo, whose pin lists every part.
-		indexNotes(pluginConfig);
+		indexNotes(site);
 		int pin = partCombo.getOrDefault(tileId, tileId);
 		tileTracker.set(eventId, pin, on);
 		submit(() -> safely("tileTracker", () -> tileTracker.refresh(pin)));
@@ -5846,10 +5848,10 @@ public class AnvilPlugin extends Plugin {
 
 	/**
 	 * What the SIDE PANEL draws from: the live config, or — until the site's first answer this
-	 * session — last session's saved copy. Never read by tracking; that is {@link #pluginConfig}.
+	 * session — last session's saved copy. Never read by tracking; that is {@link #site}.
 	 */
 	PluginConfigResponse sidebarConfig() {
-		var live = pluginConfig;
+		var live = site;
 		return live != null || siteAnswered ? live : savedConfig;
 	}
 
@@ -6078,7 +6080,7 @@ public class AnvilPlugin extends Plugin {
 	boolean announceCompletedNow(int tileId, String label) {
 		fetchLock.lock();
 		try {
-			if (pluginConfig == null || seededBoards.isEmpty() || !announcedTiles.add(tileId)) return false;
+			if (site == null || seededBoards.isEmpty() || !announcedTiles.add(tileId)) return false;
 			confirmedDoneAt.put(tileId, now());
 		} finally {
 			fetchLock.unlock();
@@ -6373,7 +6375,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Signed in, and no config fetch has finished yet — the sidebar shows "Loading", not "no clans". */
 	boolean awaitingFirstConfig() {
-		return api != null && siteOn() && pluginConfig == null && lastFetchAt == 0;
+		return api != null && siteOn() && site == null && lastFetchAt == 0;
 	}
 
 	// Site-served re-wordings of chat lines (see ChatPatterns). The last good answer is saved with the
@@ -6947,7 +6949,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Paint only the verified clan name in the channel headers (own and guest); the member count stays game-coloured. */
 	void flairClanTitles() {
-		var clan = pluginConfig == null ? null : pluginConfig.activeClan;
+		var clan = site == null ? null : site.activeClan;
 		// A boosted clan's look outside chat follows "Supporter & clan looks in game" (Off: the game's own).
 		if (clan == null || clan.boostLevel < 1 || !menusFlair()) return;
 		var n = clan.gameName == null || clan.gameName.trim().isEmpty() ? clan.name : clan.gameName;
@@ -6972,7 +6974,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	String paintClanTitle(String name, String suffix, int level, double shift) {
-		var clan = pluginConfig == null ? null : pluginConfig.activeClan;
+		var clan = site == null ? null : site.activeClan;
 		// The clan tab is dark stone: the clan's own dark look as-is when it set one.
 		var own = clan != null && !empty(clan.boostNameDarkStops);
 		var def = level >= 2 ? CLAN_BOOST_MOVING : CLAN_BOOST_STILL;
@@ -7308,7 +7310,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void relayHeal() {
 		var p = pushSocket;
-		var cfg = pluginConfig;
+		var cfg = site;
 		if (p == null || !loggedIn() || !relayOn() || cfg == null || !cfg.serverSupports("chat-relay")) return;
 		var world = client.getWorld();
 		if (p.relayOk) relayRenewMs = 10_000;
@@ -7402,7 +7404,7 @@ public class AnvilPlugin extends Plugin {
 
 	void syncPush() {
 		var p = pushSocket;
-		var cfg = pluginConfig;
+		var cfg = site;
 		int eventId = cfg == null ? 0 : cfg.event != null ? cfg.event.id : cfg.homeBoard != null ? cfg.homeBoard.eventId : 0;
 		// The chat feed listens with no board too (":f" asks the ticket for feed lines).
 		var feed = config.chatFeed();
@@ -7488,7 +7490,7 @@ public class AnvilPlugin extends Plugin {
 			if (m.has("cb")) eventChatLine(m);
 			return;
 		}
-		var cfg = pluginConfig;
+		var cfg = site;
 		int eventId = m.get("eventId").getAsInt(),
 		myTeam = cfg != null && cfg.team != null ? cfg.team.id : 0;
 		int me = cfg != null && cfg.player != null ? cfg.player.id : 0;
@@ -7559,7 +7561,7 @@ public class AnvilPlugin extends Plugin {
 		fetchLock.lock();
 		try {
 			// A fetch that landed meanwhile is at least as new: keep it.
-			if (pluginConfig == held) {
+			if (site == held) {
 				adoptTracking(fresh);
 				// A teammate's progress reaches the rule table too, so completion is spotted off it.
 				var have = new HashMap<Integer, Long>();
@@ -7588,7 +7590,7 @@ public class AnvilPlugin extends Plugin {
 	void adoptTracking(PluginConfigResponse fresh) {
 		// Another team's (or event's) counts are no floor for this one: a team move, or an alt on the
 		// other side, would otherwise build on the old team's numbers.
-		var a = pluginConfig;
+		var a = site;
 		if (a == null || fresh == null || a.event == null || fresh.event == null || a.event.id != fresh.event.id
 				|| (a.team == null ? 0 : a.team.id) != (fresh.team == null ? 0 : fresh.team.id)) optimistic.reset();
 		install(fresh);
@@ -7596,7 +7598,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	void install(PluginConfigResponse fresh) {
-		pluginConfig = fresh;
+		site = fresh;
 		onClientLater(this::refreshClanTitleWidgets);
 		indexDrops();
 	}
@@ -7701,7 +7703,7 @@ public class AnvilPlugin extends Plugin {
 			// If the linked event has ended, drop it so tracking stops for the stale event.
 			if (fresh != null && eventIsOver(fresh.event)) {
 				log.info("Event '{}' ended", fresh.event.name);
-				pluginConfig = null;
+				site = null;
 				indexDrops();
 				return;
 			}
@@ -7709,7 +7711,7 @@ public class AnvilPlugin extends Plugin {
 			// One tracking-state summary, logged only when it CHANGES (the refresh runs every
 			// ~30s) — the first thing to read in a client.log when "nothing tracked": it says
 			// what the plugin believed it was tracking, and when that belief changed.
-			var summary = String.format(ROOT, "event='%s' team='%s' completed=%d", pluginConfig.event.name, pluginConfig.team.name, sizeOf(pluginConfig.completedTiles));
+			var summary = String.format(ROOT, "event='%s' team='%s' completed=%d", site.event.name, site.team.name, sizeOf(site.completedTiles));
 			if (!summary.equals(lastTracking)) log.info("Tracking: {}", lastTracking = summary);
 
 			// Before login stamps an RSN, the event can only have come off the launcher hint. Everything
@@ -7717,8 +7719,8 @@ public class AnvilPlugin extends Plugin {
 			// run now, the line would go nowhere and the latch would eat the real one. The refresh
 			// stampAndGreet makes after login does it for real.
 			if (curRsn() == null) return;
-			checkTileCompletions(pluginConfig);
-			checkMissionAlerts(pluginConfig);
+			checkTileCompletions(site);
+			checkMissionAlerts(site);
 			// Covers login (stampAndGreet calls refreshConfig) AND an event with CA
 			// tiles going live mid-session via the periodic refresh. No-ops once sent.
 			nudgeCaRepeat();
@@ -7750,7 +7752,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void nudgeStartShot() {
 		if (startProofNudged || !needsStartProof()) return;
-		var sp = pluginConfig.startProof;
+		var sp = site.startProof;
 		startProofNudged = true;
 		var left = describeWindow(sp, now());
 		// The last sentence is the consequence, which the nudge never spelled out: a player told only
@@ -7816,7 +7818,7 @@ public class AnvilPlugin extends Plugin {
 	 * Rebuild the per-config lookups (boards, gain items, allowlists) for O(1) matching.
 	 */
 	void indexDrops() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		var has = cfg != null;
 		Set<Integer> notable = new HashSet<>(has && cfg.alwaysNotifyItemIds != null ? cfg.alwaysNotifyItemIds : emptyList());
 		notable.remove(null);
@@ -7887,7 +7889,7 @@ public class AnvilPlugin extends Plugin {
 	 * higher; -1 when it tracks no such tile. What the panel's live counts move to (tickLive).
 	 */
 	long tileCount(int tileId) {
-		indexNotes(pluginConfig);
+		indexNotes(site);
 		var r = tileRows.get(tileId);
 		// A set or collection tile counts pieces, but the panel shows the best set (10 pieces vs
 		// "2 / 4"): not the same number, so it doesn't move live.
@@ -7940,7 +7942,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	boolean statPushAllowed() {
-		return statPushAllowed(pluginConfig, api != null && api.signedInWithoutClan());
+		return statPushAllowed(site, api != null && api.signedInWithoutClan());
 	}
 
 	void queueStat(CoalescedPush push, String key, int value, boolean now) {
@@ -8010,7 +8012,7 @@ public class AnvilPlugin extends Plugin {
 			for (int i = 0; i < 7; i++) ctr[i] = i == 2 ? cfgLong(CTR_KEYS.get(i)) : (int) cfgLong(CTR_KEYS.get(i));
 			countersLoaded = true;
 		}
-		var cfg = pluginConfig;
+		var cfg = site;
 		int active = cfg != null && cfg.event != null ? cfg.event.id : 0;
 		if (trackingGate() != null || active <= 0) return false;
 		if (active != ctr[0]) {
@@ -8131,7 +8133,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** True when this member wants a feed and the site has one to put it on. */
 	boolean momentsOn() {
-		return config.shareMoments() && siteOn() && pluginConfig != null;
+		return config.shareMoments() && siteOn() && site != null;
 	}
 
 	/**
@@ -8167,7 +8169,7 @@ public class AnvilPlugin extends Plugin {
 	void recordLootMoments(String source, String kind, Collection<ItemStack> items) {
 		if (empty(items) || !momentsOn()) return;
 		var boardItems = rules.dropItemIds();
-		var cfg = pluginConfig;
+		var cfg = site;
 		Set<Integer> luckItems = cfg != null && cfg.luckItemIds != null ? new HashSet<>(cfg.luckItemIds) : emptySet();
 		// Merge stacks first — a kill that drops coins twice is one line, not two.
 		Map<Integer, Integer> merged = new LinkedHashMap<>();
@@ -8467,8 +8469,8 @@ public class AnvilPlugin extends Plugin {
 	 * no event running, and it never gates on tracking being enabled.
 	 */
 	void trackVestigeRolls(String source, Collection<ItemStack> items) {
-		if (pluginConfig == null || pluginConfig.rollTables == null || empty(items)) return;
-		var table = pluginConfig.rollTables.stream().filter(t -> t != null && t.boss != null && t.boss.equalsIgnoreCase(source)).findFirst().orElse(null);
+		if (site == null || site.rollTables == null || empty(items)) return;
+		var table = site.rollTables.stream().filter(t -> t != null && t.boss != null && t.boss.equalsIgnoreCase(source)).findFirst().orElse(null);
 		if (table == null) return;
 		var rsn = ownName();
 		var rsnKey = rsn == null ? "" : rsn.trim().toLowerCase(ROOT);
@@ -8560,7 +8562,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** The suppression reason for the shared config gates, or null when tracking is live. */
 	String trackingGate() {
-		var c = pluginConfig;
+		var c = site;
 		return c == null ? "no event config" : !c.live() && !c.rushLive() ? "no live board" : c.quiet ? "world not counted" : null;
 	}
 
@@ -8741,13 +8743,13 @@ public class AnvilPlugin extends Plugin {
 	 * tracking gate applies later inside ensureCounterEvent().
 	 */
 	boolean pvpCounterActive() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		return cfg != null && cfg.event != null && AnvilOverlay.isEventActive(cfg.event);
 	}
 
 	/** Is any board this character is on live? (Every one of them is tracked.) */
 	boolean live() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		return cfg != null && cfg.live();
 	}
 
@@ -8890,7 +8892,7 @@ public class AnvilPlugin extends Plugin {
 	 * defaults included, so a clan can remove one); the baked-in copy is only for no config yet.
 	 */
 	boolean isAlwaysNotifyItem(String name) {
-		var cfg = pluginConfig;
+		var cfg = site;
 		return !empty(name) && (cfg == null || cfg.alwaysNotifyItems == null ? text.alwaysNotify : alwaysNotifyLower).stream().anyMatch(name.toLowerCase()::contains);
 	}
 
@@ -9100,7 +9102,7 @@ public class AnvilPlugin extends Plugin {
 	 * field so every caller sees the same null-safety.
 	 */
 	DropFacts dropFacts() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		return cfg != null ? cfg.dropFacts : null;
 	}
 
@@ -9119,7 +9121,7 @@ public class AnvilPlugin extends Plugin {
 	 * impling) still wants.
 	 */
 	Integer killCountFor(String source) {
-		var cfg = pluginConfig;
+		var cfg = site;
 		if (cfg != null && !cfg.showKillCount || source == null) return null;
 		if (kcLineFresh() && kcLineBelongsTo(source, lastKcName)) return lastKcValue;
 		return killCounts.get(source.toLowerCase());
@@ -9467,7 +9469,7 @@ public class AnvilPlugin extends Plugin {
 		// never told why.
 		var me = me();
 		var forPosts = me != null && me.drops;
-		var forTiles = eventNeedsDropLines(pluginConfig, rules);
+		var forTiles = eventNeedsDropLines(site, rules);
 		if (!forPosts && !forTiles) return;
 		whenLoggedIn(() -> {
 			var settingOn = varbit(OPTION_LOOTNOTIFICATION_ON) == 1;
@@ -9567,12 +9569,12 @@ public class AnvilPlugin extends Plugin {
 	/** Which level-ups the clan and the player's own webhooks want; the clan's dropped without a channel. */
 	Sets levelRules() {
 		var me = me();
-		return resolve(pluginConfig, me != null && me.levelsClan, modeThresholds());
+		return resolve(site, me != null && me.levelsClan, modeThresholds());
 	}
 
 	/** The site's thresholds for this game-mode world, or null on the main game / an older site. */
 	ModeThresholds modeThresholds() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		return cfg != null && separateSave(client.getWorldType()) ? cfg.modeThresholds : null;
 	}
 
@@ -9751,7 +9753,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	Me me() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		return cfg == null || !seasonalWorld && !config.shareActivity() ? null : cfg.me;
 	}
 
@@ -9808,7 +9810,7 @@ public class AnvilPlugin extends Plugin {
 	 * Returns how to show them again, or null.
 	 */
 	Runnable hideChatForShot() {
-		var cfg = pluginConfig;
+		var cfg = site;
 		int mask = hideMask(cfg == null || cfg.me == null ? null : cfg.me.hide);
 		if (mask == 0 || !client.isClientThread()) return null;
 		shotMask = mask;
@@ -10725,7 +10727,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Any thread: whether the side panel should offer the seasonal-sharing switch. */
 	boolean seasonalSharingOffered() {
-		return seasonalWorld && pluginConfig != null;
+		return seasonalWorld && site != null;
 	}
 
 	boolean shareSeasonal() {
@@ -10765,12 +10767,12 @@ public class AnvilPlugin extends Plugin {
 	 * person's, so a solo player syncs them like anyone else.
 	 */
 	boolean siteKnown() {
-		return pluginConfig != null || api.signedInWithoutClan();
+		return site != null || api.signedInWithoutClan();
 	}
 
 
 	boolean siteHas(String capability) {
-		var cfg = pluginConfig;
+		var cfg = site;
 		return cfg != null ? cfg.serverSupports(capability) : api != null && api.signedInWithoutClan() && api.siteAdvertises(capability);
 	}
 
@@ -10818,7 +10820,7 @@ public class AnvilPlugin extends Plugin {
 		if (!config.importRuneLitePbs() || !config.syncPersonalBests() || empty(configManager.getRSProfileKey())) return;
 		// The names to ask for. Without them there is nothing to probe, so we leave the flag unset
 		// and try again once the site's config has landed.
-		var cfg = pluginConfig;
+		var cfg = site;
 		var activities = cfg != null ? cfg.pbActivities : null;
 		// String.hashCode is specified, so the same list gives the same signature on every client
 		// and every release. An older flag ("1", or an earlier list) simply doesn't match.
@@ -10960,7 +10962,7 @@ public class AnvilPlugin extends Plugin {
 	 * Only while the feed is on; again every few minutes while it stays, and null once it's left.
 	 */
 	void pushGuestChannel() {
-		if (!siteOn() || pluginConfig == null) return;
+		if (!siteOn() || site == null) return;
 		if (!config.chatFeed() || !loggedIn()) {
 			if (lastGuestChannel != null) sendGuestChannel(null);
 			return;
