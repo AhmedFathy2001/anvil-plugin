@@ -725,7 +725,7 @@ public class BingoApiClient {
 			while (b.length > 2 && b[0] == 0x1f && b[1] == (byte) 0x8b) b = new GZIPInputStream(new ByteArrayInputStream(b)).readAllBytes();
 			return gson.fromJson(new String(b, StandardCharsets.UTF_8), ChatFlair.Wire.class);
 		} catch (RuntimeException | IOException e) {
-			log.warn("Anvil Supporter list v{} failed: {}", v, e.toString());
+			log.warn("Flair list v{} failed: {}", v, e.toString());
 			return null;
 		}
 	}
