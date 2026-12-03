@@ -3909,7 +3909,7 @@ public class AnvilPlugin extends Plugin {
 		var f = fact("left");
 		f.addProperty("src", streakBoss);
 		emitFact(f);
-		warn(streakLabel + ": streak lost, you left the area. Back to 0.");
+		warn(msg("streakLost", streakLabel));
 		streakBoss = null;
 	}
 
@@ -4849,8 +4849,8 @@ public class AnvilPlugin extends Plugin {
 			// Entered: the set must be seen in the last 2 minutes and add up to the level the raid started at, or a tile needing invocations won't count it.
 			long age = (toaEntryAt - toaInvoAt) / 1000;
 			if (toaInvosWanted() && (toaInvos == null || toaInvoLvl != level || age > 120)) {
-				var why = toaInvos == null ? "the Invocations tab wasn't opened in this party" : toaInvoLvl != level ? "the last set seen adds up to " + toaInvoLvl + ", the raid started at " + level : "the tab was last seen " + age / 60 + " min before entering";
-				toaNote("Invocations not confirmed: " + why + ". Tiles needing invocations can still count; staff will check them.");
+				var why = toaInvos == null ? msg("toaNoTab") : toaInvoLvl != level ? msg("toaLevel", toaInvoLvl, level) : msg("toaAge", age / 60);
+				toaNote(msg("toaUnconfirmed", why));
 			} else toaNote(null);
 		}
 		if (level > 0) {
@@ -4873,15 +4873,15 @@ public class AnvilPlugin extends Plugin {
 			return;
 		}
 		// Just joined a party: say it once, straight away.
-		if (toaNudgeAt == 0 && toaInvosWanted()) warn("A tile needs ToA invocations: open your party's Invocations tab before entering.");
+		if (toaNudgeAt == 0 && toaInvosWanted()) warn(msg("toaNeeded"));
 		if (toaNudgeAt == 0) toaNudgeAt = now();
 		if (w != null) toaNudgeAt = now(); // the party's interface is up (its list may not be drawn yet): no nudge while looking
 		// In a party in the lobby, a tile needs invocations and the tab hasn't been seen lately: an infobox until it is.
 		boolean stale = now() - toaInvoAt > 120_000;
 		if (!toaInvosWanted() || !stale) toaNote(null);
 		// Seen in this party, but over 2 minutes ago: straight away, until it is seen again or the raid starts.
-		else if (toaInvos != null) toaNote("Your invocations were last seen over 2 minutes ago: open the Invocations tab again before entering.");
-		else if (now() - toaNudgeAt > 30_000) toaNote("Open your party's Invocations tab before entering, so this raid's invocations can be confirmed.");
+		else if (toaInvos != null) toaNote(msg("toaStale"));
+		else if (now() - toaNudgeAt > 30_000) toaNote(msg("toaOpen"));
 	}
 
 	/**
@@ -8804,7 +8804,7 @@ public class AnvilPlugin extends Plugin {
 	void creditPvpKillTiles(String victimName) {
 		if (trackingOff() || !hasPvpTiles()) return;
 		if (!inDangerousPvp()) {
-			logTrackingSuppressed("PvP kill outside dangerous PvP (Wilderness / PvP world) — not counted");
+			logTrackingSuppressed("PvP kill outside dangerous PvP");
 			return;
 		}
 		var victim = Rsn.normalize(victimName);
@@ -9784,7 +9784,7 @@ public class AnvilPlugin extends Plugin {
 		}, null);
 		later(() -> {
 			if (delivered.compareAndSet(false, true)) {
-				log.info("No frame; posting without a screenshot");
+				log.info("No frame, no screenshot");
 				consumer.accept(null);
 			}
 		}, 4000 /* FRAME_CAPTURE_TIMEOUT_MS */);

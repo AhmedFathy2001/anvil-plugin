@@ -143,6 +143,14 @@
   ["viewProfileTip", "Open {}'s Anvil profile in your browser"],
   ["notMineTip", "Someone else plays {} here — stop tracking it on this computer"],
   ["startShotRejected", "Your last shot was rejected — take another."],
-  ["youLogIn", "Log in to a character to see your card."]
+  ["youLogIn", "Log in to a character to see your card."],
+  ["toaNoTab", "the Invocations tab wasn't opened in this party"],
+  ["toaLevel", "the last set seen adds up to {}, the raid started at {}"],
+  ["toaAge", "the tab was last seen {} min before entering"],
+  ["toaUnconfirmed", "Invocations not confirmed: {}. Tiles needing invocations can still count; staff will check them."],
+  ["toaNeeded", "A tile needs ToA invocations: open your party's Invocations tab before entering."],
+  ["toaStale", "Your invocations were last seen over 2 minutes ago: open the Invocations tab again before entering."],
+  ["toaOpen", "Open your party's Invocations tab before entering, so this raid's invocations can be confirmed."],
+  ["streakLost", "{}: streak lost, you left the area. Back to 0."]
  ]
 }
