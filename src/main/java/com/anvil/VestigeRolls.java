@@ -76,17 +76,11 @@ class VestigeRolls {
 	 */
 	static Result advance(State was, boolean isVestige, int rollsPerVestige, String vestigeName) {
 		var vestige = vestigeName == null || vestigeName.isEmpty() ? "vestige" : vestigeName;
-		if (isVestige) {
-			return new Result(new State(0, true), true, false,
-				msg("vestReset", vestige, rollsPerVestige));
-		}
+		if (isVestige) return new Result(new State(0, true), true, false, msg("vestReset", vestige, rollsPerVestige));
 
 		int next = was.rolls + 1;
-		if (next >= rollsPerVestige) {
-			// We thought the vestige was due and it wasn't: the count was wrong, not the game.
-			return new Result(new State(1, false), false, false,
-				msg("vestOff", rollsPerVestige));
-		}
+		// We thought the vestige was due and it wasn't: the count was wrong, not the game.
+		if (next >= rollsPerVestige) return new Result(new State(1, false), false, false, msg("vestOff", rollsPerVestige));
 
 		var vestigeNext = next == rollsPerVestige - 1;
 		var line = msg("vestRoll", next, rollsPerVestige)
