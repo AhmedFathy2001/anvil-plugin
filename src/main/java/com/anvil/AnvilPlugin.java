@@ -4758,6 +4758,11 @@ public class AnvilPlugin extends Plugin {
 		toaEntryLvl = 0;
 		if (varbit(TOA_CLIENT_PARTYSTATUS) <= 0) {
 			toaInvos = null; // no party: the next one's set is its own
+			toaNudgeAt = now() - 90_000; // a new party gets 30s to open the tab before any nudge
+			return;
+		}
+		if (w != null) {
+			toaNudgeAt = now(); // the party's interface is up (its list may not be drawn yet): no nudge while looking
 			return;
 		}
 		// In a party in the lobby, a tile needs invocations and the tab hasn't been seen lately: say so, every 2 minutes at most.
