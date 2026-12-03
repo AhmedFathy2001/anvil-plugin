@@ -40,10 +40,12 @@ import net.runelite.api.widgets.*;
  */
 @RequiredArgsConstructor
 class HeaderButton {
-	/** Matches the native header buttons: small, and tall enough to hit comfortably. */
-	static final int WIDTH = 71,
-	/** The dimensions the nine-slice sprites are cut at. Stretching a corner is what looks wrong. */
-		CORNER = 9, EDGE = 4;
+	/**
+	 * WIDTH matches the native header buttons: small, and tall enough to hit comfortably.
+	 * CORNER/EDGE: the dimensions the nine-slice sprites are cut at. Stretching a corner is what looks wrong.
+	 * PARTS: the frame's nine pieces, then the text (TEXT) on top.
+	 */
+	static final int WIDTH = 71, CORNER = 9, EDGE = 4, PARTS = 10, TEXT = 9, TEXT_IDLE = 0xd6d6d6;
 
 	/** The stone button as it sits: raised, on the light backing. */
 	static final int[] SPRITES_IDLE = {
@@ -54,10 +56,7 @@ class HeaderButton {
 		SpriteID.TRADEBACKING_DARK, V2StoneButtonIn.A_TOP_LEFT, V2StoneButtonIn.A_TOP_RIGHT, V2StoneButtonIn.A_BOTTOM_LEFT, V2StoneButtonIn.A_BOTTOM_RIGHT,
 		V2StoneButtonIn.A_LEFT, V2StoneButtonIn.A_TOP, V2StoneButtonIn.A_RIGHT, V2StoneButtonIn.A_BOTTOM };
 
-	/** The frame's nine pieces, then the text on top. */
-	static final int PARTS = 10, TEXT = 9;
 
-	static final int TEXT_IDLE = 0xd6d6d6;
 
 	/**
 	 * The menu TARGET. The game builds an entry as "&lt;action&gt; &lt;name&gt;", which is why the
@@ -66,28 +65,27 @@ class HeaderButton {
 	static final String NAME = "Anvil";
 
 	final Client client;
-	/** The container to draw in — the one the neighbouring buttons use, so we share its space. */
-	final int parentId,
-	/** A native control in that bar, read for the row's height and vertical anchoring. */
-		anchorId,
-	/** Distance from the bar's right edge to our left edge, in the slot left of our neighbours. */
-		rightOffset,
-	/** Where to sit when the slot nearer the close button is empty. Equal to rightOffset when the
-	 *  caller has no nearer slot to fall back to (the clan window, where we are already first). */
-		nearOffset;
-	final String label,
-	/** The verb alone; the game appends {@link #NAME} to it. */
-		action;
+	/**
+	 * parentId: the container to draw in — the one the neighbouring buttons use, so we share its space.
+	 * anchorId: a native control in that bar, read for the row's height and vertical anchoring.
+	 * rightOffset: distance from the bar's right edge to our left edge, in the slot left of our neighbours.
+	 * nearOffset: where to sit when the slot nearer the close button is empty. Equal to rightOffset when the
+	 * caller has no nearer slot to fall back to (the clan window, where we are already first).
+	 * action: the verb alone; the game appends {@link #NAME} to it.
+	 */
+	final int parentId, anchorId, rightOffset, nearOffset;
+	final String label, action;
 	/** Whether syncing is possible right now — no site or no token means no button. */
 	final BooleanSupplier enabled;
 	final Runnable onClick;
 
 	/** The window frame whose centred title we must not sit on; 0 when the bar has none to mind. */
 	int frameId;
-	/** The title would run under the button, so it is not drawn: the caller offers the action elsewhere. */
-	boolean tucked;
-	/** The last real reading of whether the title reaches us, and whether the latest look got one. */
-	boolean covered = true, unsure;
+	/**
+	 * tucked: the title would run under the button, so it is not drawn: the caller offers the action elsewhere.
+	 * covered/unsure: the last real reading of whether the title reaches us, and whether the latest look got one.
+	 */
+	boolean tucked, covered = true, unsure;
 	/** Clear space kept between the title's last letter and our edge. */
 	static final int GAP = 1;
 
