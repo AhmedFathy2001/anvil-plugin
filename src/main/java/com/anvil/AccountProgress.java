@@ -49,11 +49,7 @@ class AccountProgress {
 	 * The key each region's tier mask is stored under, in the same order as {@link #DIARY_VARBITS}.
 	 * Matches DIARY_REGIONS on the site.
 	 */
-	static final String[] DIARY_REGION_KEYS = {
-		"diaryArdougne", "diaryDesert", "diaryFalador", "diaryFremennik", "diaryKandarin",
-		"diaryKourend", "diaryLumbridge", "diaryMorytania", "diaryVarrock", "diaryWestern",
-		"diaryWilderness", "diaryKaramja",
-	};
+	static final String[] DIARY_REGION_KEYS = "Ardougne Desert Falador Fremennik Kandarin Kourend Lumbridge Morytania Varrock Western Wilderness Karamja".split(" ");
 
 	/**
 	 * Sample everything, right now. Client thread only.
@@ -67,7 +63,7 @@ class AccountProgress {
 		var out = new LinkedHashMap<String, Integer>();
 		if (client == null) return out;
 
-		int questPoints = client.getVarpValue(VarPlayerID.QP), caPoints = client.getVarbitValue(VarbitID.CA_POINTS);
+		int questPoints = client.getVarpValue(VarPlayerID.QP), caPoints = client.getVarbitValue(CA_POINTS);
 
 		// Everything zero is what an unpopulated client looks like, not what an account looks like:
 		// even a fresh account has quest points from the tutorial's first quest soon enough, and a
@@ -106,7 +102,7 @@ class AccountProgress {
 		out.put("caTiers", caTiers);
 		for (int tier = 0; tier < DIARY_KEYS.length; tier++) out.put(DIARY_KEYS[tier], diaries[tier]);
 		// Per region as well as per tier: the counts say how many, these say which.
-		for (int region = 0; region < masks.length; region++) out.put(DIARY_REGION_KEYS[region], masks[region]);
+		for (int region = 0; region < masks.length; region++) out.put("diary" + DIARY_REGION_KEYS[region], masks[region]);
 		// Says the mask above includes the lower three tiers. Its own key: an older site drops it and
 		// keeps treating them as unknown, a current one trusts them (site memberProgress).
 		out.put("diaryKaramjaFull", 1);
@@ -115,7 +111,7 @@ class AccountProgress {
 		// client can't report an ironman as regular. The site maps it and keeps the latest value —
 		// unlike the rest of this map it can go down (de-ironing, a hardcore death). Sent top-level,
 		// not as a progress row: see BingoApiClient.submitProgress.
-		out.put(ACCOUNT_TYPE_KEY, client.getVarbitValue(VarbitID.IRONMAN));
+		out.put(ACCOUNT_TYPE_KEY, client.getVarbitValue(IRONMAN));
 		return out;
 	}
 
