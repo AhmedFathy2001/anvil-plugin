@@ -233,6 +233,7 @@ public class AnvilPlugin extends Plugin {
 	@Inject BingoApiClient apiClient;
 
 	@Inject ItemManager itemManager;
+	@Inject net.runelite.client.ui.overlay.infobox.InfoBoxManager infoBoxes;
 
 	@Inject WorldService worldService;
 
@@ -1567,6 +1568,8 @@ public class AnvilPlugin extends Plugin {
 			GifIcon.stopAll();
 		});
 		List.of(overlay, clogBanner, startProofOverlay, tripOverlay).forEach(overlayManager::remove);
+		if (toaBox != null) infoBoxes.removeInfoBox(toaBox);
+		toaBox = null;
 		if (flairTip != null) {
 			overlayManager.remove(flairTip);
 			flairTip = null;
@@ -4700,6 +4703,27 @@ public class AnvilPlugin extends Plugin {
 	int toaInvoLvl, toaEntryLvl;
 	long toaInvoAt, toaNudgeAt, toaEntryAt;
 	boolean toaSent;
+	net.runelite.client.ui.overlay.infobox.InfoBox toaBox;
+
+	/** The invocations warning as an infobox (hover for why), or none; chat says it once as it appears. */
+	void toaNote(String tip) {
+		if (tip == null) {
+			if (toaBox != null) infoBoxes.removeInfoBox(toaBox);
+			toaBox = null;
+			return;
+		}
+		if (toaBox == null) {
+			var img = client.getSprites(client.getIndexSprites(), 8737, 0);
+			if (img == null || img.length == 0) return;
+			toaBox = new net.runelite.client.ui.overlay.infobox.InfoBox(img[0].toBufferedImage(), this) {
+				@Override public String getText() { return "!"; }
+				@Override public Color getTextColor() { return Color.ORANGE; }
+			};
+			infoBoxes.addInfoBox(toaBox);
+		}
+		if (!tip.equals(toaBox.getTooltip())) tell(WARN, tip);
+		toaBox.setTooltip(tip);
+	}
 	/** Players seen in this raid (the instance is the party's own), so the site can pool the party's reads. */
 	final Set<String> toaParty = new LinkedHashSet<>();
 
@@ -4737,10 +4761,9 @@ public class AnvilPlugin extends Plugin {
 			// Entered: the set must be seen in the last 2 minutes and add up to the level the raid started at, or a tile needing invocations won't count it.
 			long age = (toaEntryAt - toaInvoAt) / 1000;
 			if (toaInvosWanted() && (toaInvos == null || toaInvoLvl != level || age > 120)) {
-				var why = toaInvos == null ? "the Invocations tab wasn't opened" : toaInvoLvl != level ? "the last set seen adds up to " + toaInvoLvl + ", the raid started at " + level : "the tab was last seen " + age / 60 + " min before entering";
-				tell(WARN, "Invocations not confirmed: " + why + ". Tiles that need invocations won't count this run.");
-				clogBanner.show("Invocations not confirmed", why, "Tiles needing invocations won't count it");
-			}
+				var why = toaInvos == null ? "the Invocations tab wasn't opened in this party" : toaInvoLvl != level ? "the last set seen adds up to " + toaInvoLvl + ", the raid started at " + level : "the tab was last seen " + age / 60 + " min before entering";
+				toaNote("Invocations not confirmed: " + why + ". Tiles that need invocations won't count this run.");
+			} else toaNote(null);
 		}
 		if (level > 0) {
 			for (var p : client.getPlayers()) if (p != null && p.getName() != null && toaParty.size() < 8) toaParty.add(p.getName());
@@ -4758,19 +4781,15 @@ public class AnvilPlugin extends Plugin {
 		toaEntryLvl = 0;
 		if (varbit(TOA_CLIENT_PARTYSTATUS) <= 0) {
 			toaInvos = null; // no party: the next one's set is its own
-			toaNudgeAt = now() - 90_000; // a new party gets 30s to open the tab before any nudge
+			toaNudgeAt = now(); // a new party gets 30s to open the tab before any nudge
+			toaNote(null);
 			return;
 		}
-		if (w != null) {
-			toaNudgeAt = now(); // the party's interface is up (its list may not be drawn yet): no nudge while looking
-			return;
-		}
-		// In a party in the lobby, a tile needs invocations and the tab hasn't been seen lately: say so, every 2 minutes at most.
-		if (toaInvosWanted() && now() - toaInvoAt > 120_000 && now() - toaNudgeAt > 120_000) {
-			toaNudgeAt = now();
-			tell(WARN, "Open your party's Invocations tab before entering, so this raid's invocations can be confirmed.");
-			clogBanner.show("Open the Invocations tab", "so this raid's invocations", "can be confirmed");
-		}
+		if (w != null) toaNudgeAt = now(); // the party's interface is up (its list may not be drawn yet): no nudge while looking
+		// In a party in the lobby, a tile needs invocations and the tab hasn't been seen lately: an infobox until it is.
+		boolean stale = now() - toaInvoAt > 120_000;
+		if (!toaInvosWanted() || !stale) toaNote(null);
+		else if (now() - toaNudgeAt > 30_000) toaNote("Open your party's Invocations tab before entering, so this raid's invocations can be confirmed.");
 	}
 
 	/**
