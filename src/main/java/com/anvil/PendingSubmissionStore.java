@@ -110,10 +110,10 @@ public class PendingSubmissionStore {
 			if (sub == null) {
 				// Written atomically, so unreadable means corrupt for good: gone, not re-warned every load forever.
 				log.warn("Dropping unreadable pending submission {}", f.getFileName());
-				DiskFiles.deleteQuietly(f);
+				deleteQuietly(f);
 				continue;
 			}
-			if (sub.timestamp > 0 && (now - sub.timestamp) > MAX_AGE_MS) {
+			if (sub.timestamp > 0 && now - sub.timestamp > MAX_AGE_MS) {
 				log.info("Pruning expired pending submission '{}' ({} days old)",
 					sub.label, (now - sub.timestamp) / 86_400_000);
 				remove(sub);
