@@ -2969,6 +2969,7 @@ public class AnvilPlugin extends Plugin {
 
 	@Subscribe void onNpcLootReceived(NpcLootReceived e) {
 		var name = e.getNpc().getName();
+		owe(e.getItems());
 		npcLoot(name, e.getItems());
 		countLoot(name, e.getItems(), "npc");
 		notifyRareDrop(name, e.getItems(), "npc");
@@ -3009,12 +3010,8 @@ public class AnvilPlugin extends Plugin {
 		// "any Nightmare unique" tile and posted a 94m rare drop. Nothing worn a tick ago is loot.
 		// Same for a searched bird nest: a Lightbearer taken off as the nest opened posted as a 3m drop.
 		List<ItemStack> items = new ArrayList<>(e.getItems());
-		// Loot reaches the bag later (a walk to the drop, a chest's interface): not gathered when it lands. 500 ticks = 5 minutes.
-		if (type != LootRecordType.PICKPOCKET) for (var it : items) {
-			var o = lootOwed.computeIfAbsent(it.getId(), k -> new int[2]);
-			o[0] += it.getQuantity();
-			o[1] = tick() + 500;
-		}
+		// Chests, keys and the like reach the bag later: not gathered when they land (NPC drops: onNpcLootReceived).
+		if (type != LootRecordType.PICKPOCKET && type != LootRecordType.NPC) owe(items);
 		if (isInventoryDiffLoot(source, type)) {
 			var worn = new HashSet<>(lastWornItemIds);
 			worn.addAll(wornItemIds());
@@ -4635,6 +4632,15 @@ public class AnvilPlugin extends Plugin {
 
 	/** Loot seen (drops, chests, keys; not pickpocketing) by item: how many, and until which tick it can still arrive. */
 	final Map<Integer, int[]> lootOwed = new HashMap<>();
+
+	/** Loot seen, owed to the bag for 500 ticks (5 minutes): a walk to the drop, a chest's interface. */
+	void owe(Collection<ItemStack> items) {
+		for (var it : items) {
+			var o = lootOwed.computeIfAbsent(it.getId(), k -> new int[2]);
+			o[0] += it.getQuantity();
+			o[1] = tick() + 500;
+		}
+	}
 
 	/** Of {@code delta} new {@code id}, how many were loot on their way in (and are now settled). */
 	int owed(int id, int delta) {
