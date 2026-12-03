@@ -102,8 +102,8 @@ class ChatFlair {
 		if (d == null || d.from == null || d.from != h.v || h.v <= 0 || Boolean.TRUE.equals(d.full)) return false;
 		var set = new TreeMap<String, Entry>();
 		put(set, d);
-		var gone = new HashMap<String, Boolean>();
-		for (var n : d.del == null ? new String[0] : d.del) gone.put(normalize(n), true);
+		var gone = new HashSet<String>();
+		for (var n : d.del == null ? new String[0] : d.del) gone.add(normalize(n));
 		// Merge the sorted held names with the sorted changes: one pass, no map of everything.
 		held = merge(d.v, h, set, gone);
 		return true;
@@ -131,7 +131,7 @@ class ChatFlair {
 		return new Held(v, names, ix, styles.toArray(new Entry[0]));
 	}
 
-	static Held merge(int v, Held h, TreeMap<String, Entry> set, Map<String, Boolean> gone) {
+	static Held merge(int v, Held h, TreeMap<String, Entry> set, Set<String> gone) {
 		var palette = new HashMap<String, Integer>();
 		var styles = new ArrayList<Entry>();
 		for (var e : h.styles) intern(palette, styles, e);
@@ -143,7 +143,7 @@ class ChatFlair {
 		while (i < h.names.length || next != null) {
 			int cmp = next == null ? -1 : i >= h.names.length ? 1 : h.names[i].compareTo(next.getKey());
 			if (cmp < 0) {
-				if (!gone.containsKey(h.names[i])) {
+				if (!gone.contains(h.names[i])) {
 					names[n] = h.names[i];
 					ix[n++] = h.ix[i];
 				}
@@ -151,7 +151,7 @@ class ChatFlair {
 				continue;
 			}
 			if (cmp == 0) i++; // replaced by the delta's look
-			if (!gone.containsKey(next.getKey())) {
+			if (!gone.contains(next.getKey())) {
 				names[n] = next.getKey();
 				ix[n++] = (char) intern(palette, styles, next.getValue());
 			}
@@ -463,8 +463,7 @@ class ChatFlair {
 	 */
 	static boolean senderColumn(int i, int n, IntUnaryOperator x, IntUnaryOperator y, IntFunction<String> text) {
 		for (int j = i + 1; j < n && j <= i + 3; j++) {
-			var t = text.apply(j);
-			if (!empty(t) && y.applyAsInt(j) == y.applyAsInt(i) && x.applyAsInt(j) > x.applyAsInt(i)) return true;
+			if (!empty(text.apply(j)) && y.applyAsInt(j) == y.applyAsInt(i) && x.applyAsInt(j) > x.applyAsInt(i)) return true;
 		}
 		return false;
 	}
@@ -675,13 +674,13 @@ class ChatFlair {
 	String paintNames(String raw, boolean opaque, double shift) {
 		if (empty(raw) || isEmpty()) return null;
 		var shown = shown(raw);
+		var t = shown.text;
 		var out = raw;
 		var changed = false;
-		for (int from = shown.text.length() - 1; from >= 0; from--) {
-			if (from > 0 && nameChar(shown.text.charAt(from - 1))) continue;
-			int limit = min(shown.text.length(), from + MAX_NAME_LENGTH);
-			for (int to = limit; to > from; to--) {
-				if (to < shown.text.length() && nameChar(shown.text.charAt(to)) || entry(shown.text.substring(from, to)) == null) continue;
+		for (int from = t.length() - 1; from >= 0; from--) {
+			if (from > 0 && nameChar(t.charAt(from - 1))) continue;
+			for (int to = min(t.length(), from + MAX_NAME_LENGTH); to > from; to--) {
+				if (to < t.length() && nameChar(t.charAt(to)) || entry(t.substring(from, to)) == null) continue;
 				var painted = paintAt(out, shown, from, to, null, opaque, shift);
 				if (painted != null) {
 					out = painted;
