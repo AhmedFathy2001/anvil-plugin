@@ -93,21 +93,18 @@ public class DiskFilesTest
 		assertEquals(3, store.readScreenshot(all.get(0)).length);
 	}
 
-	/** A proof an older build saved for one tile is replayed as a `tile` fact; facts and manual proofs load as they are. */
+	/** Saved proofs load as they are: facts kept, a manual proof with none. */
 	@Test
-	public void pendingStoreTurnsAnOlderBuildsProofIntoATileFact() throws Exception
+	public void pendingStoreLoadsProofsAsSaved() throws Exception
 	{
 		PendingSubmissionStore store = new PendingSubmissionStore(new Gson());
 		store.setRoot(root.joinSegment("pending"));
 		Filepath dir = root.joinSegment("pending");
 		dir.createDirectories();
-		dir.joinSegment("9-1.json").write("{\"tileId\":9,\"amount\":1,\"label\":\"Inferno\",\"note\":\"[Auto] Inferno cleared\","
-			+ "\"durationSeconds\":3000,\"timestamp\":" + System.currentTimeMillis() + ",\"screenshotFile\":\"9-1.jpg\"}");
 		dir.joinSegment("8-1.json").write("{\"tileId\":8,\"facts\":[{\"k\":\"loot\"}],\"timestamp\":" + System.currentTimeMillis() + "}");
 		dir.joinSegment("7-1.json").write("{\"tileId\":7,\"manual\":true,\"timestamp\":" + System.currentTimeMillis() + "}");
 		java.util.Map<Integer, PendingSubmissionStore.PendingSubmission> byTile = new java.util.HashMap<>();
 		for (PendingSubmissionStore.PendingSubmission p : store.loadAll()) byTile.put(p.tileId, p);
-		assertEquals("[{\"k\":\"tile\",\"t\":9,\"n\":1,\"sec\":3000,\"note\":\"[Auto] Inferno cleared\"}]", byTile.get(9).facts.toString());
 		assertEquals("[{\"k\":\"loot\"}]", byTile.get(8).facts.toString());
 		assertNull(byTile.get(7).facts);
 	}
@@ -200,6 +197,27 @@ public class DiskFilesTest
 	}
 
 	@Test
+	public void heldGainsSurviveACrashAndGoOnceFlushed()
+	{
+		PushStash.Data d = new PushStash.Data();
+		d.savedAt = 1_000;
+		d.account = "signin-a";
+		d.facts.add(fact(7));
+		stash().put("hchar", d);
+		// Rewritten as the held count grows: the newer replaces, never adds.
+		d.facts = new com.google.gson.JsonArray();
+		d.facts.add(fact(8));
+		stash().put("hchar", d);
+		PushStash.Data back = PushStash.merge(stash().take("char", 2_000), stash().take("hchar", 2_000));
+		assertEquals("signin-a", back.account);
+		assertEquals("[{\"k\":\"tile\",\"t\":8,\"n\":1}]", back.facts.toString());
+		// Flushed before any crash: the empty write deletes it.
+		stash().put("hchar", d);
+		stash().put("hchar", new PushStash.Data());
+		assertNull(stash().take("hchar", 2_000));
+	}
+
+	@Test
 	public void staleFactsAreDroppedAndAnOlderFileStillReads() throws Exception
 	{
 		PushStash.Data d = new PushStash.Data();
@@ -261,7 +279,7 @@ public class DiskFilesTest
 		api.configure("token-a");
 		api.setCurrentRsn("Zezima");
 		AnvilPlugin p = new AnvilPlugin();
-		p.apiClient = api;
+		p.api = api;
 		p.pushStash = stash();
 		p.factQueue.add(fact(7));
 
@@ -313,7 +331,7 @@ public class DiskFilesTest
 		api.configure("token-a");
 		api.setCurrentRsn("Zezima");
 		AnvilPlugin p = new AnvilPlugin();
-		p.apiClient = api;
+		p.api = api;
 		p.pushStash = stash();
 		return p;
 	}

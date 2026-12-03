@@ -8,6 +8,7 @@ import static net.runelite.client.ui.ColorScheme.*;
 import static com.anvil.UiView.*;
 import lombok.*;
 import static com.anvil.Ui.*;
+import static com.anvil.GlyphIcon.Shape.*;
 
 import com.google.gson.*;
 import java.awt.*;
@@ -48,15 +49,16 @@ class FeedList extends JPanel {
 	static final Color GOLD = new Color(0xFF_D3_5C), MINE_BG = new Color(0x2E_2A_22), CORAL = new Color(0xFF_7A_6B),
 		SEG_BG = new Color(0x1E_1E_1E), SEG_ON = new Color(0x3A_3A_3A);
 
-	final String id;
-	final Host host;
-	final ItemManager items;
-	final SpriteManager sprites;
-	final SkillIconManager skills;
-	final Consumer<JsonObject> act;
-	final int cap;
+	/** me: whose lines are the viewer's own, re-read at each flush. */
+	String id, me;
+	Host host;
+	ItemManager items;
+	SpriteManager sprites;
+	SkillIconManager skills;
+	Consumer<JsonObject> act;
+	int cap, unseen;
 	RowModel model = new RowModel();
-	JList<JsonObject> list = new JList<JsonObject>(model) {
+	JList<JsonObject> list = new JList<>(model) {
 		public boolean getScrollableTracksViewportWidth() {
 			return true;
 		}
@@ -72,37 +74,34 @@ class FeedList extends JPanel {
 			if (!who.isEmpty()) return wrapHtml(esc(fontSafe(who)), 200);
 			var title = str(r, "title");
 			var tag = str(r, "tag");
-			var line = title.isEmpty() ? (str(r, "who") + " " + str(r, "text")).trim()
-				: title + " — " + str(r, "who") + (tag.isEmpty() ? "" : " · " + tag);
+			var line = title.isEmpty() ? (str(r, "who") + " " + str(r, "text")).trim() : title + " — " + str(r, "who") + (tag.isEmpty() ? "" : " · " + tag);
 			var value = str(r, "value");
 			return line.isEmpty() ? null : wrapHtml(esc(fontSafe(line + (value.isEmpty() ? "" : " · " + value))), 200);
 		}
 	};
-	final JScrollPane scroll;
-	JLabel empty, newPill = new ClipLabel("", SwingConstants.CENTER), error = new ClipLabel(), lockLine = new ClipLabel(), lockSub = new ClipLabel();
-	/** In place of the message box while locked: the reason, coral when it's the viewer's own timeout. */
-	JPanel lockBox = clear(2);
-	JPanel boxPanel;
+	JScrollPane scroll;
+	JLabel empty, newPill = new ClipLabel("", JLabel.CENTER), error = small("", PROGRESS_ERROR_COLOR), lockLine = new ClipLabel(), lockSub = small("", MUTED);
+	/** lockBox: in place of the message box while locked: the reason, coral when it's the viewer's own timeout. */
+	JPanel lockBox = clear(2), boxPanel;
 	/** Chat: the channel switch over the list (My team | All teams | Announcements). */
 	List<Seg> segs = new ArrayList<>();
 	JTextField input;
 	JsonObject send;
-	/** A chat (it has a message box): oldest at the top, newest at the bottom, pinned to the latest. */
-	final boolean chat;
-	/** Pinned to the newest line: true until the reader scrolls away from it. */
-	boolean following = true;
-	/** Whose lines are the viewer's own, re-read at each flush. */
-	String me;
+	/**
+	 * chat: a chat (it has a message box): oldest at the top, newest at the bottom, pinned to the latest.
+	 * following: pinned to the newest line, true until the reader scrolls away from it.
+	 * sending: a send on its way, Enter again does nothing (the box is never disabled — that moves focus).
+	 */
+	boolean chat, following = true, sending;
 	/** Chat: every name the viewer's own lines carry (the site's `mine`: their characters and host name), per person. */
-	Set<String> mineNames = new HashSet<>();
+	Set<String> mineNames = new HashSet<>(), pendingDel = new HashSet<>();
 	/** Arrived since the last flush, oldest first. */
 	List<JsonObject> pending = new ArrayList<>();
-	Set<String> pendingDel = new HashSet<>();
+
 	/** Rows whose reaction chip this viewer just pressed: their pushes wait (see {@link #reaction}). */
 	Map<String, Held> held = new HashMap<>();
 	/** slide: repaints only the visible rows with a sliding name, ~25 times a second, and only while there are any. */
 	Timer flush = new Timer(FLUSH_MS, e -> flush()), slide = new Timer(40, e -> slideVisible());
-	int unseen;
 	Map<Integer, Icon> icons = new HashMap<>(), spriteIcons = new HashMap<>();
 	Map<String, Icon> skillIcons = new HashMap<>();
 
@@ -120,10 +119,10 @@ class FeedList extends JPanel {
 		setOpaque(false);
 		chat = (send = obj(n, "send")) != null;
 		me = host == null ? null : host.myName();
-		if (arr(n, "mine") != null) for (var e : arr(n, "mine")) if (e.isJsonPrimitive()) mineNames.add(ChatFlair.normalize(e.getAsString()));
+		for (var e : all(n, "mine")) if (e.isJsonPrimitive()) mineNames.add(ChatFlair.normalize(e.getAsString()));
 
-		List<JsonObject> kept = new ArrayList<>();
-		if (arr(n, "rows") != null) for (var e : arr(n, "rows")) if (e.isJsonObject() && kept.size() < cap) kept.add(e.getAsJsonObject());
+		var kept = new ArrayList<JsonObject>();
+		for (var e : all(n, "rows")) if (e.isJsonObject() && kept.size() < cap) kept.add(e.getAsJsonObject());
 		// The site sends newest first; a chat reads top to bottom.
 		if (chat) Collections.reverse(kept);
 		model.reset(kept);
@@ -136,13 +135,13 @@ class FeedList extends JPanel {
 			var probe = BingoApiClient.obj("id", "probe", "title", "Probe", "who", "Probe", "value", "1m", "glyph", "check", "gz", BingoApiClient.obj("n", 1));
 			list.setFixedCellHeight(renderer.getListCellRendererComponent(list, probe, 0, false, false).getPreferredSize().height);
 		}
-		list.setBackground(DARKER_GRAY_COLOR);
+		bg(list, DARKER_GRAY_COLOR);
 		list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		list.setFocusable(false);
 		ToolTipManager.sharedInstance().registerComponent(list);
 		list.addMouseListener(new Clicks());
 		// Over a pill you can press: a hand cursor and the pill lights, so reactions read as buttons.
-		MouseAdapter hover = new MouseAdapter() {
+		var hover = new MouseAdapter() {
 			public void mouseMoved(MouseEvent e) {
 				int i = rowAt(e), chip = -1;
 				if (i >= 0) {
@@ -173,7 +172,7 @@ class FeedList extends JPanel {
 			}
 		});
 
-		scroll = new JScrollPane(list, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+		scroll = new JScrollPane(list, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 		scroll.setBorder(createEmptyBorder());
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
 		scroll.getViewport().addChangeListener(e -> {
@@ -190,9 +189,8 @@ class FeedList extends JPanel {
 
 		newPill.setFont(SMALL);
 		newPill.setOpaque(true);
-		newPill.setBackground(BRAND_ORANGE);
 		newPill.setForeground(Color.BLACK);
-		newPill.setBorder(createEmptyBorder(2, 6, 2, 6));
+		pad(bg(newPill, BRAND_ORANGE), 2, 6, 2, 6);
 		newPill.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		newPill.setVisible(false);
 		newPill.addMouseListener(new MouseAdapter() {
@@ -210,9 +208,7 @@ class FeedList extends JPanel {
 		if (!chat) top.add(newPill, NORTH);
 		else if (arr(n, "chans") != null) {
 			// The channel switch: one Seg per channel.
-			var bar = new JPanel(new GridLayout(1, 0, 2, 0));
-			bar.setBackground(SEG_BG);
-			bar.setBorder(createEmptyBorder(2, 2, 2, 2));
+			var bar = pad(bg(new JPanel(new GridLayout(1, 0, 2, 0)), SEG_BG), 2, 2, 2, 2);
 			for (var e : arr(n, "chans")) {
 				if (!e.isJsonObject()) continue;
 				var c = e.getAsJsonObject();
@@ -224,15 +220,10 @@ class FeedList extends JPanel {
 			top.add(bar, NORTH);
 		}
 		top.add(empty, SOUTH);
-		add(top, NORTH);
-		add(scroll, CENTER);
+		put(this, top, NORTH, scroll, CENTER);
 
 		if (chat) {
-			var bottom = clear(4);
-			bottom.add(newPill, NORTH);
-			bottom.add(boxPanel = sendBox(), CENTER);
-			bottom.add(lockBox, SOUTH);
-			add(bottom, SOUTH);
+			add(put(clear(4), newPill, NORTH, boxPanel = sendBox(), CENTER, lockBox, SOUTH), SOUTH);
 			lock(str(n, "locked"), str(n, "lockSub"), n.has("lockWarn"));
 			invokeLater(this::toLatest);
 		}
@@ -340,31 +331,22 @@ class FeedList extends JPanel {
 		lockLine.setForeground(warn ? CORAL : Color.WHITE);
 		lockSub.setText(plainText(sub));
 		lockSub.setVisible(sub != null && !sub.isEmpty());
-		lockBox.setBorder(createCompoundBorder(
-			createLineBorder(warn ? new Color(0x6A_3A_34) : new Color(0x4A_4A_4A)),
-			createEmptyBorder(6, 8, 6, 8)));
+		lockBox.setBorder(createCompoundBorder(createLineBorder(new Color(warn ? 0x6A_3A_34 : 0x4A_4A_4A)), createEmptyBorder(6, 8, 6, 8)));
 		revalidate();
 	}
 
 	/** Lines arrived for these lists: a channel segment that names one, and isn't open, counts them. */
 	void bump(Set<String> feeds, int count) {
-		for (var g : segs) {
-			if (!g.on && feeds.contains(g.feed)) {
-				g.n += count;
-				g.repaint();
-			}
+		for (var g : segs) if (!g.on && feeds.contains(g.feed)) {
+			g.n += count;
+			g.repaint();
 		}
-	}
-
-	int unread(String feed) {
-		for (var g : segs) if (g.feed.equals(feed)) return g.n;
-		return -1;
 	}
 
 	/** One channel on the switch: its name, lit when open, and an unread pill when not. */
 	static class Seg extends JComponent {
-		final String label, feed;
-		final boolean on, blue;
+		String label, feed;
+		boolean on, blue;
 		int n;
 
 		Seg(JsonObject c) {
@@ -395,25 +377,22 @@ class FeedList extends JPanel {
 			int pw = pill == null ? 0 : max(14, fm.stringWidth(pill) + 8);
 			var text = label;
 			while (text.length() > 1 && fm.stringWidth(text) + pw + (pw > 0 ? 3 : 0) > w - 4) text = text.substring(0, text.length() - 1);
-			if (!text.equals(label)) text = text.substring(0, max(1, text.length() - 1)) + "\u2026";
-			int tw = fm.stringWidth(text) + (pw > 0 ? pw + 3 : 0);
-			int x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
+			if (!text.equals(label)) text = text.substring(0, max(1, text.length() - 1)) + "…";
+			int tw = fm.stringWidth(text) + (pw > 0 ? pw + 3 : 0), x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
 			g.setColor(on ? Color.WHITE : MUTED);
 			g.drawString(text, x, base);
 			if (pill != null) {
 				int px = x + fm.stringWidth(text) + 3, py = (h - 14) / 2;
 				g.setColor(blue ? new Color(0x1B_2A_3A) : BRAND_ORANGE);
 				g.fillRoundRect(px, py, pw, 14, 14, 14);
-				g.setColor(blue ? new Color(0x8C_C8_FF) : new Color(0x1E_1E_1E));
+				g.setColor(new Color(blue ? 0x8C_C8_FF : 0x1E_1E_1E));
 				g.drawString(pill, px + (pw - fm.stringWidth(pill)) / 2, base);
 			}
 			g.dispose();
 		}
 	}
 
-	boolean hasBox() {
-		return input != null;
-	}
+
 
 	void stop() {
 		flush.stop();
@@ -433,10 +412,8 @@ class FeedList extends JPanel {
 	}
 
 	void slideVisible() {
-		if (!list.isShowing() || !GradientLabel.animate || !GradientLabel.clientActive()) return;
-		for (int i = max(0, list.getFirstVisibleIndex()), last = list.getLastVisibleIndex(); i >= 0 && i <= last && i < model.getSize(); i++) {
-			if (moves(model.getElementAt(i))) repaintRow(i);
-		}
+		if (!list.isShowing() || !GradientLabel.animate || !GradientLabel.active) return;
+		for (int i = max(0, list.getFirstVisibleIndex()), last = list.getLastVisibleIndex(); i >= 0 && i <= last && i < model.getSize(); i++) if (moves(model.getElementAt(i))) repaintRow(i);
 	}
 
 	void repaintRow(int i) {
@@ -459,13 +436,13 @@ class FeedList extends JPanel {
 			syncEmpty();
 			return;
 		}
-		List<JsonObject> fresh = new ArrayList<>();
+		var fresh = new ArrayList<JsonObject>();
 		// A row that arrived twice inside one flush window (the push and a poll) is still one row.
 		var seen = new HashSet<String>();
 		for (int i = pending.size() - 1; i >= 0; i--) {
 			var r = pending.get(i);
 			var id = str(r, "id");
-			if (!model.has(id) && seen.add(id)) fresh.add(r);
+			if (!model.ids.contains(id) && seen.add(id)) fresh.add(r);
 		}
 		pending.clear();
 		if (fresh.isEmpty()) return;
@@ -543,26 +520,14 @@ class FeedList extends JPanel {
 			}
 		});
 		var hint = small(str(send, "hint") + " — Enter to send", MUTED);
-		error.setFont(SMALL);
-		error.setForeground(PROGRESS_ERROR_COLOR);
 		error.setVisible(false);
 		lockLine.setFont(BOLD);
-		lockSub.setFont(SMALL);
-		lockSub.setForeground(MUTED);
 
-		lockBox.add(lockLine, NORTH);
-		lockBox.add(lockSub, SOUTH);
-		lockBox.setVisible(false);
-		var lines = row(0);
-		lines.add(hint, NORTH);
-		lines.add(error, CENTER);
-		box.add(input, NORTH);
-		box.add(lines, SOUTH);
-		return box;
+		put(lockBox, lockLine, NORTH, lockSub, SOUTH).setVisible(false);
+		return put(box, input, NORTH, put(row(0), hint, NORTH, error, CENTER), SOUTH);
 	}
 
-	/** A send on its way: Enter again does nothing (the box is never disabled — that moves focus). */
-	boolean sending;
+
 
 	/**
 	 * Post the line. Sent, the keyboard goes straight back to the game, so Key Remapping, WASD and
@@ -592,8 +557,7 @@ class FeedList extends JPanel {
 	/** An action's answer: null when it went through, else the line to show. */
 	static String errorOf(JsonObject v) {
 		var ui = obj(v, "ui");
-		if (ui == null) return "Couldn't reach Anvil — try again in a moment.";
-		return "text".equals(str(ui, "t")) && "error".equals(str(ui, "color")) ? str(ui, "s") : null;
+		return ui == null ? OFFLINE : "text".equals(str(ui, "t")) && "error".equals(str(ui, "color")) ? str(ui, "s") : null;
 	}
 
 	@RequiredArgsConstructor
@@ -625,17 +589,7 @@ class FeedList extends JPanel {
 			if (!e.isPopupTrigger()) return false;
 			int i = rowAt(e);
 			var rows = i < 0 ? null : arr(model.getElementAt(i), "menu");
-			if (rows == null) return true;
-			var menu = new JPopupMenu();
-			for (var el : rows) {
-				var item = el.getAsJsonObject();
-				var mi = new JMenuItem(plainText(str(item, "label")));
-				var on = obj(item, "on");
-				if (on == null) mi.setEnabled(false);
-				else mi.addActionListener(ev -> quietly(on, null));
-				menu.add(mi);
-			}
-			menu.show(list, e.getX(), e.getY());
+			if (rows != null) UiView.popup(rows, on -> quietly(on, null)).show(list, e.getX(), e.getY());
 			return true;
 		}
 
@@ -701,9 +655,7 @@ class FeedList extends JPanel {
 			return rows.get(index);
 		}
 
-		boolean has(String id) {
-			return ids.contains(id);
-		}
+
 
 		void reset(List<JsonObject> next) {
 			int was = rows.size();
@@ -776,7 +728,7 @@ class FeedList extends JPanel {
 		}
 		if (r.has("glyph")) {
 			var g = str(r, "glyph");
-			var shape = "star".equals(g) ? GlyphIcon.Shape.STAR : "chevron-right".equals(g) ? GlyphIcon.Shape.CHEVRON_RIGHT : GlyphIcon.Shape.CHECK;
+			var shape = "star".equals(g) ? STAR : "chevron-right".equals(g) ? CHEVRON_RIGHT : CHECK;
 			return new GlyphIcon(shape, 12, color(str(r, "glyphColor"), MUTED));
 		}
 		return null;
@@ -846,8 +798,7 @@ class FeedList extends JPanel {
 		Map<String, List<String>> wraps = new HashMap<>();
 		int wrapWidth = -1;
 		JsonObject r;
-		boolean grouped;
-		boolean mine;
+		boolean grouped, mine;
 		List<String> lines = List.of();
 		int height;
 
@@ -895,7 +846,7 @@ class FeedList extends JPanel {
 				var team = !role && !tag.isEmpty();
 				var grad = stops(r);
 				var whoColor = str(r, "whoColor");
-				var supporter = grad != null || (!whoColor.isEmpty() && !"white".equals(whoColor));
+				var supporter = grad != null || !whoColor.isEmpty() && !"white".equals(whoColor);
 				if (supporter && team) {
 					g.setColor(color(str(r, "tagColor"), MUTED));
 					g.fillOval(x, base - 7, 6, 6);
@@ -918,7 +869,7 @@ class FeedList extends JPanel {
 					// player turned "Animated names" off.
 					var shift = phase(r) * max(1, nameW);
 					g.setPaint(new LinearGradientPaint(x - shift, 0, x - shift + max(1, nameW), 0, at, grad, MultipleGradientPaint.CycleMethod.REFLECT));
-				} else g.setColor(supporter || !team ? color(whoColor, Color.WHITE) : color(str(r, "tagColor"), Color.WHITE));
+				} else g.setColor(color(supporter || !team ? whoColor : str(r, "tagColor"), Color.WHITE));
 				g.drawString(who, x, base);
 				x += nameW + 6;
 				g.setFont(SMALL);
@@ -958,7 +909,7 @@ class FeedList extends JPanel {
 				out.accept(String.valueOf(name.charAt(i)), mix(grad[k], grad[k + 1], t - k));
 			}
 		} else out.accept(name, nameInk);
-		if (!tag.isEmpty()) out.accept(" \u00b7 " + fontSafe(tag), tagInk);
+		if (!tag.isEmpty()) out.accept(" · " + fontSafe(tag), tagInk);
 	}
 
 	/** Where a sliding gradient is in its 6s cycle (0 to 2, reflecting back), or 0 when it doesn't slide. */
@@ -1013,15 +964,14 @@ class FeedList extends JPanel {
 
 	static Color mix(Color a, Color b, float t) {
 		return new Color(round(a.getRed() + (b.getRed() - a.getRed()) * t),
-				round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
-				round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+			round(a.getGreen() + (b.getGreen() - a.getGreen()) * t), round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
 	}
 
 	/** A Supporter's name gradient ({@code grad}: 2+ "#rrggbb"), or null. */
 	static Color[] stops(JsonObject r) {
 		var a = arr(r, "grad");
 		if (a == null || a.size() < 2) return null;
-		List<Color> out = new ArrayList<>();
+		var out = new ArrayList<Color>();
 		for (var e : a) {
 			var hex = ChatPalette.nameColor(e.isJsonPrimitive() ? e.getAsString() : null);
 			if (hex == null) return null;
@@ -1043,9 +993,7 @@ class FeedList extends JPanel {
 
 	/** A see-through panel stacking its parts {@code vgap} apart. */
 	static JPanel clear(int vgap) {
-		var p = new JPanel(new BorderLayout(0, vgap));
-		p.setOpaque(false);
-		return p;
+		return bare(new JPanel(new BorderLayout(0, vgap)));
 	}
 
 	/** {@code k}'s boolean, false when it's absent. */
@@ -1082,7 +1030,7 @@ class FeedList extends JPanel {
 
 	/** Words into lines no wider than {@code width}; a word longer than a line is broken where it must be. */
 	static List<String> wrap(String text, FontMetrics fm, int width) {
-		List<String> out = new ArrayList<>();
+		var out = new ArrayList<String>();
 		var line = new StringBuilder();
 		for (var word : text.split(" ")) {
 			if (word.isEmpty()) continue;
@@ -1115,36 +1063,25 @@ class FeedList extends JPanel {
 
 		RowRenderer() {
 			super(new BorderLayout(6, 0));
-			setBorder(createCompoundBorder(
-				createMatteBorder(0, 0, 1, 0, DARK_GRAY_COLOR),
-				createEmptyBorder(4, 6, 4, 6)));
-			icon.setVerticalAlignment(SwingConstants.TOP);
+			setBorder(createCompoundBorder(createMatteBorder(0, 0, 1, 0, DARK_GRAY_COLOR), createEmptyBorder(4, 6, 4, 6)));
+			icon.setVerticalAlignment(JLabel.TOP);
 			icon.setPreferredSize(new Dimension(ICON_W, ICON_H));
 			line1.setFont(REGULAR);
 			value.setFont(SMALL);
-			value.setHorizontalAlignment(SwingConstants.RIGHT);
+			value.setHorizontalAlignment(JLabel.RIGHT);
 			gz.setFont(SMALL);
 			gz.setForeground(MUTED);
-			gz.setHorizontalAlignment(SwingConstants.RIGHT);
-			var middle = row(0);
-			middle.add(line1, NORTH);
-			middle.add(line2, SOUTH);
-			var right = row(0);
-			right.add(value, NORTH);
+			gz.setHorizontalAlignment(JLabel.RIGHT);
+			var middle = put(row(0), line1, NORTH, line2, SOUTH);
 			// The second line: reaction pills when the row has them, else the plain gz/time text.
-			var bottom = row(0);
-			bottom.add(gz, CENTER);
-			bottom.add(chips, EAST);
-			right.add(bottom, SOUTH);
-			add(icon, WEST);
-			add(middle, CENTER);
-			add(right, EAST);
+			var right = put(row(0), value, NORTH, put(row(0), gz, CENTER, chips, EAST), SOUTH);
+			put(this, icon, WEST, middle, CENTER, right, EAST);
 		}
 
 
 		boolean mine(JsonObject r) {
-			return flag(r, "mine") || (me != null && !me.isEmpty() && Rsn.same(me, str(r, "who")))
-					|| (!mineNames.isEmpty() && mineNames.contains(ChatFlair.normalize(str(r, "who"))));
+			return flag(r, "mine") || me != null && !me.isEmpty() && Rsn.same(me, str(r, "who"))
+				|| !mineNames.isEmpty() && mineNames.contains(ChatFlair.normalize(str(r, "who")));
 		}
 
 		public Component getListCellRendererComponent(JList<? extends JsonObject> l, JsonObject r, int index, boolean selected, boolean focus) {
@@ -1255,7 +1192,7 @@ class FeedList extends JPanel {
 		JsonArray chips;
 		int hover = -1;
 
-		Chips() {
+		{
 			setFont(SMALL);
 		}
 
@@ -1299,14 +1236,12 @@ class FeedList extends JPanel {
 		if (!str(row, "who").equals(str(prev, "who")) || !str(row, "tag").equals(str(prev, "tag"))) return false;
 		var a = millis(str(prev, "at"));
 		var b = millis(str(row, "at"));
-		return a > 0 && b > 0 && abs(a - b) <= (5 * 60_000L) /* RUN_GAP_MS */;
+		return a > 0 && b > 0 && abs(a - b) <= 5 * 60_000L /* RUN_GAP_MS */;
 	}
 
 	static long millis(String at) {
-		var iso = at.trim().replace(' ', 'T');
-		if (!iso.endsWith("Z") && !HAS_OFFSET.matcher(iso).matches()) iso += "Z";
 		try {
-			return java.time.Instant.parse(iso).toEpochMilli();
+			return instant(at).toEpochMilli();
 		} catch (RuntimeException e) {
 			return 0;
 		}

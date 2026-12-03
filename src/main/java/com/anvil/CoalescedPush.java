@@ -72,8 +72,8 @@ class CoalescedPush {
 		}
 		// While backing off, new values ride the retry that's already waiting rather than pulling it
 		// forward to the settle delay — a training session would otherwise retry every 15s regardless.
-		if (queued && holdingSince == 0) holdingSince = System.currentTimeMillis();
-		if (queued && !(failures > 0 && task != null && !task.isDone())) schedule(settleWait(System.currentTimeMillis(), holdingSince, delayMs));
+		if (queued && holdingSince == 0) holdingSince = AnvilPlugin.now();
+		if (queued && !(failures > 0 && task != null && !task.isDone())) schedule(settleWait(AnvilPlugin.now(), holdingSince, delayMs));
 	}
 
 	/** What's waiting to go — for saving across a logout or restart. */
@@ -150,9 +150,8 @@ class CoalescedPush {
 			pending.clear();
 			holdingSince = 0;
 		}
-		if (!allowed.getAsBoolean()) {
-			return; // stopped being allowed between queue and flush — the hiscores side still has it
-		}
+		// Stopped being allowed between queue and flush — the hiscores side still has it.
+		if (!allowed.getAsBoolean()) return;
 		try {
 			sender.send(batch);
 		} catch (BingoApiClient.PermanentSubmissionException e) {

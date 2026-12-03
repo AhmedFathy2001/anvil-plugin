@@ -45,10 +45,8 @@ class PersonalBestParser {
 		try {
 			int centis = TimedClearParser.clockSeconds(m.group(1), m.group(2), m.group(3)) * 100;
 			var fraction = m.group(4);
-			if (fraction != null) {
-				// ".3" is three tenths — pad to hundredths rather than reading it as three.
-				centis += Integer.parseInt(fraction) * (fraction.length() == 1 ? 10 : 1);
-			}
+			// ".3" is three tenths — pad to hundredths rather than reading it as three.
+			if (fraction != null) centis += Integer.parseInt(fraction) * (fraction.length() == 1 ? 10 : 1);
 			return centis > 0 ? centis : null;
 		} catch (NumberFormatException e) {
 			return null;

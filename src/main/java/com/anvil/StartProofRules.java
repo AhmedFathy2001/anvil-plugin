@@ -1,7 +1,10 @@
 package com.anvil;
 
 import static java.lang.Math.*;
+import static com.anvil.AnvilPlugin.msg;
+import static com.anvil.StartProofRules.Check.State.*;
 import lombok.*;
+import com.anvil.PluginConfigResponse.StartProof;
 
 /**
  * The client-side half of the STARTING SHOT rule (site lib/startProof).
@@ -29,7 +32,7 @@ class StartProofRules {
 	 * Squares from the drawn spot, the way OSRS measures "within N squares" — the longer axis, not
 	 * the diagonal. -1 when there is nothing to measure (no pin, or no position to compare).
 	 */
-	static int distance(PluginConfigResponse.StartProof proof, Integer x, Integer y) {
+	static int distance(StartProof proof, Integer x, Integer y) {
 		if (proof == null || proof.spot == null || x == null || y == null) return -1;
 		return max(abs(x - proof.spot.x), abs(y - proof.spot.y));
 	}
@@ -41,29 +44,19 @@ class StartProofRules {
 	 * no coordinates, and a client that can't read its own position skips the distance test. The
 	 * rule only ever blocks on something we positively know is wrong.
 	 */
-	static String blockReason(PluginConfigResponse.StartProof proof, long sessionLoginAtMs, long nowMs, Integer x, Integer y) {
+	static String blockReason(StartProof proof, long sessionLoginAtMs, long nowMs, Integer x, Integer y) {
 		if (proof == null) return null;
 
 		if (proof.maxSessionMinutes > 0) {
-			if (sessionLoginAtMs == UNKNOWN_LOGIN) {
-				// The plugin was switched on (or the client reconnected) mid-session, so we can't
-				// vouch for the logout that flushed the hiscores. One relog settles it.
-				return "Log out and back in before your starting shot — that's what saves your hiscores"
-					+ " so your starting totals are right.";
-			}
+			// The plugin was switched on (or the client reconnected) mid-session, so we can't
+			// vouch for the logout that flushed the hiscores. One relog settles it.
+			if (sessionLoginAtMs == UNKNOWN_LOGIN) return msg("relogFirst");
 			var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
-			if (minutes > proof.maxSessionMinutes) {
-				return "You've been logged in for " + describeMinutes(minutes) + " — log out and back in,"
-					+ " then take your starting shot within " + proof.maxSessionMinutes + " min."
-					+ " Hiscores only save on logout, so this is what sets your starting totals.";
-			}
+			if (minutes > proof.maxSessionMinutes) return msg("relogTooLong", describeMinutes(minutes), proof.maxSessionMinutes);
 		}
 
 		int away = distance(proof, x, y);
-		if (away >= 0 && away > proof.spot.radius) {
-			return "You're " + away + " squares from " + (proof.location != null ? proof.location : "the start spot")
-				+ " — go there, then take your starting shot.";
-		}
+		if (away >= 0 && away > proof.spot.radius) return msg("goToStart", away, proof.location != null ? proof.location : "the start spot");
 
 		return null;
 	}
@@ -75,7 +68,7 @@ class StartProofRules {
 	 * host asks) a known, fresh session. {@code stillTicks} is how long the player has stood on this
 	 * square; a moment's pause keeps the frame from catching them mid-run or mid-teleport.
 	 */
-	static boolean autoReady(PluginConfigResponse.StartProof proof, long sessionLoginAtMs, long nowMs,
+	static boolean autoReady(StartProof proof, long sessionLoginAtMs, long nowMs,
 		Integer x, Integer y, int stillTicks) {
 		return proof != null && proof.spot != null && x != null && y != null && stillTicks >= AUTO_STILL_TICKS && blockReason(proof, sessionLoginAtMs, nowMs, x, y) == null;
 	}
@@ -98,24 +91,21 @@ class StartProofRules {
 	 * The session-age requirement as the card shows it, or null when the host isn't asking. Same
 	 * thresholds as {@link #blockReason}, so the card going green means the button won't refuse.
 	 */
-	static Check sessionCheck(PluginConfigResponse.StartProof proof, long sessionLoginAtMs, long nowMs) {
+	static Check sessionCheck(StartProof proof, long sessionLoginAtMs, long nowMs) {
 		if (proof == null || proof.maxSessionMinutes <= 0) return null;
-		if (sessionLoginAtMs == UNKNOWN_LOGIN) return new Check(Check.State.BAD, "Log out and back in (then under " + proof.maxSessionMinutes + " min)");
+		if (sessionLoginAtMs == UNKNOWN_LOGIN) return new Check(BAD, msg("chkRelog", proof.maxSessionMinutes));
 		var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
-		if (minutes > proof.maxSessionMinutes) {
-			return new Check(Check.State.BAD, "Session " + describeMinutes(minutes) + ": relog (under "
-				+ proof.maxSessionMinutes + " min)");
-		}
-		return new Check(Check.State.OK, "Fresh session: " + describeMinutes(minutes) + " of " + proof.maxSessionMinutes + " min");
+		if (minutes > proof.maxSessionMinutes) return new Check(BAD, msg("chkOld", describeMinutes(minutes), proof.maxSessionMinutes));
+		return new Check(OK, msg("chkFresh", describeMinutes(minutes), proof.maxSessionMinutes));
 	}
 
 	/** The position requirement as the card shows it, or null when the spot has no pin to measure from. */
-	static Check positionCheck(PluginConfigResponse.StartProof proof, Integer x, Integer y) {
+	static Check positionCheck(StartProof proof, Integer x, Integer y) {
 		if (proof == null || proof.spot == null) return null;
 		int away = distance(proof, x, y);
-		if (away < 0) return new Check(Check.State.UNKNOWN, "Position unknown until you're logged in");
-		if (away > proof.spot.radius) return new Check(Check.State.BAD, away + " squares away (within " + proof.spot.radius + ")");
-		return new Check(Check.State.OK, "At the spot");
+		if (away < 0) return new Check(UNKNOWN, msg("chkPosUnknown"));
+		if (away > proof.spot.radius) return new Check(BAD, msg("chkAway", away, proof.spot.radius));
+		return new Check(OK, msg("chkAtSpot"));
 	}
 
 	/**
@@ -124,14 +114,10 @@ class StartProofRules {
 	 * stamp). The window closing is not a failure state: the ask simply expires, so this reads as a
 	 * countdown rather than a threat.
 	 */
-	static String describeWindow(PluginConfigResponse.StartProof proof, long nowMs) {
+	static String describeWindow(StartProof proof, long nowMs) {
 		if (proof == null || proof.windowEndsAt == null || proof.windowEndsAt.isEmpty()) return null;
-		try {
-			var minutes = (java.time.Instant.parse(proof.windowEndsAt).toEpochMilli() - nowMs) / 60_000L;
-			return minutes <= 0 ? null : describeMinutes(minutes);
-		} catch (java.time.format.DateTimeParseException e) {
-			return null;
-		}
+		var minutes = (Ui.utcMillis(proof.windowEndsAt) - nowMs) / 60_000L; // unreadable: -1, so past
+		return minutes <= 0 ? null : describeMinutes(minutes);
 	}
 
 	/** "12 min" / "2h 05m" — a session age a player reads at a glance. */

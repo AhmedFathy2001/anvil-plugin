@@ -49,13 +49,11 @@ class TileNotes {
 		out.add("mix".equals(combo.rule)
 			? max(0, min(100, combo.percent)) + "%"
 			: fmt(min(combo.done, needed)) + " of " + fmt(needed) + " done");
-		if (combo.parts != null) {
-			for (var p : combo.parts) {
-				if (p == null) continue;
-				var label = p.label == null ? "Part" : p.label.trim();
-				var c = counts == null ? null : counts.get(p.tileId);
-				out.add(p.completed ? label + "  done" : c != null && c[1] > 1 ? label + "  " + fmt(max(0, min(c[0], c[1]))) + "/" + fmt(c[1]) : label);
-			}
+		if (combo.parts != null) for (var p : combo.parts) {
+			if (p == null) continue;
+			var label = p.label == null ? "Part" : p.label.trim();
+			var c = counts == null ? null : counts.get(p.tileId);
+			out.add(p.completed ? label + "  done" : c != null && c[1] > 1 ? label + "  " + fmt(max(0, min(c[0], c[1]))) + "/" + fmt(c[1]) : label);
 		}
 		return out;
 	}

@@ -20,7 +20,7 @@ import static org.junit.Assert.assertTrue;
  * {@code this.}-field. Guice may invoke {@link AnvilPlugin#provideSidebarDataSource} before the plugin's own
  * {@code @Inject} fields are populated, so the provider must take its collaborators as PARAMETERS. This boots a
  * real injector, then invokes the real provider on an <em>uninjected</em> {@code new AnvilPlugin()} — the scenario
- * that used to NPE. A regression to {@code this.apiClient} throws here; dropping the param fails {@code getDeclaredMethod}.
+ * that used to NPE. A regression to {@code this.api} throws here; dropping the param fails {@code getDeclaredMethod}.
  */
 public class InjectionSmokeTest
 {

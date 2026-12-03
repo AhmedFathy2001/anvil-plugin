@@ -570,13 +570,13 @@ public class AnvilScenarioPlugin extends Plugin
 			{
 				try
 				{
-					Field f = AnvilPlugin.class.getDeclaredField("apiClient");
+					Field f = AnvilPlugin.class.getDeclaredField("api");
 					f.setAccessible(true);
 					return (BingoApiClient) f.get(p);
 				}
 				catch (ReflectiveOperationException e)
 				{
-					log.warn("anvil-lab: AnvilPlugin.apiClient not found", e);
+					log.warn("anvil-lab: AnvilPlugin.api not found", e);
 				}
 			}
 		}

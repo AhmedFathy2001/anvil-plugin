@@ -172,12 +172,26 @@ public class PushSocketTest
 		settle();
 		FakeSocket first = api.opened.get(0);
 		push.onMessage(first, "{\"t\":\"hello\"}");
+		push.helloAt -= 120_000; // up for a while, as a ticket that ran out has been
 
 		push.onClosing(first, 4001, "ticket expired");
 		assertFalse(push.live());
 		settle();
 		assertEquals(2, api.opened.size());
 		assertEquals(2, api.ticketsAsked);
+	}
+
+	@Test
+	public void anExpiryRightAfterHelloBacksOff() throws Exception
+	{
+		push.scope("5:2");
+		settle();
+		FakeSocket first = api.opened.get(0);
+		push.onMessage(first, "{\"t\":\"hello\"}");
+
+		push.onClosing(first, 4001, "ticket expired");
+		settle();
+		assertEquals("a site closing every socket at once doesn't get a hot loop", 1, api.opened.size());
 	}
 
 	@Test

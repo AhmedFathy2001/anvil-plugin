@@ -13,7 +13,7 @@ import net.runelite.client.ui.overlay.components.*;
 class StartProofOverlay extends OverlayPanel {
 	static final Color ORANGE = new Color(255, 152, 31);
 
-	final AnvilPlugin plugin;
+	AnvilPlugin plugin;
 
 	@Inject
 	StartProofOverlay(AnvilPlugin plugin) {
@@ -30,21 +30,14 @@ class StartProofOverlay extends OverlayPanel {
 			if (proof == null) return null;
 			title("Starting shot needed", ORANGE);
 			if (proof.location != null) line("Go to", proof.location, Color.WHITE);
-			for (var c : plugin.startProofChecks(proof)) {
-				panelComponent.getChildren().add(LineComponent.builder().left(c.text).leftColor(
-					c.state == StartProofRules.Check.State.OK ? Color.GREEN
-						: c.state == StartProofRules.Check.State.BAD ? Color.RED : Color.LIGHT_GRAY).build());
-			}
-			if (plugin.startProofSending()) {
-				line("Checking tracking", "sending…", Color.YELLOW);
-			} else {
-				line(proof.auto() ? "Taken automatically once all green" : "Press Take starting shot in the Anvil panel",
-					"", Color.LIGHT_GRAY);
-			}
+			for (var c : plugin.startProofChecks(proof)) panelComponent.getChildren().add(LineComponent.builder().left(c.text)
+				.leftColor(c.state == StartProofRules.Check.State.OK ? Color.GREEN : c.state == StartProofRules.Check.State.BAD ? Color.RED : Color.LIGHT_GRAY).build());
+			if (plugin.startProofSending()) line("Checking tracking", "sending…", Color.YELLOW);
+			else line(proof.auto() ? "Taken automatically once all green" : "Press Take starting shot in the Anvil panel", "", Color.LIGHT_GRAY);
 			return super.render(graphics);
 		}
 		var filedAt = plugin.startProofFiledAt();
-		if (filedAt > 0 && System.currentTimeMillis() - filedAt < 10_000 /* DONE_SHOWN_MS */) {
+		if (filedAt > 0 && AnvilPlugin.now() - filedAt < 10_000 /* DONE_SHOWN_MS */) {
 			title("You're tracked", Color.GREEN);
 			line("Starting shot filed — drops and tiles count now", "", Color.WHITE);
 			return super.render(graphics);

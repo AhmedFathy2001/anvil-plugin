@@ -20,8 +20,7 @@ import net.runelite.client.util.*;
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 class StartSpotMarker {
-	static final BufferedImage PIN = ImageUtil.resizeImage(
-		ImageUtil.loadImageResource(StartSpotMarker.class, "/com/anvil/sidebar_icon.png"), 20, 20);
+	static final BufferedImage PIN = ImageUtil.resizeImage(ImageUtil.loadImageResource(StartSpotMarker.class, "/com/anvil/sidebar_icon.png"), 20, 20);
 
 	final Client client;
 	final WorldMapPointManager mapPoints;
@@ -44,14 +43,8 @@ class StartSpotMarker {
 		clear();
 		if (target == null) return;
 		client.setHintArrow(target);
-		mapPoint = WorldMapPoint.builder()
-			.worldPoint(target)
-			.image(PIN)
-			.name("Anvil starting shot")
-			.tooltip("Anvil starting shot" + (label != null ? ": " + label : ""))
-			.snapToEdge(true)
-			.jumpOnClick(true)
-			.build();
+		mapPoint = WorldMapPoint.builder().worldPoint(target).image(PIN).name("Anvil starting shot")
+			.tooltip("Anvil starting shot" + (label != null ? ": " + label : "")).snapToEdge(true).jumpOnClick(true).build();
 		mapPoints.add(mapPoint);
 		shown = target;
 	}

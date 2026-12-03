@@ -29,9 +29,9 @@ import java.util.function.*;
  */
 class GameValueCounters {
 	/** Ticks after a session starts (or after a loading zone) before values count. */
-	static final int SETTLE_TICKS = 5;
+	static final int SETTLE_TICKS = 5,
 	/** Fallback per-source jump cap when the site sends none. */
-	static final int DEFAULT_MAX_DELTA = 1000;
+		DEFAULT_MAX_DELTA = 1000;
 
 	static class Source {
 		/** "varbit" or "varp". */
@@ -62,13 +62,13 @@ class GameValueCounters {
 		/** Largest single per-source jump that is credited; 0 → {@link #DEFAULT_MAX_DELTA}. */
 		int maxDelta;
 		/** Count 1 per tick on which any source moved, instead of summing the deltas. */
-		boolean changes;
+		boolean changes,
 		/**
 		 * A points BALANCE (Tithe Farm, Foundry reputation): a rise from 0 is the value arriving late,
 		 * not points earned, so it re-baselines. Costs one action for a player sitting on exactly 0;
 		 * never set on streaks or pools where 0 → small is the normal case.
 		 */
-		boolean balance;
+			balance;
 		/**
 		 * Skip a tick on which any of these moved the same way: "other masters" is the main slayer
 		 * streak rising when neither Mortimer's nor Krystilia's own did.
@@ -104,7 +104,7 @@ class GameValueCounters {
 
 	// Baselines, keyed per entry name AND var, so two entries on one var each keep their own.
 	Map<String, Integer> last = new HashMap<>();
-	List<Entry> entries = Collections.emptyList();
+	List<Entry> entries = List.of();
 	List<Entry> source;
 	boolean inGame;
 	int settleTicks;
@@ -152,10 +152,10 @@ class GameValueCounters {
 	 * moved meanwhile.
 	 */
 	List<Credit> tick(Reader reader, Predicate<Entry> wanted) {
-		if (!inGame) return Collections.emptyList();
+		if (!inGame) return List.of();
 		if (settleTicks < SETTLE_TICKS) {
 			settleTicks++;
-			return Collections.emptyList();
+			return List.of();
 		}
 		List<Credit> out = null;
 		for (var e : entries) {
@@ -174,15 +174,13 @@ class GameValueCounters {
 				}
 			}
 			var vetoed = false;
-			if (e.unless != null) {
-				// Every veto source is read (not short-circuited) so each keeps its baseline current.
-				for (var s : e.unless) vetoed |= delta(reader, e, prefix + "!", s) > 0;
-			}
+			// Every veto source is read (not short-circuited) so each keeps its baseline current.
+			if (e.unless != null) for (var s : e.unless) vetoed |= delta(reader, e, prefix + "!", s) > 0;
 			if (!moved || vetoed) continue;
 			if (out == null) out = new ArrayList<>();
 			out.add(new Credit(e, e.changes ? 1 : total));
 		}
-		return out == null ? Collections.emptyList() : out;
+		return out == null ? List.of() : out;
 	}
 
 	/**

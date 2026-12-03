@@ -8,18 +8,14 @@ import lombok.*;
  * {@link #LEGACY_CLAN} is the fixed 99s-and-high-totals set the highlight feed keeps.
  */
 @AllArgsConstructor
-public class LevelRules {
+class LevelRules {
 	boolean ninetyNines;
-	int skillStep;
-	int skillFrom;
-	int totalStep;
-	int totalFrom;
+	int skillStep, skillFrom, totalStep, totalFrom;
 	boolean maxTotal;
 
 	@AllArgsConstructor
 	static class Sets {
-		LevelRules clan;
-		LevelRules personal;
+		LevelRules clan, personal;
 
 		Sets() {
 		}
@@ -42,15 +38,13 @@ public class LevelRules {
 	}
 
 	boolean matchesSkill(int level) {
-		return (level == 99 && ninetyNines)
-			|| (skillStep > 0 && level >= skillFrom && (level - skillFrom) % skillStep == 0);
+		return level == 99 && ninetyNines
+			|| skillStep > 0 && level >= skillFrom && (level - skillFrom) % skillStep == 0;
 	}
 
 	/** The highest level crossed ({@code prev < L <= now}) that either set wants, or 0. */
 	static int skillMilestone(int prev, int now, Sets s) {
-		for (int l = now; l > prev; l--) {
-			if ((s.clan != null && s.clan.matchesSkill(l)) || (s.personal != null && s.personal.matchesSkill(l))) return l;
-		}
+		for (int l = now; l > prev; l--) if (s.clan != null && s.clan.matchesSkill(l) || s.personal != null && s.personal.matchesSkill(l)) return l;
 		return 0;
 	}
 
@@ -67,6 +61,6 @@ public class LevelRules {
 	}
 
 	static boolean wantsMax(Sets s) {
-		return (s.clan != null && s.clan.maxTotal) || (s.personal != null && s.personal.maxTotal);
+		return s.clan != null && s.clan.maxTotal || s.personal != null && s.personal.maxTotal;
 	}
 }

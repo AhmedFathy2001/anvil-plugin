@@ -19,7 +19,7 @@ package com.anvil;
  * <p>Pure, and RuneLite-free, so the decision can be tested without a client: the plugin supplies
  * the token and the count, and gets back what to print.</p>
  */
-public class SetupNudge {
+class SetupNudge {
 	/** How many logins a never-configured install is told where to go before it stops asking. */
 	static final int FIRST_RUN_NUDGES = 3;
 
@@ -50,8 +50,7 @@ public class SetupNudge {
 	 */
 	static String[] lines(Kind kind) {
 		return kind == Kind.FIRST_RUN ? new String[]{
-			"Not connected yet — open the Anvil panel (the anvil icon on the right) and press \"Sign in with Discord\".",
-			"A free account on " + SITE_HOST + " tracks your collection log, personal bests and records. No clan needed — and starting one is free.",
+			AnvilPlugin.msg("notConnected"), AnvilPlugin.msg("freeAccount", SITE_HOST),
 		} : new String[0];
 	}
 

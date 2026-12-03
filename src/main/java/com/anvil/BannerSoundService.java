@@ -27,7 +27,7 @@ import java.util.stream.*;
 @Slf4j
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
-public class BannerSoundService {
+class BannerSoundService {
 	/**
 	 * The plugin's own `sounds/` folder, handed over by AnvilPlugin at startUp.
 	 *
@@ -134,9 +134,9 @@ public class BannerSoundService {
 		List<String> cached;
 		boolean stale;
 		synchronized (this) {
-			cached = listed.getOrDefault(kind, Collections.emptyList());
+			cached = listed.getOrDefault(kind, List.of());
 			var at = listedAt.get(kind);
-			stale = at == null || System.currentTimeMillis() - at >= 10_000L /* LISTING_TTL_MS */;
+			stale = at == null || AnvilPlugin.now() - at >= 10_000L /* LISTING_TTL_MS */;
 		}
 		if (stale) relist(kind);
 		return cached;
@@ -147,24 +147,20 @@ public class BannerSoundService {
 		synchronized (this) {
 			if (!relisting.add(kind)) return;
 		}
-		try {
-			executor().execute(() -> relistNow(kind));
-		} catch (RejectedExecutionException e) {
-			synchronized (this) {
-				relisting.remove(kind);
-			}
+		if (!later(() -> relistNow(kind))) synchronized (this) {
+			relisting.remove(kind);
 		}
 	}
 
 	/** Blocking (disk) — the audio thread only. */
 	void relistNow(Kind kind) {
-		var names = Collections.unmodifiableList(wavFiles(kind).stream()
-			.map(Filepath::getFileName).sorted(String.CASE_INSENSITIVE_ORDER).collect(Collectors.toList()));
+		var names = wavFiles(kind).stream()
+			.map(Filepath::getFileName).sorted(String.CASE_INSENSITIVE_ORDER).collect(Collectors.toUnmodifiableList());
 		List<String> before;
 		synchronized (this) {
 			relisting.remove(kind);
 			before = listed.put(kind, names);
-			listedAt.put(kind, System.currentTimeMillis());
+			listedAt.put(kind, AnvilPlugin.now());
 		}
 		if (!names.equals(before == null ? List.of() : before)) onClipsChanged.run();
 
@@ -209,10 +205,16 @@ public class BannerSoundService {
 	}
 
 	void play(Kind kind) {
-		if (!config.bannerSound()) return;
+		if (config.bannerSound()) later(() -> playBlocking(kind));
+	}
+
+	/** Runs {@code r} on the audio thread; false when that is shut down. */
+	boolean later(Runnable r) {
 		try {
-			executor().submit(() -> playBlocking(kind));
+			executor().execute(r);
+			return true;
 		} catch (RejectedExecutionException e) {
+			return false;
 		}
 	}
 
@@ -242,9 +244,8 @@ public class BannerSoundService {
 			// (unattenuated); lower volumes attenuate logarithmically; 0 → effectively silent. AudioPlayer
 			// clamps to the line's supported range.
 			int vol = Math.max(0, Math.min(100, config.bannerSoundVolume()));
-			var gain = vol <= 0 ? -80f : (float) (20.0 * Math.log10(vol / 100.0));
 			// AudioPlayer takes a Filepath directly as of 1.12.39, so the clip never leaves the sandbox.
-			audioPlayer.play(files.get(ThreadLocalRandom.current().nextInt(files.size())), gain);
+			audioPlayer.play(files.get(ThreadLocalRandom.current().nextInt(files.size())), vol <= 0 ? -80f : (float) (20.0 * Math.log10(vol / 100.0)));
 		} catch (Exception e) {
 		}
 	}
@@ -264,17 +265,14 @@ public class BannerSoundService {
 				.setIsOpen()
 				.setAcceptsFiles()
 				.setMultiSelectionEnabled(true)
-				.setDialogTitle(kind == Kind.MISSION ? "Add mission sounds" : "Add banner sounds")
+				.setDialogTitle("Add " + (kind == Kind.MISSION ? "mission" : "banner") + " sounds")
 				.addExtensionFilter("WAV audio", "wav")
 				.showDialog((java.awt.Component) null);
 			if (chosen == null || chosen.isEmpty()) return;
 			var dir = dir(kind);
 			if (dir == null) return;
 			// The picker needs the EDT; the copies don't, and a big .wav is a long copy.
-			try {
-				executor().execute(() -> copyIn(kind, dir, chosen, onImported));
-			} catch (RejectedExecutionException e) {
-			}
+			later(() -> copyIn(kind, dir, chosen, onImported));
 		});
 	}
 
@@ -296,18 +294,12 @@ public class BannerSoundService {
 
 	/** Copies the user sounds folder's path — see Clipboards for why it can't be opened directly. */
 	void copyFolderPath() {
-		var dir = root;
-		if (dir == null) return;
 		// The PARENT, not one kind's folder: both `banner/` and `mission/` are inside it, so one
 		// paste lands somewhere the player can see the whole arrangement and drag files between them.
-		try {
-			if (!dir.exists()) dir.createDirectories();
-		} catch (IOException e) {
-			return;
-		}
+		var dir = DiskFiles.ensureDir(root);
 		// LinkBrowser::open is restricted for hub releases, so the path goes on the clipboard and the
 		// player pastes it wherever they were going to open it.
-		Clipboards.copy(dir.toString());
+		if (dir != null) Clipboards.copy(dir.toString());
 	}
 
 	synchronized void shutdown() {

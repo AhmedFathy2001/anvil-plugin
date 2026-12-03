@@ -1,9 +1,11 @@
 package com.anvil;
 
-import static com.anvil.AnvilPlugin.empty;
+import static com.anvil.DeviceSignIn.Outcome.*;
+import static com.anvil.AnvilPlugin.*;
 import lombok.*;
 import java.net.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
 import java.util.function.*;
 import lombok.extern.slf4j.*;
 import net.runelite.client.util.*;
@@ -23,7 +25,7 @@ import net.runelite.client.util.*;
  */
 @RequiredArgsConstructor
 @Slf4j
-public class DeviceSignIn {
+class DeviceSignIn {
 
 
 	enum Outcome {
@@ -59,7 +61,11 @@ public class DeviceSignIn {
 	 * {@code done} the terminal {@link Result}. Both called on the executor thread. */
 	void run(Consumer<String> status, Consumer<Result> done) {
 		this.status = status;
-		this.done = done;
+		// Once only: a done that throws lands in schedule's catch, which would call it again.
+		var fired = new AtomicBoolean();
+		this.done = r -> {
+			if (fired.compareAndSet(false, true)) done.accept(r);
+		};
 		// The first step runs on the executor too — authStart is network I/O, keep it off the EDT.
 		schedule(this::start, 0);
 	}
@@ -67,7 +73,7 @@ public class DeviceSignIn {
 	void start() {
 		var start = apiClient.authStart();
 		if (start == null || empty(start.device_code)) {
-			fail("Couldn't reach " + SetupNudge.SITE_HOST + " — check your connection and try again.", Outcome.UNAVAILABLE);
+			fail(msg("signInUnreachable", SetupNudge.SITE_HOST), UNAVAILABLE);
 			return;
 		}
 
@@ -78,17 +84,17 @@ public class DeviceSignIn {
 		if (!isConfiguredHomeUrl(BingoApiClient.site(), url)) {
 			// A response steering the browser anywhere but the member's own configured site is hostile.
 			log.warn("Off-site sign-in URL: {}", url);
-			fail("Sign-in blocked — the site returned a suspicious login page.", Outcome.UNAVAILABLE);
+			fail(msg("signInBlocked"), UNAVAILABLE);
 			return;
 		}
 		// The address is on screen whether or not the browser opened. We can't tell the difference
 		// (see browse), and the failure mode of assuming success is a player staring at a code with
 		// nowhere to type it — while the cost of saying both is one extra clause.
 		browserOpener.accept(url);
-		status.accept("Approve code " + start.user_code + " in your browser. If it didn't open: " + url);
+		status.accept(msg("signInApprove", start.user_code, url));
 
 		var intervalMs = Math.max(1, start.interval > 0 ? start.interval : 5 /* DEFAULT_INTERVAL_S */) * 1000L;
-		var deadline = System.currentTimeMillis()
+		var deadline = now()
 			+ (start.expires_in > 0 ? start.expires_in : 600 /* DEFAULT_EXPIRES_S */) * 1000L;
 		poll(start.device_code, intervalMs, deadline);
 	}
@@ -96,8 +102,8 @@ public class DeviceSignIn {
 	/** One scheduled approval poll; reschedules itself (server {@code slow_down} stretches the delay)
 	 * until a terminal status or the deadline. */
 	void poll(String deviceCode, long intervalMs, long deadline) {
-		if (System.currentTimeMillis() >= deadline) {
-			fail("The code expired — try again.", Outcome.EXPIRED);
+		if (now() >= deadline) {
+			fail(msg("signInExpired"), EXPIRED);
 			return;
 		}
 		schedule(() -> {
@@ -108,20 +114,19 @@ public class DeviceSignIn {
 					case "complete":
 						if (!empty(poll.token)) {
 							status.accept("Signed in.");
-							done.accept(new Result(Outcome.SIGNED_IN, poll.token));
-						} else done.accept(new Result(Outcome.UNAVAILABLE, null));
+							done.accept(new Result(SIGNED_IN, poll.token));
+						} else done.accept(new Result(UNAVAILABLE, null));
 						return;
 					case "denied":
-						fail("Sign-in denied on the site.", Outcome.DENIED);
+						fail(msg("signInDenied"), DENIED);
 						return;
 					case "expired":
-						fail("The code expired — try again.", Outcome.EXPIRED);
+						fail(msg("signInExpired"), EXPIRED);
 						return;
 					case "slow_down":
 						nextIntervalMs = Math.max(intervalMs, Math.max(1, poll.interval) * 1000L);
 						break;
-					default: // pending (a null/blank poll is a transient blip — keep polling until the deadline)
-						break;
+					// default: pending (a null/blank poll is a transient blip — keep polling until the deadline)
 				}
 			}
 			poll(deviceCode, nextIntervalMs, deadline);
@@ -146,7 +151,7 @@ public class DeviceSignIn {
 			try {
 				step.run();
 			} catch (RuntimeException e) {
-				fail("Sign-in failed — try again.", Outcome.UNAVAILABLE);
+				fail(msg("signInFailed"), UNAVAILABLE);
 			}
 		}, delayMs);
 	}

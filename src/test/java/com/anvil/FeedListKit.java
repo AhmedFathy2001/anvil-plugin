@@ -17,6 +17,19 @@ final class FeedListKit
 		return f.model.getSize();
 	}
 
+	/** The unread count on a chat's channel segment, -1 when there is no such segment. */
+	static int unread(FeedList f, String feed)
+	{
+		for (FeedList.Seg g : f.segs)
+		{
+			if (g.feed.equals(feed))
+			{
+				return g.n;
+			}
+		}
+		return -1;
+	}
+
 	static String rowId(FeedList f, int i)
 	{
 		return UiView.str(f.model.getElementAt(i), "id");

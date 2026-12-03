@@ -29,9 +29,7 @@ class Ui {
 	static final Pattern HAS_OFFSET = Pattern.compile(".*[+-]\\d\\d:\\d\\d$");
 
 	// FontManager hands out the same static instances every call, so holding them changes nothing.
-	static final Font SMALL = FontManager.getRunescapeSmallFont();
-	static final Font REGULAR = FontManager.getRunescapeFont();
-	static final Font BOLD = FontManager.getRunescapeBoldFont();
+	static final Font SMALL = FontManager.getRunescapeSmallFont(), REGULAR = FontManager.getRunescapeFont(), BOLD = FontManager.getRunescapeBoldFont();
 	static final Map<Font, Font> FALLBACK = new java.util.concurrent.ConcurrentHashMap<>();
 
 	/** {@code f}, or the system font at its size and style when {@code f} lacks a glyph of {@code t} (a Mac draws a box for ✓ → … in the RS fonts). */
@@ -62,13 +60,12 @@ class Ui {
 
 	/**
 	 * The RuneScape fonts have no curly quotes or long dashes: on macOS they drew as a box ("You?re").
-	 * The site writes proper typography, so it is folded to the plain ASCII the font does have.
+	 * The site writes proper typography, so it is folded to the plain ASCII the font does have:
+	 * U+2019/U+2018 single quotes, U+201C/U+201D double quotes, U+2013/U+2014 dashes, U+2026 ellipsis.
 	 */
 	static String fontSafe(String s) {
-		return s == null ? null : s.replace('\u2019', '\'').replace('\u2018', '\'')
-			.replace('\u201C', '"').replace('\u201D', '"')
-			.replace('\u2013', '-').replace('\u2014', '-')
-			.replace("\u2026", "...");
+		return s == null ? null : s.replace('’', '\'').replace('‘', '\'').replace('“', '"').replace('”', '"')
+			.replace('–', '-').replace('—', '-').replace("…", "...");
 	}
 
 	/** Escape markup characters for text placed inside HTML we build ourselves. */
@@ -158,23 +155,50 @@ class Ui {
 	static JPanel column() {
 		var p = new JPanel();
 		p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-		p.setBackground(DARK_GRAY_COLOR);
-		return left(p);
+		return left(bg(p, DARK_GRAY_COLOR));
 	}
 
 	/** A {@link #column} as a card: the darker surface with an 8px inset. */
 	static JPanel block() {
-		var p = column();
-		p.setBackground(DARKER_GRAY_COLOR);
-		p.setBorder(createEmptyBorder(8, 8, 8, 8));
-		return p;
+		return pad(bg(column(), DARKER_GRAY_COLOR), 8, 8, 8, 8);
 	}
 
 	/** A transparent, left-aligned BorderLayout row with {@code hgap} between its parts. */
 	static JPanel row(int hgap) {
-		var p = new JPanel(new BorderLayout(hgap, 0));
-		p.setOpaque(false);
-		return left(p);
+		return left(bare(new JPanel(new BorderLayout(hgap, 0))));
+	}
+
+	/** {@code c} with an empty border of these insets. */
+	static <T extends JComponent> T pad(T c, int t, int l, int b, int r) {
+		c.setBorder(createEmptyBorder(t, l, b, r));
+		return c;
+	}
+
+	/** {@code c}, not opaque. */
+	static <T extends JComponent> T bare(T c) {
+		c.setOpaque(false);
+		return c;
+	}
+
+	static <T extends JComponent> T bg(T c, Color color) {
+		c.setBackground(color);
+		return c;
+	}
+
+	static <T extends Container> T addAll(T into, Component... parts) {
+		for (var c : parts) into.add(c);
+		return into;
+	}
+
+	/** {@code c} with each part added under the constraint after it: put(row, name, WEST, value, CENTER). */
+	static <T extends Container> T put(T c, Object... parts) {
+		for (int i = 0; i < parts.length; i += 2) c.add((Component) parts[i], parts[i + 1]);
+		return c;
+	}
+
+	static void redraw(JComponent c) {
+		c.revalidate();
+		c.repaint();
 	}
 
 	static Component gap(int h) {
@@ -215,9 +239,7 @@ class Ui {
 
 	/** A transparent, left-aligned grid {@code cols} across. */
 	static JPanel grid(int cols, int hgap, int vgap) {
-		var grid = left(new JPanel(new GridLayout(0, cols, hgap, vgap)));
-		grid.setOpaque(false);
-		return grid;
+		return left(bare(new JPanel(new GridLayout(0, cols, hgap, vgap))));
 	}
 
 	/** {@code part} of {@code whole} as 0..100, rounded down so a goal never reads as reached before it is. */
@@ -258,10 +280,8 @@ class Ui {
 
 	static String ago(String at, Instant now) {
 		if (at == null || at.isEmpty()) return "";
-		var iso = at.trim().replace(' ', 'T');
-		if (!iso.endsWith("Z") && !HAS_OFFSET.matcher(iso).matches()) iso += "Z";
 		try {
-			var minutes = Math.max(0, Duration.between(Instant.parse(iso), now).toMinutes());
+			var minutes = Math.max(0, Duration.between(instant(at), now).toMinutes());
 			if (minutes < 60) return minutes <= 1 ? "just now" : minutes + "m ago";
 			var hours = minutes / 60;
 			if (hours < 24) return hours + "h ago";
@@ -273,6 +293,13 @@ class Ui {
 		} catch (DateTimeParseException e) {
 			return "";
 		}
+	}
+
+	/** A site timestamp, either format, as an instant (UTC when it carries no offset); throws when unparseable. */
+	static Instant instant(String at) {
+		var iso = at.trim().replace(' ', 'T');
+		if (!iso.endsWith("Z") && !HAS_OFFSET.matcher(iso).matches()) iso += "Z";
+		return Instant.parse(iso);
 	}
 
 	/** JTextField has no placeholder API; paint one without putting fake text into the query. */
@@ -308,8 +335,7 @@ class Ui {
 	static long utcMillis(String ts) {
 		var s = ts == null ? "" : ts.trim().replace(' ', 'T');
 		try {
-			return s.length() == 10
-				? LocalDate.parse(s).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+			return s.length() == 10 ? LocalDate.parse(s).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 				: Instant.parse(s.endsWith("Z") ? s : s + "Z").toEpochMilli();
 		} catch (RuntimeException e) {
 			return -1;

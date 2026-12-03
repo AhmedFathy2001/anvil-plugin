@@ -13,7 +13,7 @@ import java.util.*;
 
 @Slf4j
 @Singleton
-public class PendingSubmissionStore {
+class PendingSubmissionStore {
 	// Garbage-collect pending submissions older than this. Prevents unbounded disk growth
 	// when retries keep failing (e.g. site URL permanently wrong) and the user never clears.
 	static final long MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000; // 7 days
@@ -43,11 +43,8 @@ public class PendingSubmissionStore {
 		int eventId, tileId, teamId, amount;
 		String label, note, screenshotFile;
 		long timestamp;
-		// itemId / durationSeconds / inferred / note: read from proofs older builds saved (legacyFacts).
-		Integer itemId, durationSeconds;
-		// capturedRsn: character the drop was obtained on; only re-submitted while on it. inferred: the
-		// item was worked out, not seen (DuplicateInference); the site flags it for review.
-		String capturedRsn, inferred;
+		// capturedRsn: character the drop was obtained on; only re-submitted while on it.
+		String capturedRsn;
 		// Shared kills/runs: teammates seen + party size at the time (lib/coopRuns on the site). Null
 		// when the tile doesn't ask; kept on disk so a retried proof still says who was there.
 		List<String> coopGroup;
@@ -65,18 +62,6 @@ public class PendingSubmissionStore {
 		JsonArray facts;
 		JsonObject keys = new JsonObject();
 		long keyAt; // when the last key came: the site reverses a credit a minute after it
-	}
-
-	/**
-	 * A proof an older build saved for one tile (no facts) as the same submission in a `tile` fact:
-	 * its note marks it as one, and the site keeps that note and the saved banner.
-	 */
-	static JsonArray legacyFacts(PendingSubmission p) {
-		var f = obj("k", "tile", "t", p.tileId, "n", Math.max(1, p.amount));
-		some(f, "sec", p.durationSeconds, "item", p.itemId);
-		if (p.inferred != null) f.addProperty("inf", p.inferred);
-		f.addProperty("note", p.note == null ? "" : p.note);
-		return one(f);
 	}
 
 	/** The directory, created on demand, or null when there is nowhere to write. */
@@ -109,7 +94,6 @@ public class PendingSubmissionStore {
 			return null;
 		}
 
-		log.info("Saved proof {}", id);
 		return id;
 	}
 
@@ -119,21 +103,22 @@ public class PendingSubmissionStore {
 	 * neighbours looking for JSON. An empty or truncated file reads as nothing and is skipped.
 	 */
 	List<PendingSubmission> loadAll() {
-		List<PendingSubmission> result = new ArrayList<>();
-		var now = System.currentTimeMillis();
+		var result = new ArrayList<PendingSubmission>();
+		var now = AnvilPlugin.now();
 		for (var f : listFiles(dir(), n -> n.endsWith(".json"))) {
 			var sub = readJson(gson, f, PendingSubmission.class);
 			if (sub == null) {
-				log.warn("Failed to read pending submission {}", f.getFileName());
+				// Written atomically, so unreadable means corrupt for good: gone, not re-warned every load forever.
+				log.warn("Dropped unreadable proof {}", f.getFileName());
+				deleteQuietly(f);
 				continue;
 			}
-			if (sub.timestamp > 0 && (now - sub.timestamp) > MAX_AGE_MS) {
-				log.info("Pruning expired pending submission '{}' ({} days old)",
+			if (sub.timestamp > 0 && now - sub.timestamp > MAX_AGE_MS) {
+				log.info("Pruned old proof '{}' ({} days)",
 					sub.label, (now - sub.timestamp) / 86_400_000);
 				remove(sub);
 				continue;
 			}
-			if (sub.facts == null && !sub.manual) sub.facts = legacyFacts(sub);
 			result.add(sub);
 		}
 		return result;
@@ -176,7 +161,6 @@ public class PendingSubmissionStore {
 		try {
 			dir.joinSegment(sub.screenshotFile).deleteIfExists();
 			dir.joinSegment(baseName + ".json").deleteIfExists();
-			log.info("Removed proof {}", baseName);
 		} catch (Exception e) {
 			log.warn("Can't remove proof {}: {}", baseName, e.getMessage());
 		}

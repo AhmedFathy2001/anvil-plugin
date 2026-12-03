@@ -1,7 +1,9 @@
 package com.anvil;
 
 import static java.lang.Math.*;
+import static java.lang.Character.*;
 import static com.anvil.AnvilPlugin.empty;
+import static com.anvil.ChatPalette.*;
 import lombok.*;
 import java.util.*;
 import java.util.regex.*;
@@ -30,21 +32,21 @@ class ChatFlair {
 		}
 	}
 
-	static class Entry {
-		String c;
-		List<String> g;
+	static class Entry extends Surface {
 		Boolean s;
 		/** Tenure chat shape, 1-6 (Apprentice … Legend, tenure.png); drawn instead of {@code s}, any tier. */
 		Integer t;
 		/** The owner's own look for dark surfaces / light (parchment) ones: drawn as-is, never adapted. */
-		Surface d;
-		Surface l;
+		Surface d, l;
 		// Derived once per wire style. Entries are immutable after adoption and shared by every name
 		// wearing the same look; transient keeps these client-only caches off Gson's wire format.
-		transient String darkColor;
-		transient String opaqueColor;
-		transient List<String> darkGradient;
-		transient List<String> opaqueGradient;
+		transient String darkColor, opaqueColor;
+		transient List<String> darkGradient, opaqueGradient;
+
+		/** A Patron: the star. */
+		boolean patron() {
+			return Boolean.TRUE.equals(s);
+		}
 	}
 
 	/**
@@ -101,8 +103,8 @@ class ChatFlair {
 		if (d == null || d.from == null || d.from != h.v || h.v <= 0 || Boolean.TRUE.equals(d.full)) return false;
 		var set = new TreeMap<String, Entry>();
 		put(set, d);
-		var gone = new HashMap<String, Boolean>();
-		for (var n : d.del == null ? new String[0] : d.del) gone.put(normalize(n), true);
+		var gone = new HashSet<String>();
+		for (var n : d.del == null ? new String[0] : d.del) gone.add(normalize(n));
 		// Merge the sorted held names with the sorted changes: one pass, no map of everything.
 		held = merge(d.v, h, set, gone);
 		return true;
@@ -113,7 +115,7 @@ class ChatFlair {
 		for (int n = 0; n < w.names.length && n < w.ix.length; n++) {
 			int i = w.ix[n];
 			var e = i >= 0 && i < w.styles.size() ? w.styles.get(i) : null;
-			if (w.names[n] != null && e != null && ChatPalette.nameColor(e.c) != null) into.put(normalize(w.names[n]), e);
+			if (w.names[n] != null && e != null && nameColor(e.c) != null) into.put(normalize(w.names[n]), e);
 		}
 	}
 
@@ -130,7 +132,7 @@ class ChatFlair {
 		return new Held(v, names, ix, styles.toArray(new Entry[0]));
 	}
 
-	static Held merge(int v, Held h, TreeMap<String, Entry> set, Map<String, Boolean> gone) {
+	static Held merge(int v, Held h, TreeMap<String, Entry> set, Set<String> gone) {
 		var palette = new HashMap<String, Integer>();
 		var styles = new ArrayList<Entry>();
 		for (var e : h.styles) intern(palette, styles, e);
@@ -142,7 +144,7 @@ class ChatFlair {
 		while (i < h.names.length || next != null) {
 			int cmp = next == null ? -1 : i >= h.names.length ? 1 : h.names[i].compareTo(next.getKey());
 			if (cmp < 0) {
-				if (!gone.containsKey(h.names[i])) {
+				if (!gone.contains(h.names[i])) {
 					names[n] = h.names[i];
 					ix[n++] = h.ix[i];
 				}
@@ -150,7 +152,7 @@ class ChatFlair {
 				continue;
 			}
 			if (cmp == 0) i++; // replaced by the delta's look
-			if (!gone.containsKey(next.getKey())) {
+			if (!gone.contains(next.getKey())) {
 				names[n] = next.getKey();
 				ix[n++] = (char) intern(palette, styles, next.getValue());
 			}
@@ -160,7 +162,7 @@ class ChatFlair {
 	}
 
 	static int intern(Map<String, Integer> palette, List<Entry> styles, Entry e) {
-		var key = e.c + "|" + e.g + "|" + Boolean.TRUE.equals(e.s) + "|" + e.d + "|" + e.l + "|" + e.t;
+		var key = e.c + "|" + e.g + "|" + e.patron() + "|" + e.d + "|" + e.l + "|" + e.t;
 		var i = palette.get(key);
 		if (i == null) {
 			palette.put(key, i = styles.size());
@@ -203,8 +205,7 @@ class ChatFlair {
 	}
 
 	// Compiled once: normalize runs for every chat sender and every friends / channel list row.
-	static final Pattern SPACES = Pattern.compile("[\\s_]+");
-	static final Pattern TAGS = Pattern.compile("<[^>]*>");
+	static final Pattern SPACES = Pattern.compile("[\\s_]+"), TAGS = Pattern.compile("<[^>]*>");
 	static final int MAX_NAME_LENGTH = 24;
 
 	/** A sender column's text ("[02:25] <img=1>Name:" with any colouring): the name inside, or null. */
@@ -224,7 +225,7 @@ class ChatFlair {
 	}
 
 	static String tierLabel(Entry e) {
-		return Boolean.TRUE.equals(e.s) ? "Anvil Patron" : e.g != null && e.g.size() >= 2 ? "Anvil Champion" : "Anvil Supporter";
+		return "Anvil " + (e.patron() ? "Patron" : e.g != null && e.g.size() >= 2 ? "Champion" : "Supporter");
 	}
 
 	/**
@@ -239,20 +240,19 @@ class ChatFlair {
 		var s = shown(raw);
 		var at = s.at;
 		var c = s.text.toCharArray();
-		for (int i = 0; i < c.length; i++) c[i] = Character.toLowerCase(c[i]);
+		for (int i = 0; i < c.length; i++) c[i] = toLowerCase(c[i]);
 		var text = new String(c);
 		// Every place a painted word starts, and the bounded names that could start there:
 		// a handful of lookups per line, however long the list.
 		for (int from = 0; from < text.length(); from++) {
-			if (from > 0 && Character.isLetterOrDigit(text.charAt(from - 1)) || !Character.isLetterOrDigit(text.charAt(from))) continue;
+			if (from > 0 && isLetterOrDigit(text.charAt(from - 1)) || !isLetterOrDigit(text.charAt(from))) continue;
 			var before = raw.substring(0, at[from]);
 			if (!paintedJustBefore(before)) continue;
 			for (int to = min(text.length(), from + MAX_NAME_LENGTH); to > from; to--) {
-				if (to < text.length() && Character.isLetterOrDigit(text.charAt(to))) continue;
+				if (to < text.length() && isLetterOrDigit(text.charAt(to))) continue;
 				var e = entry(text.substring(from, to));
 				if (e == null) continue;
-				int x0 = width.applyAsInt(before);
-				int x1 = width.applyAsInt(raw.substring(0, at[to - 1] + 1));
+				int x0 = width.applyAsInt(before), x1 = width.applyAsInt(raw.substring(0, at[to - 1] + 1));
 				if (x >= x0 && x < x1) return tierLabel(e);
 				break;
 			}
@@ -267,7 +267,7 @@ class ChatFlair {
 	 */
 	String paintNameFor(String safeName, boolean opaque) {
 		var e = empty(safeName) ? null : entry(safeName);
-		return e == null ? null : ChatPalette.paintName(safeName, readableColor(e, opaque), readableGradient(e, opaque), 0);
+		return e == null ? null : paintName(safeName, readableColor(e, opaque), readableGradient(e, opaque), 0);
 	}
 
 	/** A tenure style's chat icon tag for a surface, coloured at gradient place p (set by the plugin). */
@@ -292,12 +292,12 @@ class ChatFlair {
 		var e = entry(name);
 		if (e == null) return null;
 		var stops = opaque == null ? e.g : readableGradient(e, opaque);
-		var color = opaque == null ? ChatPalette.nameColor(e.c) : readableColor(e, opaque);
-		var moved = Boolean.TRUE.equals(e.s) ? shift : 0;
-		var painted = ChatPalette.paintName(name, color, stops, moved);
+		var color = opaque == null ? nameColor(e.c) : readableColor(e, opaque);
+		var moved = e.patron() ? shift : 0;
+		var painted = paintName(name, color, stops, moved);
 		if (painted == null) return null;
 		// The tenure icon wears the first letter's colour at this frame, so it moves with the name.
-		var mark = star == null ? "" : e.t != null && tenureIcon != null ? tenureIcon.get(e, Boolean.TRUE.equals(opaque), moved) : Boolean.TRUE.equals(e.s) ? star : "";
+		var mark = star == null ? "" : e.t != null && tenureIcon != null ? tenureIcon.get(e, Boolean.TRUE.equals(opaque), moved) : e.patron() ? star : "";
 		return m.group(1) + mark + painted;
 	}
 
@@ -305,9 +305,9 @@ class ChatFlair {
 		var cached = opaque ? e.opaqueColor : e.darkColor;
 		if (cached != null) return cached;
 		var own = opaque ? e.l : e.d;
-		var picked = own == null ? null : ChatPalette.nameColor(own.c);
-		var source = ChatPalette.nameColor(e.c);
-		var derived = picked != null ? picked : source == null ? null : ChatPalette.readableHex(source, opaque);
+		var picked = own == null ? null : nameColor(own.c);
+		var source = nameColor(e.c);
+		var derived = picked != null ? picked : source == null ? null : readableHex(source, opaque);
 		if (opaque) e.opaqueColor = derived;
 		else e.darkColor = derived;
 		return derived;
@@ -316,14 +316,14 @@ class ChatFlair {
 	static List<String> readableGradient(Entry e, boolean opaque) {
 		var cached = opaque ? e.opaqueGradient : e.darkGradient;
 		var own = opaque ? e.l : e.d;
-		var picked = own != null && ChatPalette.nameColor(own.c) != null;
-		if (cached != null || (e.g == null && !picked)) return cached;
+		var picked = own != null && nameColor(own.c) != null;
+		if (cached != null || e.g == null && !picked) return cached;
 		// The owner's own surface look is exactly what they chose: a solid one also drops the gradient here.
 		List<String> source = picked ? (own.g == null ? new ArrayList<>() : own.g) : e.g;
 		var derived = new ArrayList<String>(source.size());
 		for (var stop : source) {
-			var hex = ChatPalette.nameColor(stop);
-			if (hex != null) derived.add("#" + (picked ? hex : ChatPalette.readableHex(hex, opaque)));
+			var hex = nameColor(stop);
+			if (hex != null) derived.add("#" + (picked ? hex : readableHex(hex, opaque)));
 		}
 		if (opaque) e.opaqueGradient = derived;
 		else e.darkGradient = derived;
@@ -396,7 +396,7 @@ class ChatFlair {
 			if (Rsn.same(g, clan)) return Rsn.same(m.group(3), me) ? CLAN_SELF : CLAN_OTHERS;
 			if (Rsn.same(g, group)) return GROUP;
 			if (Rsn.same(g, channel)) return CHANNEL;
-			if (g.isEmpty() || !Character.isDigit(g.charAt(0))) bracket = true;
+			if (g.isEmpty() || !isDigit(g.charAt(0))) bracket = true;
 		}
 		return bracket ? 0 : PUBLIC;
 	}
@@ -429,8 +429,7 @@ class ChatFlair {
 		// A sender column ends at the colon; a split-PM line is "From/To Name: …". A typed "[Clan] Bob: hi"
 		// in a message widget is neither.
 		if (!m.matches() || (pmLine ? m.group(2) == null : !m.group(4).trim().isEmpty())) return null;
-		int from = m.start(3);
-		int to = m.end(3);
+		int from = m.start(3), to = m.end(3);
 		while (from < to && s.text.charAt(from) == ' ') from++;
 		while (to > from && s.text.charAt(to - 1) == ' ') to--;
 		return from < to && to - from <= MAX_NAME_LENGTH ? paintAt(raw, s, from, to, star, opaque, shift) : null;
@@ -449,7 +448,7 @@ class ChatFlair {
 	boolean movingName(String name) {
 		var e = entry(name);
 		// A Legend's hex glints, so its lines repaint with the moving names.
-		return e != null && (Boolean.TRUE.equals(e.s) && e.g != null && e.g.size() >= 2 || Integer.valueOf(AnvilPlugin.TENURE_STEPS).equals(e.t));
+		return e != null && (e.patron() && e.g != null && e.g.size() >= 2 || Integer.valueOf(AnvilPlugin.TENURE_STEPS).equals(e.t));
 	}
 
 	/** Whether an icon-prefixed plain sender/name belongs to a Patron with a movable gradient. */
@@ -465,8 +464,7 @@ class ChatFlair {
 	 */
 	static boolean senderColumn(int i, int n, IntUnaryOperator x, IntUnaryOperator y, IntFunction<String> text) {
 		for (int j = i + 1; j < n && j <= i + 3; j++) {
-			var t = text.apply(j);
-			if (!empty(t) && y.applyAsInt(j) == y.applyAsInt(i) && x.applyAsInt(j) > x.applyAsInt(i)) return true;
+			if (!empty(text.apply(j)) && y.applyAsInt(j) == y.applyAsInt(i) && x.applyAsInt(j) > x.applyAsInt(i)) return true;
 		}
 		return false;
 	}
@@ -531,9 +529,7 @@ class ChatFlair {
 
 	/** Another shown widget on row {@code at}'s line, to its left (left = true) or right. */
 	static boolean beside(int at, int n, int[] ax, int[] ay, boolean[] shown, boolean left) {
-		for (int j = 0; j < n; j++) {
-			if (j != at && shown[j] && ay[j] == ay[at] && (left ? ax[j] < ax[at] : ax[j] > ax[at])) return true;
-		}
+		for (int j = 0; j < n; j++) if (j != at && shown[j] && ay[j] == ay[at] && (left ? ax[j] < ax[at] : ax[j] > ax[at])) return true;
 		return false;
 	}
 
@@ -552,9 +548,7 @@ class ChatFlair {
 		var s = shown(target);
 		int from = s.text.indexOf(name.replace('\u00A0', ' '));
 		if (from < 0) return null;
-		int rs = s.at[from];
-		int re = s.at[from + name.length() - 1] + 1;
-		int k = shown(d).at[0];
+		int rs = s.at[from], re = s.at[from + name.length() - 1] + 1, k = shown(d).at[0];
 		if (rs >= k && target.startsWith(d, rs - k)) return null;
 		// The colour tags right before the name are whoever coloured it last: replaced with ours.
 		int start = rs;
@@ -592,7 +586,7 @@ class ChatFlair {
 		if (!plain.regionMatches(true, 0, name, 0, name.length())) return null;
 		if (plain.length() == name.length()) return "";
 		char next = plain.charAt(name.length());
-		return Character.isWhitespace(next) || next == '(' ? plain.substring(name.length()) : null;
+		return isWhitespace(next) || next == '(' ? plain.substring(name.length()) : null;
 	}
 
 	/**
@@ -681,13 +675,13 @@ class ChatFlair {
 	String paintNames(String raw, boolean opaque, double shift) {
 		if (empty(raw) || isEmpty()) return null;
 		var shown = shown(raw);
+		var t = shown.text;
 		var out = raw;
 		var changed = false;
-		for (int from = shown.text.length() - 1; from >= 0; from--) {
-			if (from > 0 && nameChar(shown.text.charAt(from - 1))) continue;
-			int limit = min(shown.text.length(), from + MAX_NAME_LENGTH);
-			for (int to = limit; to > from; to--) {
-				if (to < shown.text.length() && nameChar(shown.text.charAt(to)) || entry(shown.text.substring(from, to)) == null) continue;
+		for (int from = t.length() - 1; from >= 0; from--) {
+			if (from > 0 && nameChar(t.charAt(from - 1))) continue;
+			for (int to = min(t.length(), from + MAX_NAME_LENGTH); to > from; to--) {
+				if (to < t.length() && nameChar(t.charAt(to)) || entry(t.substring(from, to)) == null) continue;
 				var painted = paintAt(out, shown, from, to, null, opaque, shift);
 				if (painted != null) {
 					out = painted;
@@ -705,9 +699,7 @@ class ChatFlair {
 		var text = shown(raw).text;
 		for (int from = 0; from < text.length(); from++) {
 			if (from > 0 && nameChar(text.charAt(from - 1))) continue;
-			for (int to = min(text.length(), from + MAX_NAME_LENGTH); to > from; to--) {
-				if ((to == text.length() || !nameChar(text.charAt(to))) && movingName(text.substring(from, to))) return true;
-			}
+			for (int to = min(text.length(), from + MAX_NAME_LENGTH); to > from; to--) if ((to == text.length() || !nameChar(text.charAt(to))) && movingName(text.substring(from, to))) return true;
 		}
 		return false;
 	}
@@ -722,14 +714,14 @@ class ChatFlair {
 		int from = leadEnd(t);
 		for (int to
  = min(t.length(), from + MAX_NAME_LENGTH); to > from; to--) {
-			if (!Character.isLetterOrDigit(t.charAt(to - 1)) || to < t.length() && nameChar(t.charAt(to))) continue;
+			if (!isLetterOrDigit(t.charAt(to - 1)) || to < t.length() && nameChar(t.charAt(to))) continue;
 			if (entry(t.substring(from, to)) != null) return to;
 		}
 		return -1;
 	}
 
 	static boolean nameChar(char c) {
-		return Character.isLetterOrDigit(c) || c == '_' || c == '-';
+		return isLetterOrDigit(c) || c == '_' || c == '-';
 	}
 
 	/**
@@ -738,8 +730,7 @@ class ChatFlair {
 	 * carries tags inside (gradient-painted already) or our paint is right before it (painted already).
 	 */
 	String paintAt(String raw, Shown s, int from, int to, String star, boolean opaque, double shift) {
-		int rs = s.at[from];
-		int re = s.at[to - 1] + 1;
+		int rs = s.at[from], re = s.at[to - 1] + 1;
 		var name = raw.substring(rs, re);
 		if (name.indexOf('<') >= 0) return null;
 		var d = decorateReadable(name, star, shift, opaque);

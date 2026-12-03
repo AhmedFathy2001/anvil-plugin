@@ -1,5 +1,7 @@
 package com.anvil;
 
+import static com.anvil.TileTracker.Progress.*;
+import static com.anvil.AnvilPlugin.msg;
 import lombok.*;
 import java.awt.*;
 import java.util.*;
@@ -28,7 +30,7 @@ import java.time.*;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
-public class TileTracker {
+class TileTracker {
 	static final int MAX_PINS = 3;
 	static final String CFG_PINS = "trackedTiles", G = "osrsbingo";
 	static final Color GOLD = new Color(255, 215, 0);
@@ -98,21 +100,12 @@ public class TileTracker {
 		drawn = new ArrayList<>(pins.values());
 	}
 
-	/** Pins saved before they were kept per account, handed to the first account that logs in. */
-	String legacyPins;
-
 	/**
 	 * A fresh start: the next login restores its pins even if it's the account that was logged in when
-	 * the plugin stopped. Pins saved before they were kept per account go to the first account seen —
-	 * almost always the one that pinned them — rather than being lost on the upgrade.
+	 * the plugin stopped.
 	 */
 	synchronized void startUp() {
 		account = -1;
-		var old = configManager.getConfiguration(G, CFG_PINS);
-		if (old != null) {
-			legacyPins = old;
-			configManager.unsetConfiguration(G, CFG_PINS);
-		}
 	}
 
 	/**
@@ -125,11 +118,6 @@ public class TileTracker {
 		shutDown();
 		account = hash;
 		var saved = hash == -1 ? null : configManager.getConfiguration(G, key());
-		if (saved == null && hash != -1 && legacyPins != null) {
-			saved = legacyPins;
-			configManager.setConfiguration(G, key(), saved);
-		}
-		if (hash != -1) legacyPins = null;
 		if (saved == null || saved.isEmpty()) return;
 		try {
 			parse(saved).forEach((tile, event) -> {
@@ -166,7 +154,7 @@ public class TileTracker {
 		if (isPinned(eventId, tileId)) unpin(tileId);
 		else {
 			if (pins.size() >= MAX_PINS) {
-				told.accept("You can pin 3 tiles. Unpin one first.");
+				told.accept(msg("pinMax"));
 				return;
 			}
 			// A done tile can't be pinned (the sidebar offers no button), so a pin that turns out done
@@ -195,8 +183,8 @@ public class TileTracker {
 		if (w == null) return;
 		var p = fetch(w);
 		if (letGo(w, p)) {
-			drop(w, p == Progress.LOCKED ? "not open for you" : p == Progress.GONE ? "tile removed" : "couldn't load");
-		} else if (p != null && p != Progress.GONE) {
+			drop(w, msg(p == LOCKED ? "pinLocked" : p == GONE ? "pinGone" : "pinFail"));
+		} else if (p != null && p != GONE) {
 			if (p.phase != null && p.phase.contains("ended")) clear(w.event);
 			else show(w.event, tileId, w, p);
 		}
@@ -206,7 +194,7 @@ public class TileTracker {
 	 * Note one fetch on the pin and say whether to take it down: the site says the tile is gone, or it has failed {@link #MAX_FAILS} times without ever loading.
 	 */
 	static boolean letGo(Widget w, Progress p) {
-		if (p == Progress.GONE || p == Progress.LOCKED) return true; // deleted (a reseed) or off your boards: final, no retry
+		if (p == GONE || p == LOCKED) return true; // deleted (a reseed) or off your boards: final, no retry
 		if (p == null) return w.progress == null && ++w.fails >= MAX_FAILS;
 		w.fails = 0;
 		return false;
@@ -215,10 +203,10 @@ public class TileTracker {
 	/** The board's fetch; a pin with no board tries each live one. */
 	Progress fetch(Widget w) {
 		if (w.event > 0) return apiClient.fetchTileProgress(w.event, w.tileId);
-		var last = Progress.GONE;
+		var last = GONE;
 		for (int b : boards.get()) {
 			var p = apiClient.fetchTileProgress(b, w.tileId);
-			if (p != null && p != Progress.GONE) {
+			if (p != null && p != GONE) {
 				w.event = b;
 				save();
 				return p;
@@ -232,7 +220,7 @@ public class TileTracker {
 		if (pins.get(w.tileId) != w) return;
 		unpin(w.tileId);
 		save();
-		told.accept("Stopped tracking " + (w.label != null ? w.label : "a tile") + " (" + why + ")");
+		told.accept(msg("pinStopped", w.label != null ? w.label : "a tile", why));
 	}
 
 	/**
@@ -250,7 +238,7 @@ public class TileTracker {
 	void show(int event, int tileId, Widget w, Progress p) {
 		w.progress = p;
 		w.label = p.label;
-		int step = afterFetch(w, p, System.currentTimeMillis());
+		int step = afterFetch(w, p, AnvilPlugin.now());
 		if (step == UNPIN) synchronized (this) {
 			if (pins.get(tileId) == w) {
 				unpin(tileId);
@@ -294,9 +282,7 @@ public class TileTracker {
 	/** The tiles pinned for this event, in pin order. */
 	synchronized List<Integer> pinned(int eventId) {
 		var out = new ArrayList<Integer>();
-		pins.values().forEach(w -> {
-			if (w.event == eventId) out.add(w.tileId);
-		});
+		for (var w : pins.values()) if (w.event == eventId) out.add(w.tileId);
 		return out;
 	}
 
@@ -316,9 +302,7 @@ public class TileTracker {
 
 	/** Asked from the client thread on every credited kill, so read off the snapshot, lock-free. */
 	boolean tracks(int tileId) {
-		for (var w : drawn) {
-			if (w.tileId == tileId) return true;
-		}
+		for (var w : drawn) if (w.tileId == tileId) return true;
 		return false;
 	}
 
@@ -399,25 +383,22 @@ public class TileTracker {
 	/** The site's answer (lib/tileTracker): the viewer's team first, then the rest by progress. */
 	static class Progress {
 		/** lib/eventTime's phase: "upcoming", "active", "ended" or "force-ended". */
-		String phase;
-		String startsAt;
+		String phase, startsAt;
 		int tileId;
 		String label;
-		int points;
-		int goal;
+		int points, goal;
 		List<Team> teams;
 		/** Fetch result for "the site says this tile is not on your boards". */
-		static final Progress GONE = new Progress();
+		static final Progress GONE = new Progress(),
 		/** Fetch result for "exists, but not open for you" (a race step ahead, a closed tile). */
-		static final Progress LOCKED = new Progress();
+			LOCKED = new Progress();
 	}
 
 	static class Team {
 		int teamId;
 		String color;
 		long current;
-		boolean complete;
-		boolean mine;
+		boolean complete, mine;
 	}
 
 	/** One pinned tile: its name, any notes, and your team's bar (or the countdown before the start). */
@@ -466,7 +447,7 @@ public class TileTracker {
 				var s = Math.max(0, Duration.between(Instant.now(), startsAt).getSeconds());
 				if (s != shownSecs) {
 					shownSecs = s;
-					startsIn.setRight(s >= 3600 ? (s / 3600) + "h " + (s % 3600 / 60) + "m" : s >= 60 ? (s / 60) + "m " + (s % 60) + "s" : s + "s");
+					startsIn.setRight(s >= 3600 ? s / 3600 + "h " + s % 3600 / 60 + "m" : s >= 60 ? s / 60 + "m " + s % 60 + "s" : s + "s");
 				}
 			}
 			// Your own kill counts here the moment it happens; the fetch after the push confirms it.
@@ -481,8 +462,8 @@ public class TileTracker {
 			bar = null;
 			startsIn = null;
 			shownSecs = -1;
-			if (p == null || (p.teams == null && p.label == null)) {
-				lines.add(TitleComponent.builder().text("Anvil: loading tile…").color(GOLD).build());
+			if (p == null || p.teams == null && p.label == null) {
+				lines.add(TitleComponent.builder().text(msg("pinLoading")).color(GOLD).build());
 				return;
 			}
 			lines.add(TitleComponent.builder().text(p.label).color(GOLD).build());

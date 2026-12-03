@@ -2,6 +2,7 @@ package com.anvil;
 
 import java.util.*;
 import java.util.regex.*;
+import com.anvil.PluginConfigResponse.DropFacts;
 
 /**
  * The reader for the server's {@code dropFacts}: which monster a pet is really from, and
@@ -29,7 +30,7 @@ class DropSource {
 	}
 
 	/** The server's entry for a pet, or null when it has nothing to say about it. */
-	static PluginConfigResponse.DropFacts.Pet petEntry(PluginConfigResponse.DropFacts facts, String petName) {
+	static DropFacts.Pet petEntry(DropFacts facts, String petName) {
 		if (facts == null || facts.pets == null || petName == null) return null;
 		return facts.pets.get(petName.toLowerCase(Locale.ROOT).trim());
 	}
@@ -53,18 +54,14 @@ class DropSource {
 	 * @param observed  the loot source the client saw around the drop; may be null
 	 * @param killCount source name -> the player's kill count there, for the tie-break; may be null
 	 */
-	static String resolvePetSource(PluginConfigResponse.DropFacts facts, String petName, String observed,
+	static String resolvePetSource(DropFacts facts, String petName, String observed,
 								   Map<String, Integer> killCount) {
 		var pet = petEntry(facts, petName);
 		// Nothing known about this pet: an older site, or a pet the catalogue has not placed.
 		// The observed source is then the best guess there is, which is where we started.
 		if (pet == null || pet.sources == null || pet.sources.isEmpty()) return pet == null ? observed : null;
 		var sources = pet.sources;
-		if (observed != null && !observed.trim().isEmpty()) {
-			for (var candidate : sources) {
-				if (candidate.equalsIgnoreCase(observed.trim())) return candidate;
-			}
-		}
+		if (observed != null && !observed.trim().isEmpty()) for (var candidate : sources) if (candidate.equalsIgnoreCase(observed.trim())) return candidate;
 		if (sources.size() == 1) return sources.get(0);
 		String best = null;
 		int bestKc = -1;

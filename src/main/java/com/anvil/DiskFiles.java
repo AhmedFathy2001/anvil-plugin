@@ -2,7 +2,7 @@ package com.anvil;
 
 import com.google.gson.*;
 import java.io.*;
-import java.nio.charset.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import java.nio.file.*;
 import java.security.*;
 import java.util.*;
@@ -25,7 +25,7 @@ class DiskFiles {
 	 */
 	static List<List<String>> table(String resource) {
 		var out = new ArrayList<List<String>>();
-		try (var r = new InputStreamReader(DiskFiles.class.getResourceAsStream(resource), StandardCharsets.UTF_8)) {
+		try (var r = new InputStreamReader(DiskFiles.class.getResourceAsStream(resource), UTF_8)) {
 			for (var row : new JsonParser().parse(r).getAsJsonObject().getAsJsonArray("rows")) {
 				var l = new ArrayList<String>();
 				for (var c : row.getAsJsonArray()) l.add(c.getAsString());
@@ -47,7 +47,8 @@ class DiskFiles {
 		}
 	}
 
-	static void writeAtomic(Filepath target, byte[] data) throws IOException {
+	// synchronized: one temp name per target, so two writers at once would share it.
+	static synchronized void writeAtomic(Filepath target, byte[] data) throws IOException {
 		OffThread.check("disk write");
 		var tmp = target.getParent().joinSegment(target.getFileName() + ".tmp");
 		tmp.write(data);
@@ -59,7 +60,7 @@ class DiskFiles {
 	}
 
 	static void writeAtomic(Filepath target, String text) throws IOException {
-		writeAtomic(target, text.getBytes(StandardCharsets.UTF_8));
+		writeAtomic(target, text.getBytes(UTF_8));
 	}
 
 	/** The file's bytes, or null when it is missing or unreadable. */
@@ -77,7 +78,7 @@ class DiskFiles {
 	static <T> T readJson(Gson gson, Filepath file, Class<T> type) {
 		var b = read(file);
 		try {
-			return b == null ? null : gson.fromJson(new String(b, StandardCharsets.UTF_8), type);
+			return b == null ? null : gson.fromJson(new String(b, UTF_8), type);
 		} catch (RuntimeException e) {
 			return null;
 		}
@@ -110,7 +111,7 @@ class DiskFiles {
 		if (secret == null || secret.trim().isEmpty()) return "";
 		try {
 			// The first 8 bytes as 16 hex digits.
-			return String.format("%016x", new java.math.BigInteger(1, Arrays.copyOf(MessageDigest.getInstance("SHA-256").digest(secret.trim().getBytes(StandardCharsets.UTF_8)), 8)));
+			return String.format("%016x", new java.math.BigInteger(1, Arrays.copyOf(MessageDigest.getInstance("SHA-256").digest(secret.trim().getBytes(UTF_8)), 8)));
 		} catch (NoSuchAlgorithmException e) {
 			throw new IllegalStateException(e);
 		}

@@ -2,7 +2,7 @@ package com.anvil;
 
 import lombok.*;
 import java.util.*;
-import net.runelite.api.gameval.*;
+import static net.runelite.api.gameval.VarbitID.*;
 
 /**
  * The six Combat Achievement tiers, with the point value awarded for a task at that tier and the
@@ -11,13 +11,13 @@ import net.runelite.api.gameval.*;
  * total points across a threshold).
  */
 @RequiredArgsConstructor
-public enum CombatAchievementTier {
-	EASY(VarbitID.CA_THRESHOLD_EASY),
-	MEDIUM(VarbitID.CA_THRESHOLD_MEDIUM),
-	HARD(VarbitID.CA_THRESHOLD_HARD),
-	ELITE(VarbitID.CA_THRESHOLD_ELITE),
-	MASTER(VarbitID.CA_THRESHOLD_MASTER),
-	GRANDMASTER(VarbitID.CA_THRESHOLD_GRANDMASTER);
+enum CombatAchievementTier {
+	EASY(CA_THRESHOLD_EASY),
+	MEDIUM(CA_THRESHOLD_MEDIUM),
+	HARD(CA_THRESHOLD_HARD),
+	ELITE(CA_THRESHOLD_ELITE),
+	MASTER(CA_THRESHOLD_MASTER),
+	GRANDMASTER(CA_THRESHOLD_GRANDMASTER);
 
 	@Getter final int thresholdVarbitId;
 

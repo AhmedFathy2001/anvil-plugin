@@ -1,16 +1,16 @@
 package com.anvil;
 
 import static java.lang.Math.*;
+import static java.awt.RenderingHints.*;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.ui.*;
+import net.runelite.client.util.ImageUtil;
 import net.runelite.client.ui.overlay.*;
 
-import javax.imageio.*;
 import javax.inject.Inject;
 import java.awt.*;
 import java.awt.image.*;
-import java.io.*;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.*;
@@ -23,8 +23,8 @@ import java.util.concurrent.atomic.*;
  */
 public class BingoClogBannerOverlay extends Overlay {
 	// Design space (matches Skeldoor's .collection-log-panel). 1.0 = original asset size.
-	static final int BASE_W = 178;
-	static final int BASE_H = 100;
+	// LINE_H: design-px height of the thin opening line.
+	static final int BASE_W = 178, BASE_H = 100, LINE_H = 1;
 
 	// The bottom label wraps onto a second line at full size when it's too wide — the RS font is a
 
@@ -32,18 +32,15 @@ public class BingoClogBannerOverlay extends Overlay {
 
 	// Animation (matches the reference gif): a thin line grows to full WIDTH, then the whole
 	// background unsquishes to full HEIGHT; close reverses it. Linear motion, no fade.
-	static final long H_EXPAND_MS = 800;    // line grows to full width
-	static final long V_EXPAND_MS = 800;    // unsquish to full height
-	static final long V_COLLAPSE_MS = 650;  // squish back down to the line
-	static final long H_COLLAPSE_MS = 650;  // line shrinks to nothing
-	static final int LINE_H = 1;            // design-px height of the thin opening line
+	// H_EXPAND: line grows to full width; V_EXPAND: unsquish to full height; V_COLLAPSE: squish back down
+	// to the line; H_COLLAPSE: line shrinks to nothing.
+	static final long H_EXPAND_MS = 800, V_EXPAND_MS = 800, V_COLLAPSE_MS = 650, H_COLLAPSE_MS = 650;
 
 	static final Color ORANGE = new Color(255, 152, 31);
 
 	ConcurrentLinkedQueue<String[]> queue = new ConcurrentLinkedQueue<>();
-	final BufferedImage background;
-	final Font headerFont;
-	final Font bodyFont;
+	BufferedImage background;
+	Font headerFont, bodyFont;
 	String[] active; // {top, middle, bottom}
 	/** {@link #active} wrapped to the panel, once per banner rather than every frame; null until first drawn. */
 	List<List<String>> wrapped;
@@ -59,20 +56,12 @@ public class BingoClogBannerOverlay extends Overlay {
 		setPosition(OverlayPosition.TOP_CENTER);
 		setPriority(OverlayPriority.HIGHEST);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
-		background = loadBackground();
+		background = ImageUtil.loadImageResource(getClass(), "/com/anvil/clog_banner.png");
 		headerFont = FontManager.getRunescapeBoldFont().deriveFont(16f /* FONT_PX */);
 		// Detail lines use the natively-smaller RS bitmap (the XP-counter/minimap face) at its own
 		// crisp size — the standard chat font read too large on the small panel. No deriveFont: scaling
 		// a bitmap font off its native grid pixelates (see the wrap-not-shrink note above).
 		bodyFont = FontManager.getRunescapeSmallFont();
-	}
-
-	static BufferedImage loadBackground() {
-		try (var in = BingoClogBannerOverlay.class.getResourceAsStream("/com/anvil/clog_banner.png")) {
-			return in == null ? null : ImageIO.read(in);
-		} catch (IOException e) {
-			return null;
-		}
 	}
 
 	/** Backwards-compatible entry point used by the existing drop call site. */
@@ -96,7 +85,7 @@ public class BingoClogBannerOverlay extends Overlay {
 	public Dimension render(Graphics2D g) {
 		if (background == null || AnvilPlugin.capturing) return null;
 
-		var now = System.currentTimeMillis();
+		var now = AnvilPlugin.now();
 		var hEnd = H_EXPAND_MS;
 		var vEnd = hEnd + V_EXPAND_MS;
 		var holdEnd = vEnd + 2500 /* HOLD_MS */;
@@ -110,33 +99,24 @@ public class BingoClogBannerOverlay extends Overlay {
 			if (active == null) return null;
 			startedAt = now;
 			wrapped = null;
-			now = System.currentTimeMillis();
+			now = AnvilPlugin.now();
 		}
 
 		long e = now - startedAt;
 
 		// w/h = current panel size; line = just the thin opening/closing line (no bg/text yet).
 		var line = e < hEnd || e >= vCollapseEnd;
-		float w = BASE_W;
-		float h = line ? LINE_H : BASE_H;
-		if (e < hEnd) {
-			// P1: thin line grows to full width.
-			w = BASE_W * (e / (float) H_EXPAND_MS);
-		} else if (e < vEnd) {
-			// P2: whole background unsquishes from the line up to full height.
-			h = LINE_H + (BASE_H - LINE_H) * ((e - hEnd) / (float) V_EXPAND_MS);
-		} else if (e >= holdEnd && e < vCollapseEnd) {
-			// P4: squish back down to the line.
-			h = BASE_H - (BASE_H - LINE_H) * ((e - holdEnd) / (float) V_COLLAPSE_MS);
-		} else if (line) {
-			// P5: line shrinks horizontally to nothing.
-			w = BASE_W * (1f - (e - vCollapseEnd) / (float) H_COLLAPSE_MS);
-		}
+		float w = BASE_W, h = line ? LINE_H : BASE_H;
+		// P1: thin line grows to full width. P2: whole background unsquishes from the line up to full height.
+		// P4: squish back down to the line. P5: line shrinks horizontally to nothing.
+		if (e < hEnd) w = BASE_W * (e / (float) H_EXPAND_MS);
+		else if (e < vEnd) h = LINE_H + (BASE_H - LINE_H) * ((e - hEnd) / (float) V_EXPAND_MS);
+		else if (e >= holdEnd && e < vCollapseEnd) h = BASE_H - (BASE_H - LINE_H) * ((e - holdEnd) / (float) V_COLLAPSE_MS);
+		else if (line) w = BASE_W * (1f - (e - vCollapseEnd) / (float) H_COLLAPSE_MS);
 
-		int iw = max(1, round(w));
-		int ih = max(1, round(h));
-		int x = (BASE_W - iw) / 2; // centre the (partly-open) panel within the reserved area
-		int y = (BASE_H - ih) / 2;
+		int iw = max(1, round(w)), ih = max(1, round(h)),
+			x = (BASE_W - iw) / 2, // centre the (partly-open) panel within the reserved area
+			y = (BASE_H - ih) / 2;
 
 		var g2 = (Graphics2D) g.create();
 		// Glide to the dodge spot (and back) instead of jumping when the popup comes or goes; a banner
@@ -151,9 +131,9 @@ public class BingoClogBannerOverlay extends Overlay {
 		}
 		lastFrame = now;
 		g2.translate(round(ox), round(oy));
-		g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-		g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
-		g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
+		g2.setRenderingHint(KEY_INTERPOLATION, VALUE_INTERPOLATION_BILINEAR);
+		g2.setRenderingHint(KEY_TEXT_ANTIALIASING, VALUE_TEXT_ANTIALIAS_OFF);
+		g2.setRenderingHint(KEY_FRACTIONALMETRICS, VALUE_FRACTIONALMETRICS_OFF);
 
 		if (line) {
 			// Opening/closing line: a plain strip in the banner's interior tone (not the bg, no text).
@@ -170,9 +150,7 @@ public class BingoClogBannerOverlay extends Overlay {
 				g2.clipRect(x, y, iw, ih);
 				if (wrapped == null) {
 					int maxTextW = BASE_W - 2 * 12 /* TEXT_MARGIN_X */;
-					wrapped = Arrays.asList(
-						wrap(active[0], g2.getFontMetrics(headerFont), maxTextW, 1),
-						wrap(active[1], g2.getFontMetrics(bodyFont), maxTextW, 1),
+					wrapped = Arrays.asList(wrap(active[0], g2.getFontMetrics(headerFont), maxTextW, 1), wrap(active[1], g2.getFontMetrics(bodyFont), maxTextW, 1),
 						wrap(active[2], g2.getFontMetrics(bodyFont), maxTextW, 2 /* BOTTOM_MAX_LINES */));
 				}
 				drawLines(g2, wrapped.get(0), headerFont, ORANGE, 11 /* TOP_Y */);
@@ -209,8 +187,7 @@ public class BingoClogBannerOverlay extends Overlay {
 			var shown = lines.get(i);
 			g.setFont(Ui.fit(font, shown));
 			var fm = g.getFontMetrics();
-			int x = (BASE_W - fm.stringWidth(shown)) / 2;
-			int baseline = topY + i * 15 /* WRAP_LINE_H */ + fm.getAscent();
+			int x = (BASE_W - fm.stringWidth(shown)) / 2, baseline = topY + i * 15 /* WRAP_LINE_H */ + fm.getAscent();
 			g.setColor(Color.BLACK);
 			g.drawString(shown, x + 1, baseline + 1);
 			g.setColor(color);
@@ -247,9 +224,7 @@ public class BingoClogBannerOverlay extends Overlay {
 			lines = new ArrayList<>(lines.subList(0, maxLines - 1));
 			lines.add(tail.toString());
 		}
-		for (int i = 0; i < lines.size(); i++) {
-			if (fm.stringWidth(lines.get(i)) > maxWidth) lines.set(i, truncate(lines.get(i), fm, maxWidth));
-		}
+		for (int i = 0; i < lines.size(); i++) if (fm.stringWidth(lines.get(i)) > maxWidth) lines.set(i, truncate(lines.get(i), fm, maxWidth));
 		return lines;
 	}
 

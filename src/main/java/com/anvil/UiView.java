@@ -20,6 +20,7 @@ import net.runelite.client.ui.components.*;
 import net.runelite.client.util.*;
 
 import static com.anvil.Ui.*;
+import static com.anvil.AnvilPlugin.now;
 import static com.anvil.GlyphIcon.Shape.*;
 import java.awt.image.*;
 import javax.swing.Timer;
@@ -48,16 +49,13 @@ class UiView extends JPanel {
 		void site(String path);
 
 		/** A click asked for a trip check: push what is held before it loads. */
-		default void held() {
-		}
+		default void held() {}
 
 		/** Show only these items in the bank (comma-separated ids). */
-		default void bank(String ids, String layout) {
-		}
+		default void bank(String ids, String layout) {}
 
 		/** Fetch a site path and put its {@code text} on the clipboard (a guide's bank tag, setup, markers). */
-		default void copy(String path) {
-		}
+		default void copy(String path) {}
 
 		void lookup(String rsn);
 
@@ -70,16 +68,14 @@ class UiView extends JPanel {
 		void switchClan(String slug);
 
 		/** Open one of the panel's own tabs by name ("feed"). Unknown names do nothing. */
-		default void openTab(String name, Map<String, String> args) {
-		}
+		default void openTab(String name, Map<String, String> args) {}
 
 		/** A part only the plugin can draw (it reads the game), or null for none. */
 		JComponent nativePart(String name);
 
 		/** This client's newest count for a tile (its own progress, the live push's), or -1 for none. */
 		/** Give the keyboard back to the game (after a chat line is sent from the panel). */
-		default void gameFocus() {
-		}
+		default void gameFocus() {}
 
 		/** The signed-in character's name, so a live list can mark the viewer's own lines. */
 		default String myName() {
@@ -91,16 +87,16 @@ class UiView extends JPanel {
 		}
 
 		/** A picture by site path (node {@code img}); motion may be frozen by client preference. */
-		default void image(String path, int w, int h, boolean motion, Consumer<Icon> done) {
-		}
+		default void image(String path, int w, int h, boolean motion, Consumer<Icon> done) {}
 	}
 
 	/** Toggle faces and section choices outlive a redraw (and the card), like the old virtual-levels switch. */
-	static final Map<String, Boolean> FLIPS = new HashMap<>();
-	static final Map<String, String> TABS = new HashMap<>();
-	static final int WRAP_PT = 170;
+	static final Map<String, Boolean> FLIPS = BingoApiClient.capped(200, true);
+	static final Map<String, String> TABS = BingoApiClient.capped(200, true);
+	/** CLICK_SETTLE_MS: how long after a click a background refresh waits before redrawing. */
+	static final int WRAP_PT = 170, CLICK_SETTLE_MS = 400;
 	static final String OFFLINE = "Couldn't reach Anvil — try again in a moment.";
-	static final Color DONE_DOT = new Color(0x6fdc6f);
+	static final Color DONE_DOT = new Color(0x6fdc6f), RAISED = new Color(0x3a3a3a), INK = new Color(0x1e1e1e), RAISED_HOVER = new Color(0x474747);
 
 	Host host;
 	ItemManager items;
@@ -112,11 +108,12 @@ class UiView extends JPanel {
 	Map<String, Supplier<String>> inputs = new LinkedHashMap<>();
 	/** The last request for each place, for {@link #refresh}. */
 	Map<String, Object[]> lastLoads = new LinkedHashMap<>();
+	/** Slots that fetch themselves as drawn (a node's load: a tile's proofs). Part of the page that drew them, so they never stand in for it on a refresh. */
+	Set<String> autoLoads = new HashSet<>();
 	/** When each warmed load (view and args) was last fetched ahead, so a redraw doesn't ask again. The 64 most recent. */
 	Map<String, Long> warmed = BingoApiClient.capped(64, true);
 	/** A clickable part's marker, so the row around it leaves its clicks to it. */
-	/** How long after a click a background refresh waits before redrawing. */
-	static final long CLICK_SETTLE_MS = 400;
+
 	boolean pressing;
 	long pressedAt;
 
@@ -128,9 +125,10 @@ class UiView extends JPanel {
 	 */
 	Map<String, String> openPanes = new HashMap<>();
 	/** Countdowns on screen, run once a second while there are any. */
-	List<Runnable> tickers = new ArrayList<>();
-	/** The counts on screen that move without asking the site again ({@code live}), see {@link #tickLive}. */
-	List<Runnable> lives = new ArrayList<>();
+	/** lives: the counts on screen that move without asking the site again ({@code live}), see {@link #tickLive}. */
+	List<Runnable> tickers = new ArrayList<>(), lives = new ArrayList<>();
+	/** One-shot timers of what's drawn (a due refresh, a search pause): stopped with it, never firing at a gone node. */
+	List<Timer> shots = new ArrayList<>();
 	Timer ticker = new Timer(1000, e -> tickers.forEach(Runnable::run));
 	/** Live lists on screen (node {@code feed}): push rows find them by id, see {@link #feedPush}. */
 	List<FeedList> feeds = new ArrayList<>();
@@ -138,7 +136,8 @@ class UiView extends JPanel {
 	 * The latest request for each place (a slot's id, "null" for the whole view). An answer carrying
 	 * any other number is for something no longer there; numbers are never reused.
 	 */
-	Map<String, Integer> seq = new HashMap<>();
+	/** scrolls: where each nav pane was scrolled to ("slot:pane"), kept across redraws. */
+	Map<String, Integer> seq = new HashMap<>(), scrolls = new HashMap<>();
 	int requests;
 
 	@RequiredArgsConstructor
@@ -153,20 +152,15 @@ class UiView extends JPanel {
 
 	/** The last thing clicked, so a nav slot can mark it when the reader comes back. */
 	JComponent lastClicked;
-	/** Where each nav pane was scrolled to ("slot:pane"), kept across redraws. */
-	Map<String, Integer> scrolls = new HashMap<>();
-	static final Color RAISED = new Color(0x3a3a3a);
-	static final Color INK = new Color(0x1e1e1e);
-	static final Color RAISED_HOVER = new Color(0x474747);
 
-	UiView(Host host, ItemManager items, SpriteManager sprites, SkillIconManager skills) {
+
+	UiView(Host h, ItemManager i, SpriteManager s, SkillIconManager k) {
 		super(new BorderLayout());
-		setBackground(DARK_GRAY_COLOR);
-		setAlignmentX(LEFT_ALIGNMENT);
-		this.host = host;
-		this.items = items;
-		this.sprites = sprites;
-		this.skills = skills;
+		left(bg(this, DARK_GRAY_COLOR));
+		host = h;
+		items = i;
+		sprites = s;
+		skills = k;
 	}
 
 	/** Fetch a view and show it in place of everything; {@code waiting} shows meanwhile. */
@@ -193,13 +187,13 @@ class UiView extends JPanel {
 	 */
 	boolean refresh(boolean whole) {
 		lastLoads.keySet().removeIf(k -> {
-			if ("null".equals(k)) return false;
 			var s = slots.get(k);
-			return s == null || !SwingUtilities.isDescendingFrom(s.holder, this);
+			return !"null".equals(k) && (s == null || !SwingUtilities.isDescendingFrom(s.holder, this));
 		});
 		var loads = new LinkedHashMap<>(lastLoads);
 		var root = loads.remove("null");
-		if (root != null && (whole || loads.isEmpty())) {
+		// Only self-loading slots (an open tile's proofs): the page holding them, its counts included, asks again.
+		if (root != null && (whole || autoLoads.containsAll(loads.keySet()))) {
 			refetch(null, root);
 			return true;
 		}
@@ -226,7 +220,9 @@ class UiView extends JPanel {
 		toggles.clear();
 		inputs.clear();
 		tickers.clear();
+		stopShots();
 		lives.clear();
+		autoLoads.clear();
 		// The slots are gone, so whatever they were waiting for is too.
 		for (var m : List.of(drawn, seq, lastLoads)) m.keySet().removeIf(k -> !"null".equals(k));
 		var ui = obj(view, "ui");
@@ -251,16 +247,32 @@ class UiView extends JPanel {
 		var ids = "rowsdel".equals(t) ? arr(m, "ids") : null;
 		for (var f : feeds) {
 			if ("rowslock".equals(t)) {
-				if (f.hasBox() && named.stream().anyMatch(p -> f.id.equals(p) || f.id.startsWith(p + ":"))) f.lock(str(m, "locked"), str(m, "sub"), m.has("warn"));
+				if (f.input != null && named.stream().anyMatch(p -> f.id.equals(p) || f.id.startsWith(p + ":"))) f.lock(str(m, "locked"), str(m, "sub"), m.has("warn"));
 			} else if (!named.contains(f.id)) {
 				// Another channel's line: its segment on the chat's switch counts it.
 				if (rows != null) f.bump(named, rows.size());
-			} else if (rows != null) {
-				f.add(rows);
-			} else if (ids != null) {
-				f.remove(ids);
-			} else if ("rowsreact".equals(t)) f.reaction(m);
+			} else if (rows != null) f.add(rows);
+			else if (ids != null) f.remove(ids);
+			else if ("rowsreact".equals(t)) f.reaction(m);
 		}
+	}
+
+	/** Off screen (or the plugin stopped): no countdown ticks unseen, no one-shot fires. */
+	void stop() {
+		ticker.stop();
+		stopShots();
+	}
+
+	void stopShots() {
+		shots.forEach(Timer::stop);
+		shots.clear();
+	}
+
+	Timer shot(int ms, Runnable r) {
+		var t = new Timer(ms, e -> r.run());
+		t.setRepeats(false);
+		shots.add(t);
+		return t;
 	}
 
 	int bump(String place) {
@@ -302,10 +314,10 @@ class UiView extends JPanel {
 		if (seq.getOrDefault(key, 0) != n) return;
 		// A press older than PRESS_STALE_MS is over: a redraw under it can swallow its release, and the
 		// flag would otherwise hold every later background refresh off for good.
-		var sincePress = System.currentTimeMillis() - pressedAt;
-		if (background && ((pressing && sincePress < 2_000 /* PRESS_STALE_MS */) || sincePress < CLICK_SETTLE_MS)) {
+		var sincePress = now() - pressedAt;
+		if (background && (pressing && sincePress < 2_000 /* PRESS_STALE_MS */ || sincePress < CLICK_SETTLE_MS)) {
 			// Redrawing now would swap the row out from under the press, and the click would be lost.
-			once((int) CLICK_SETTLE_MS, e -> land(into, n, answer, true));
+			once(CLICK_SETTLE_MS, e -> land(into, n, answer, true));
 			return;
 		}
 		// A slot only ever takes its own inner content: a whole page answered into it (one that carries
@@ -319,9 +331,8 @@ class UiView extends JPanel {
 		if (ui != null && ui.equals(drawn.get(key))) return; // the same answer: leave what's on screen alone
 		drawn.put(key, ui);
 		var slot = slots.get(into);
-		if (slot == null) {
-			render(view);
-		} else if (slot.first != null && ui != null) {
+		if (slot == null) render(view);
+		else if (slot.first != null && ui != null) {
 			// A page fetched into a nav slot is a page of its own: the pane left is kept for Back.
 			var vp = leave(slot, into, "~" + n);
 			replace(slot.holder, node(ui));
@@ -340,8 +351,7 @@ class UiView extends JPanel {
 		holder.removeAll();
 		holder.add(c, CENTER);
 		growCappedAncestors(c); // new content may be taller than a capped card around it was built for
-		holder.revalidate();
-		holder.repaint();
+		redraw(holder);
 	}
 
 	static JPanel message(String text) {
@@ -389,6 +399,7 @@ class UiView extends JPanel {
 					replace(busy.holder, small("Loading…", MUTED));
 				}
 				if ("trip".equals(str(a, "v"))) host.held();
+				autoLoads.remove(String.valueOf(place)); // the reader's own load: it stands for what's on screen
 				fetch(place, str(a, "v"), strings(a.get("args")), false);
 				break;
 			case "pane":
@@ -396,9 +407,8 @@ class UiView extends JPanel {
 				var slot = slots.get(into);
 				var name = str(a, "pane");
 				var pane = slot == null ? null : obj(slot.panes, name);
-				if (pane != null && slot.first != null) {
-					go(slot, into, name, pane);
-				} else if (pane != null) {
+				if (pane != null && slot.first != null) go(slot, into, name, pane);
+				else if (pane != null) {
 					openPanes.put(into, name);
 					drawn.remove(into);
 					replace(slot.holder, node(pane));
@@ -431,9 +441,7 @@ class UiView extends JPanel {
 				host.pin(num(a, "event", 0), num(a, "tile", 0), bool(a, "on"));
 				var then = obj(a, "then");
 				if (then != null) act(then);
-				break;
-			default:
-				// An action this version doesn't know does nothing.
+			// An action this version doesn't know does nothing.
 		}
 	}
 
@@ -541,7 +549,7 @@ class UiView extends JPanel {
 				var primary = kind.equals("primary");
 				var plain = kind.equals("plain");
 				if (primary || plain || kind.equals("outline")) {
-					b.setBackground(primary ? BRAND_ORANGE : INK);
+					bg(b, primary ? BRAND_ORANGE : INK);
 					b.setForeground(primary ? INK : plain ? new Color(0xe0e0e0) : BRAND_ORANGE);
 					if (!plain) b.setFont(BOLD);
 					b.putClientProperty("edge", primary ? null : plain ? RAISED : BRAND_ORANGE);
@@ -574,11 +582,9 @@ class UiView extends JPanel {
 	}
 
 	static void inheritTip(Container parent, String tip) {
-		for (var child : parent.getComponents()) {
-			if (child instanceof JComponent && ((JComponent) child).getToolTipText() == null) {
-				((JComponent) child).setToolTipText(tip);
-				inheritTip((JComponent) child, tip);
-			}
+		for (var child : parent.getComponents()) if (child instanceof JComponent && ((JComponent) child).getToolTipText() == null) {
+			((JComponent) child).setToolTipText(tip);
+			inheritTip((JComponent) child, tip);
 		}
 	}
 
@@ -595,13 +601,8 @@ class UiView extends JPanel {
 	static JPanel surface(JsonObject n, LayoutManager layout, boolean card) {
 		var bg = str(n, "bg");
 		var edge = color(str(n, "edge"), null);
-		var fill = card || "card".equals(bg) ? DARKER_GRAY_COLOR
-			: "raised".equals(bg) ? RAISED : "panel".equals(bg) ? DARK_GRAY_COLOR : teamColor(bg, null);
-		if (fill == null && edge == null && !n.has("on")) {
-			var p = new JPanel(layout);
-			p.setOpaque(false);
-			return p;
-		}
+		var fill = card || "card".equals(bg) ? DARKER_GRAY_COLOR : "raised".equals(bg) ? RAISED : "panel".equals(bg) ? DARK_GRAY_COLOR : teamColor(bg, null);
+		if (fill == null && edge == null && !n.has("on")) return bare(new JPanel(layout));
 		return new Round(layout, card ? num(n, "rad", 6) : 4, fill, edge,
 			"raised".equals(bg) ? RAISED_HOVER : fill == DARKER_GRAY_COLOR ? new Color(0x262626) : null);
 	}
@@ -623,7 +624,7 @@ class UiView extends JPanel {
 	JComponent row(JsonObject n) {
 		var p = surface(n, new BorderLayout(num(n, "gap", 6), 0), false);
 		int pad = num(n, "pad", 0), inset = num(n, "inset", pad);
-		p.setBorder(createEmptyBorder(pad, inset, pad, pad));
+		pad(p, pad, inset, pad, pad);
 		for (var part : new String[][]{{"l", WEST}, {"c", CENTER}, {"r", EAST}}) {
 			var o = obj(n, part[0]);
 			if (o != null) p.add(node(o), part[1]);
@@ -642,8 +643,7 @@ class UiView extends JPanel {
 		var ink = color(str(n, "color"), Color.WHITE);
 		var chip = color(str(n, "chip"), null);
 		var grad = arr(n, "grad");
-		JLabel l = grad != null ? gradient(grad, ink, bool(n, "move"))
-			: chip != null ? new ClipLabel() {
+		JLabel l = grad != null ? gradient(grad, ink, bool(n, "move")) : chip != null ? new ClipLabel() {
 				protected void paintComponent(Graphics g) {
 					var g2 = smooth(g);
 					g2.setColor(chip);
@@ -661,13 +661,10 @@ class UiView extends JPanel {
 		if (spec != null) {
 			l.setIconTextGap(4);
 			if (bool(n, "iconAfter")) l.setHorizontalTextPosition(JLabel.LEADING);
-			if (!draw(l, spec) && !str(spec, "alt").isEmpty()) {
-				// No picture for it: the name has to carry it, or it's an unlabelled number.
-				s = str(spec, "alt") + " " + s;
-			} else if (l instanceof GradientLabel && "star".equals(str(spec, "glyph"))) {
-				// A supporter's star is part of their name: the gradient runs through it.
-				((GradientLabel) l).setTintIcon(true);
-			}
+			// No picture for it: the name has to carry it, or it's an unlabelled number.
+			// A supporter's star is part of their name: the gradient runs through it.
+			if (!draw(l, spec) && !str(spec, "alt").isEmpty()) s = str(spec, "alt") + " " + s;
+			else if (l instanceof GradientLabel && "star".equals(str(spec, "glyph"))) ((GradientLabel) l).setTintIcon(true);
 		}
 		// wrap: true, or the width in pt where the text sits deeper in than a card.
 		int ww = num(n, "wrap", 0), width = ww > 0 ? ww : WRAP_PT;
@@ -690,11 +687,7 @@ class UiView extends JPanel {
 			l.setPreferredSize(d);
 			l.setMaximumSize(d);
 		} else if (w > 0) l.setPreferredSize(new Dimension(w, l.getPreferredSize().height));
-		if (bool(n, "cell")) {
-			l.setBorder(createEmptyBorder(3, 4, 3, 4));
-			l.setOpaque(true);
-			l.setBackground(DARK_GRAY_COLOR);
-		}
+		if (bool(n, "cell")) pad(bg(l, DARK_GRAY_COLOR), 3, 4, 3, 4).setOpaque(true);
 		return l;
 	}
 
@@ -706,11 +699,10 @@ class UiView extends JPanel {
 	}
 
 	JComponent icon(JsonObject n) {
-		var dim = bool(n, "dim");
-		JLabel l = !dim ? new ClipLabel() : new ClipLabel() {
+		JLabel l = !bool(n, "dim") ? new ClipLabel() : new ClipLabel() {
 			protected void paintComponent(Graphics g) {
 				var g2 = (Graphics2D) g.create();
-				g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.25f));
+				g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .25f));
 				super.paintComponent(g2);
 				g2.dispose();
 			}
@@ -732,8 +724,7 @@ class UiView extends JPanel {
 		var b = new JsonObject();
 		b.add("c", n.get("c"));
 		b.addProperty("gap", 6);
-		var body = (JPanel) col(b);
-		body.setBorder(createEmptyBorder(0, 10, 10, 10));
+		var body = pad((JPanel) col(b), 0, 10, 10, 10);
 		var pic = new Icon[1];
 		var g = arr(n, "grad");
 		var two = g != null && g.size() > 1;
@@ -757,12 +748,10 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		if (n.has("src")) {
-			host.image(str(n, "src"), 480, 160, bool(n, "motion"), image -> {
-				pic[0] = image;
-				strip.repaint();
-			});
-		}
+		if (n.has("src")) host.image(str(n, "src"), 480, 160, bool(n, "motion"), image -> {
+			pic[0] = image;
+			strip.repaint();
+		});
 		var card = new JPanel(null) {
 			protected void paintComponent(Graphics gr) {
 				var g2 = smooth(gr);
@@ -791,7 +780,7 @@ class UiView extends JPanel {
 				body.setBounds(0, bannerH - up, getWidth(), getHeight() - bannerH + up);
 			}
 		};
-		card.setOpaque(false);
+		bare(card);
 		card.add(body); // first = painted last, over the strip
 		card.add(strip);
 		return capH(card);
@@ -800,9 +789,8 @@ class UiView extends JPanel {
 	/** A site picture: it takes no room until a valid image has decoded. */
 	JComponent img(JsonObject n) {
 		int w = max(1, min(240, num(n, "w", 64))), h = max(1, min(240, num(n, "h", 40)));
-		var l = new JLabel("", JLabel.CENTER);
-		l.setOpaque(false);
-		l.setBackground(DARKER_GRAY_COLOR);
+		var l = bare(new JLabel("", JLabel.CENTER));
+		bg(l, DARKER_GRAY_COLOR);
 		var empty = new Dimension(0, 0);
 		sizeTo(l, empty);
 		l.setVisible(false);
@@ -943,7 +931,7 @@ class UiView extends JPanel {
 			bar.setLeftLabel("");
 			bar.setRightLabel("");
 			bar.setForeground(fg);
-			bar.setBackground(bg);
+			bg(bar, bg);
 			bar.setPreferredSize(new Dimension(0, h));
 			bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
 			return bar;
@@ -982,7 +970,7 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		bar.setOpaque(false);
+		bare(bar);
 		bar.setPreferredSize(new Dimension(0, h));
 		return capH(bar);
 	}
@@ -1031,16 +1019,13 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		gutter.setOpaque(false);
+		bare(gutter);
 		gutter.setPreferredSize(new Dimension(18, 18));
 		var body = Ui.row(0);
-		body.setBorder(createEmptyBorder(0, 0, line != null ? 8 : 0, 0));
+		pad(body, 0, 0, line != null ? 8 : 0, 0);
 		var c = obj(n, "c");
 		if (c != null) body.add(node(c), CENTER);
-		var p = new Round(new BorderLayout(6, 0), 4, null, null, null);
-		p.add(gutter, WEST);
-		p.add(body, CENTER);
-		return capH(p);
+		return capH(put(new Round(new BorderLayout(6, 0), 4, null, null, null), gutter, WEST, body, CENTER));
 	}
 
 	/**
@@ -1079,17 +1064,14 @@ class UiView extends JPanel {
 			}
 		}));
 		open.accept(first);
-		if (links.size() < bodies.size()) {
-			wrap.add(gap(4));
-			wrap.add(body);
-		}
+		if (links.size() < bodies.size()) addAll(wrap, gap(4), body);
 		return wrap;
 	}
 
 	/** A segmented switch: a dark rounded track, the picked segment filled orange with dark bold text. */
 	static JComponent segments(List<String> labels, String first, Consumer<String> picked) {
 		var strip = new Round(new GridLayout(1, labels.size(), 2, 0), 4, DARKER_GRAY_COLOR, null, null);
-		strip.setBorder(createEmptyBorder(2, 2, 2, 2));
+		pad(strip, 2, 2, 2, 2);
 		var segs = new LinkedHashMap<String, Round>();
 		Consumer<String> paint = name -> segs.forEach((k, seg) -> {
 			var on = k.equals(name);
@@ -1102,7 +1084,7 @@ class UiView extends JPanel {
 		for (var name : labels) {
 			var seg = new Round(new BorderLayout(), 3, BRAND_ORANGE, null, null);
 			var l = new ClipLabel(plainText(name), JLabel.CENTER);
-			l.setBorder(createEmptyBorder(3, 2, 4, 2));
+			pad(l, 3, 2, 4, 2);
 			seg.add(l, CENTER);
 			onClick(seg, () -> {
 				paint.accept(name);
@@ -1116,26 +1098,22 @@ class UiView extends JPanel {
 	}
 
 	JComponent fold(JsonObject n) {
-		var wrap = column();
-		wrap.setOpaque(false);
+		var wrap = bare(column());
 		var head = Ui.row(5);
 		head.add(node(n.getAsJsonObject("head")), CENTER);
 		var chevron = new ClipLabel();
 		head.add(chevron, EAST);
 		var body = node(n.getAsJsonObject("c"));
 		var chev = bool(n, "chev");
-		Runnable paint = () -> chevron.setIcon(chev
-			? new GlyphIcon(body.isVisible() ? CHEVRON_DOWN : CHEVRON_RIGHT, 11, LIGHT_GRAY_COLOR) : null);
+		Runnable paint = () -> chevron.setIcon(chev ? new GlyphIcon(body.isVisible() ? CHEVRON_DOWN : CHEVRON_RIGHT, 11, LIGHT_GRAY_COLOR) : null);
 		body.setVisible(bool(n, "open"));
 		paint.run();
 		clickable(capH(head), () -> {
 			body.setVisible(!body.isVisible());
 			paint.run();
-			wrap.revalidate();
-			wrap.repaint();
+			redraw(wrap);
 		});
-		wrap.add(head);
-		wrap.add(body);
+		addAll(wrap, head, body);
 		return wrap;
 	}
 
@@ -1144,8 +1122,7 @@ class UiView extends JPanel {
 	 * by its {@code k}, else its own text; a {@code q} row shows only while something is typed.
 	 */
 	JComponent filter(JsonObject n) {
-		var wrap = column();
-		wrap.setOpaque(false);
+		var wrap = bare(column());
 		var none = small(str(n, "none"), MUTED);
 		var more = small(str(n, "more"), MUTED);
 		int max = num(n, "max", Integer.MAX_VALUE);
@@ -1153,8 +1130,7 @@ class UiView extends JPanel {
 		String[] query = {""};
 		int[] shown = {0};
 
-		var lists = column();
-		lists.setOpaque(false);
+		var lists = bare(column());
 		for (var e : all(n, "c")) {
 			var list = e.getAsJsonObject();
 			var box = node(list);
@@ -1174,8 +1150,7 @@ class UiView extends JPanel {
 						shown[0]++;
 					}
 				}
-				box.revalidate();
-				box.repaint();
+				redraw(box);
 			});
 			lists.add(box);
 		}
@@ -1183,8 +1158,7 @@ class UiView extends JPanel {
 		var xs = arr(n, "x");
 		var xt = obj(n, "xt");
 		if (xs != null && xt != null) {
-			var box = column();
-			box.setOpaque(false);
+			var box = bare(column());
 			var built = new HashMap<Integer, JComponent>();
 			refills.add(() -> {
 				box.removeAll();
@@ -1195,8 +1169,7 @@ class UiView extends JPanel {
 					box.add(built.computeIfAbsent(i, j -> node(fill(xt, v))));
 					shown[0]++;
 				}
-				box.revalidate();
-				box.repaint();
+				redraw(box);
 			});
 			lists.add(box);
 		}
@@ -1209,27 +1182,23 @@ class UiView extends JPanel {
 		refill.run();
 		if (bool(n, "box")) {
 			var search = new SearchField(str(n, "hint"), "");
-			search.setBackground(DARK_GRAY_COLOR);
+			bg(search, DARK_GRAY_COLOR);
 			onEdit(search, () -> {
 				query[0] = search.getText().trim();
 				refill.run();
-				wrap.revalidate();
-				wrap.repaint();
+				redraw(wrap);
 			});
-			wrap.add(capH(left(search)));
-			wrap.add(gap(6));
+			addAll(wrap, capH(left(search)), gap(6));
 		}
-		wrap.add(none);
-		wrap.add(n.has("h") ? scrollBox(lists, num(n, "h", 300)) : lists);
-		wrap.add(more);
+		addAll(wrap, none, n.has("h") ? scrollBox(lists, num(n, "h", 300)) : lists, more);
 		return wrap;
 	}
 
 	/** {@code view} in a box {@code h} px tall that scrolls inside, with the feed's slim bar. */
 	static JScrollPane scrollBox(JComponent view, int h) {
-		var sp = new JScrollPane(view, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+		var sp = new JScrollPane(view, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 		sp.setBorder(createEmptyBorder());
-		sp.setOpaque(false);
+		bare(sp);
 		sp.getViewport().setOpaque(false);
 		sp.getVerticalScrollBar().setUnitIncrement(16);
 		SlimScrollBarUI.applyTo(sp);
@@ -1275,8 +1244,7 @@ class UiView extends JPanel {
 		inputs.put(name, () -> field.getText().trim());
 		var on = obj(n, "on");
 		if (on != null) {
-			var pause = new Timer(350, e -> fire(on));
-			pause.setRepeats(false);
+			var pause = shot(350, () -> fire(on));
 			onEdit(field, pause::restart);
 			field.addActionListener(e -> {
 				pause.stop();
@@ -1315,16 +1283,15 @@ class UiView extends JPanel {
 
 	/** A live count as the site words it (lib/pluginUi/nodes {@code Live}): of, raw, pct or near. */
 	static String liveText(String fmt, long v, long goal) {
-		var pct = percent(v, goal) + "%";
-		var raw = v + " / " + goal;
-		return "pct".equals(fmt) || "near".equals(fmt) && goal >= 100_000 ? pct : "raw".equals(fmt) || "near".equals(fmt) ? raw : count(v) + " / " + count(goal);
+		return "pct".equals(fmt) || "near".equals(fmt) && goal >= 100_000 ? percent(v, goal) + "%"
+			: "raw".equals(fmt) || "near".equals(fmt) ? v + " / " + goal : count(v) + " / " + count(goal);
 	}
 
 	/** Fetch a load ahead of its click; the host keeps the answer, so the click draws it at once. */
 	void warm(JsonObject on) {
 		if (on == null || !"load".equals(str(on, "a"))) return;
 		var key = str(on, "v") + on.get("args");
-		var now = System.currentTimeMillis();
+		var now = now();
 		var last = warmed.get(key);
 		if (last == null || now - last >= 60_000 /* WARM_EVERY_MS */) {
 			warmed.put(key, now);
@@ -1345,6 +1312,7 @@ class UiView extends JPanel {
 		holder.add(node(open != null && open.isJsonObject() ? open.getAsJsonObject() : n.getAsJsonObject("c")), CENTER);
 		var load = obj(n, "load");
 		if (load != null) {
+			autoLoads.add(id);
 			drawn.remove(id); // a new slot shows its placeholder: whatever answer comes must replace it
 			fetch(id, str(load, "v"), strings(load.get("args")), false);
 		}
@@ -1390,10 +1358,7 @@ class UiView extends JPanel {
 				spinner.setFont(SMALL);
 				darkInput(((JSpinner.DefaultEditor) spinner.getEditor()).getTextField());
 				inputs.put(name, () -> String.valueOf(spinner.getValue()));
-				var row = Ui.row(6);
-				row.add(small(str(n, "label"), MUTED), WEST);
-				row.add(spinner, CENTER);
-				return capH(row);
+				return capH(put(Ui.row(6), small(str(n, "label"), MUTED), WEST, spinner, CENTER));
 			case "text":
 				// A typed answer (a sign-up question). One line; the site caps the length.
 				var box = new JTextField(value);
@@ -1404,7 +1369,7 @@ class UiView extends JPanel {
 			case "check":
 				var check = new JCheckBox(plainText(str(n, "label")), "1".equals(value));
 				check.setFont(SMALL);
-				check.setOpaque(false);
+				bare(check);
 				inputs.put(name, () -> check.isSelected() ? "1" : "");
 				return check;
 			default:
@@ -1420,19 +1385,18 @@ class UiView extends JPanel {
 		var at = utcMillis(str(n, "at"));
 		// A clock that runs out while on screen asks for the page again: what it counted down to (a
 		// start, an end) has changed it. Once, a few seconds on, so the site's own clock has turned too.
-		var armed = new boolean[]{at > System.currentTimeMillis()};
+		var armed = new boolean[]{at > now()};
 		Runnable paint = () -> {
-			var secs = max(0, (at - System.currentTimeMillis()) / 1000);
+			var secs = max(0, (at - now()) / 1000);
 			if (armed[0] && secs == 0) {
 				armed[0] = false;
-				once(3_000 /* DUE_REFRESH_MS */, e -> refresh(true));
+				shot(3_000 /* DUE_REFRESH_MS */, () -> refresh(true)).start();
 			}
 			// Past a day, "4d 4h" — "100:15:48" reads as a clock, not as four days.
-			var clock = secs >= 86400
-				? String.format(Locale.ROOT, "%dd %dh", secs / 86400, secs % 86400 / 3600)
-				: secs >= 3600
-				? String.format(Locale.ROOT, "%d:%02d:%02d", secs / 3600, secs % 3600 / 60, secs % 60)
-				: String.format(Locale.ROOT, "%d:%02d", secs / 60, secs % 60);
+			var h = secs / 3600;
+			// "2d 5h", "5:04:09", or "4:09" under an hour (the hours arg unused).
+			var clock = h >= 24 ? String.format(Locale.ROOT, "%dd %dh", h / 24, h % 24)
+				: String.format(Locale.ROOT, h > 0 ? "%d:%02d:%02d" : "%2$d:%3$02d", h, secs % 3600 / 60, secs % 60);
 			l.setText(plainText(at < 0 ? str(n, "none") : secs == 0 ? str(n, "due") : str(n, "prefix") + clock));
 		};
 		paint.run();
@@ -1452,19 +1416,23 @@ class UiView extends JPanel {
 			}
 
 			void show(MouseEvent e) {
-				if (!e.isPopupTrigger()) return;
-				var menu = new JPopupMenu();
-				for (var el : items) {
-					var item = el.getAsJsonObject();
-					var mi = new JMenuItem(plainText(str(item, "label")));
-					var on = obj(item, "on");
-					if (on != null) mi.addActionListener(ev -> act(on));
-					else mi.setEnabled(false);
-					menu.add(mi);
-				}
-				menu.show(e.getComponent(), e.getX(), e.getY());
+				if (e.isPopupTrigger()) popup(items, UiView.this::act).show(e.getComponent(), e.getX(), e.getY());
 			}
 		});
+	}
+
+	/** A right-click menu of {label, on} rows, each running its {@code on}; a row without one is greyed out. */
+	static JPopupMenu popup(JsonArray items, Consumer<JsonObject> run) {
+		var menu = new JPopupMenu();
+		for (var el : items) {
+			var item = el.getAsJsonObject();
+			var mi = new JMenuItem(plainText(str(item, "label")));
+			var on = obj(item, "on");
+			if (on != null) mi.addActionListener(ev -> run.accept(on));
+			else mi.setEnabled(false);
+			menu.add(mi);
+		}
+		return menu;
 	}
 
 	/**
@@ -1483,19 +1451,19 @@ class UiView extends JPanel {
 
 			public void mouseReleased(MouseEvent e) {
 				pressing = false;
-				pressedAt = System.currentTimeMillis();
+				pressedAt = now();
 			}
 
 			public void mouseEntered(MouseEvent e) {
 				c.setOpaque(true);
-				c.setBackground(hover);
+				bg(c, hover);
 				c.repaint();
 			}
 
 			public void mouseExited(MouseEvent e) {
 				if (c.getMousePosition(true) == null) { // into a child is still inside
 					c.setOpaque(opaque);
-					c.setBackground(base);
+					bg(c, base);
 					c.repaint();
 				}
 			}
@@ -1566,11 +1534,8 @@ class UiView extends JPanel {
 		var sb = new StringBuilder(str(n, "s")).append(' ').append(str(n, "alt"));
 		for (var e : n.entrySet()) {
 			var v = e.getValue();
-			if (v.isJsonObject()) {
-				sb.append(' ').append(words(v.getAsJsonObject()));
-			} else if (v.isJsonArray()) {
-				for (var x : v.getAsJsonArray()) if (x.isJsonObject()) sb.append(' ').append(words(x.getAsJsonObject()));
-			}
+			if (v.isJsonObject()) sb.append(' ').append(words(v.getAsJsonObject()));
+			else if (v.isJsonArray()) for (var x : v.getAsJsonArray()) if (x.isJsonObject()) sb.append(' ').append(words(x.getAsJsonObject()));
 		}
 		return sb.toString();
 	}
@@ -1648,8 +1613,7 @@ class UiView extends JPanel {
 			if (e.equals(k) || fold(s.getName()).equals(k) || e.equals("the" + k)) return s;
 			// RuneLite says more than we do (barrows ↔ BARROWS_CHESTS) or less (…ExpertMode ↔ …_EXPERT);
 			// longest match wins, so the expert raid doesn't settle for the plain one.
-			var fits = e.startsWith(k) || (e.length() >= 6 && k.startsWith(e));
-			if (fits && e.length() > bestLen) {
+			if ((e.startsWith(k) || e.length() >= 6 && k.startsWith(e)) && e.length() > bestLen) {
 				best = s;
 				bestLen = e.length();
 			}
@@ -1675,11 +1639,9 @@ class UiView extends JPanel {
 		}
 		if (skills != null) {
 			var lower = name.toLowerCase(Locale.ROOT);
-			for (var s : Skill.values()) {
-				if (lower.contains(s.getName().toLowerCase(Locale.ROOT))) {
-					l.setIcon(new ImageIcon(skills.getSkillImage(s, true)));
-					return true;
-				}
+			for (var s : Skill.values()) if (lower.contains(s.getName().toLowerCase(Locale.ROOT))) {
+				l.setIcon(new ImageIcon(skills.getSkillImage(s, true)));
+				return true;
 			}
 		}
 		return false;

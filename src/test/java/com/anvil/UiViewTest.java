@@ -541,6 +541,46 @@ public class UiViewTest
 		assertTrue(texts(v).contains("Step 2 of 6"));
 	}
 
+	/**
+	 * The board page (lib/pluginUi boardRowsUi): slot {@code tile} holds the list and every tile's
+	 * detail as panes; a detail fetches its proofs into a slot of its own when it is drawn.
+	 */
+	private static final String BOARD = "{\"t\":\"slot\",\"id\":\"tile\",\"c\":{\"t\":\"text\",\"s\":\"Get 25 coins\",\"on\":{\"a\":\"pane\",\"into\":\"tile\",\"pane\":\"t:1\"}},\"panes\":{"
+		+ "\"p0\":{\"t\":\"text\",\"s\":\"Get 25 coins\",\"on\":{\"a\":\"pane\",\"into\":\"tile\",\"pane\":\"t:1\"}},"
+		+ "\"t:1\":{\"t\":\"col\",\"c\":[{\"t\":\"text\",\"s\":\"Back to tiles\",\"on\":{\"a\":\"pane\",\"into\":\"tile\",\"pane\":\"p0\"}},{\"t\":\"text\",\"s\":\"%s\"},"
+		+ "{\"t\":\"slot\",\"id\":\"proofs\",\"c\":{\"t\":\"col\",\"c\":[]},\"load\":{\"a\":\"load\",\"v\":\"proofs\",\"args\":{\"tile\":\"1\"}}}]}}}";
+
+	@Test
+	public void refreshOnAnOpenTileAsksForThePageNotOnlyItsProofs() throws Exception
+	{
+		FakeHost host = new FakeHost();
+		UiView v = new UiView(host, null, null, null);
+		v.show("board", Collections.singletonMap("event", "7"), null);
+		host.pending.get(0).accept(view(String.format(BOARD, "15 of 25")));
+		click(v, "Get 25 coins");
+		assertEquals("proofs{tile=1}", host.loads.get(1));
+		host.pending.get(1).accept(view("{\"t\":\"text\",\"s\":\"No proofs\"}"));
+		// The team's count moved (the push, or this account's own credit): the board moved.
+		v.refresh();
+		assertTrue("the page holding the open tile's count asks again", host.loads.contains("board{event=7}") && host.loads.lastIndexOf("board{event=7}") > 1);
+		host.pending.get(host.loads.lastIndexOf("board{event=7}")).accept(view(String.format(BOARD, "21 of 25")));
+		settle();
+		assertTrue("the reader stays on the tile, its count the new one", texts(v).contains("21 of 25"));
+		assertTrue(texts(v).contains("Back to tiles"));
+	}
+
+	@Test
+	public void refreshKeepsASlotTheReaderLoadedEvenWithAnOpenPane() throws Exception
+	{
+		FakeHost host = new FakeHost();
+		UiView v = new UiView(host, null, null, null);
+		v.render(view("{\"t\":\"col\",\"c\":[" + String.format(BOARD, "15 of 25") + ",{\"t\":\"slot\",\"id\":\"more\",\"c\":{\"t\":\"text\",\"s\":\"Show more\",\"on\":{\"a\":\"load\",\"v\":\"more\",\"args\":{},\"into\":\"more\"}}}]}"));
+		click(v, "Show more");
+		v.refresh();
+		assertEquals("a slot the reader loaded asks again, nothing else", Arrays.asList("more{}", "more{}"), host.loads);
+	}
+
+
 	@Test
 	public void boardToBoardThenBackKeepsTheBackRowThroughRefreshes() throws Exception
 	{

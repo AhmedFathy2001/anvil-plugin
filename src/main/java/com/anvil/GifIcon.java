@@ -64,16 +64,22 @@ class GifIcon implements Icon {
 		if (c != null && frames.length > 1) {
 			hosts.put(c, Boolean.TRUE);
 			if (LIVE.add(this) && !TICK.isRunning()) {
-				lastTick = System.currentTimeMillis();
+				lastTick = AnvilPlugin.now();
 				TICK.start();
 			}
 		}
 		g.drawImage(frames[shown], x, y, null);
 	}
 
+	/** EDT, plugin stopping: no frames tick for pictures nothing will show (a repaint starts it again). */
+	static void stopAll() {
+		LIVE.clear();
+		TICK.stop();
+	}
+
 	/** EDT: advance every icon some showing label holds, while the client window is in front. */
 	static void tick() {
-		var now = System.currentTimeMillis();
+		var now = AnvilPlugin.now();
 		// Clamped, so a stalled EDT or a long idle never fast-forwards: playback resumes where it was.
 		var dt = Math.max(0, Math.min(100, now - lastTick));
 		lastTick = now;
@@ -88,14 +94,11 @@ class GifIcon implements Icon {
 				it.remove();
 				continue;
 			}
-			if (active && icon.anyShowing()) icon.advance(dt);
+			if (active && icon.hosts.keySet().stream().anyMatch(Component::isShowing)) icon.advance(dt);
 		}
 	}
 
-	boolean anyShowing() {
-		for (var c : hosts.keySet()) if (c.isShowing()) return true;
-		return false;
-	}
+
 
 	void advance(long dt) {
 		playedMs = (playedMs + dt) % total;
@@ -122,7 +125,7 @@ class GifIcon implements Icon {
 	 */
 	static Icon decode(byte[] bytes, int w, int h) {
 		if (bytes == null || bytes.length < 10 || bytes[0] != 'G' || bytes[1] != 'I' || bytes[2] != 'F') return null;
-		int lw = (bytes[6] & 0xff) | (bytes[7] & 0xff) << 8, lh = (bytes[8] & 0xff) | (bytes[9] & 0xff) << 8;
+		int lw = bytes[6] & 0xff | (bytes[7] & 0xff) << 8, lh = bytes[8] & 0xff | (bytes[9] & 0xff) << 8;
 		if (lw <= 0 || lh <= 0 || lw > w || lh > h) return null;
 		try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
 			var readers = in == null ? null : ImageIO.getImageReaders(in);

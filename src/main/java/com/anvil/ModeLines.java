@@ -17,12 +17,10 @@ class ModeLines {
 
 	/** Keep one line if it looks like an announcement. True when kept. */
 	synchronized boolean offer(String raw, long nowMs) {
-		if (raw == null || raw.isEmpty() || raw.length() > 400
-			|| (!raw.contains("<col=") && !raw.toLowerCase(Locale.ROOT).startsWith("congratulations"))) {
-			return false;
-		}
 		// The game prints some lines on two channels; one copy is enough.
-		if (raw.equals(last) || pending.size() >= MAX_BATCH) return false;
+		if (raw == null || raw.isEmpty() || raw.length() > 400
+			|| !raw.contains("<col=") && !raw.toLowerCase(Locale.ROOT).startsWith("congratulations")
+			|| raw.equals(last) || pending.size() >= MAX_BATCH) return false;
 		last = raw;
 		if (pending.isEmpty()) firstAt = nowMs;
 		pending.add(raw);

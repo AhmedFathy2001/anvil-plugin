@@ -1,6 +1,7 @@
 package com.anvil;
 
 import java.util.*;
+import java.util.regex.*;
 
 /**
  * One way to fold an OSRS name into a comparison key — the SAME way the site does it.
@@ -33,9 +34,9 @@ import java.util.*;
  * lower-cases 'I' to 'ı', so "IRON MIKE" would fold to something the server has never seen and that
  * player would silently stop matching their own roster row.</p>
  */
-public class Rsn {
+class Rsn {
 	/** Whitespace-or-underscore runs. U+00A0 is named explicitly — Java's {@code \s} omits it. */
-	static final java.util.regex.Pattern FOLD = java.util.regex.Pattern.compile("[\\s\\u00a0_]+");
+	static final Pattern FOLD = Pattern.compile("[\\s\\u00a0_]+");
 
 	/**
 	 * The comparison key for a name, or "" when there is no name.
@@ -48,8 +49,7 @@ public class Rsn {
 	static String normalize(String rsn) {
 		if (rsn == null) return "";
 		// U+00A0 → space BEFORE trimming, so a name padded with them trims like it does on the server.
-		var plain = rsn.replace('\u00A0', ' ').trim().toLowerCase(Locale.ROOT);
-		return FOLD.matcher(plain).replaceAll(" ").trim();
+		return FOLD.matcher(rsn.replace('\u00A0', ' ').trim().toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
 	}
 
 	/** Do these two names denote the same account? Empty never matches, including empty itself. */

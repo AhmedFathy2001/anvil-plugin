@@ -2,7 +2,7 @@ package com.anvil;
 
 import java.util.*;
 
-public class PluginConfigResponse {
+class PluginConfigResponse {
 	/** When this config was asked for (client clock): what it says about completions is as of then. Not on the wire. */
 	transient long asOf;
 	/**
@@ -143,6 +143,8 @@ public class PluginConfigResponse {
 
 	/** Set while this character is in a running Boss Rush: its kills are reported with no board live. */
 	Boolean rush;
+	/** A tracked tile judges ToA invocations: read the party's Invocations tab, and nudge in the lobby when it hasn't been. */
+	Boolean toaInvos;
 
 	boolean rushLive() {
 		return Boolean.TRUE.equals(rush);
@@ -318,7 +320,7 @@ public class PluginConfigResponse {
 
 	/** What this person's posts do, resolved by the site (lib/notifyPrefs): their /settings choices AND the clan's channels. */
 	static class Me {
-		boolean drops, pets, deaths, pvp, clog, levels, levelsClan, diaries;
+		boolean drops, pets, deaths, pvp, clog, levels, levelsClan, diaries, clips, clipsPerWindow;
 		/** Screenshot gates: the site judges the post itself. */
 		long dropMin, keyMin;
 		/**

@@ -4,6 +4,7 @@ import lombok.*;
 import java.util.*;
 import net.runelite.api.*;
 import net.runelite.api.gameval.*;
+import static net.runelite.api.gameval.VarbitID.*;
 
 /**
  * Quest points, combat-achievement points and tier, and achievement diaries — the account progress
@@ -28,18 +29,18 @@ class AccountProgress {
 	 * four tiers reading as unknown.
 	 */
 	static final int[][] DIARY_VARBITS = {
-		{VarbitID.ARDOUGNE_DIARY_EASY_COMPLETE, VarbitID.ARDOUGNE_DIARY_MEDIUM_COMPLETE, VarbitID.ARDOUGNE_DIARY_HARD_COMPLETE, VarbitID.ARDOUGNE_DIARY_ELITE_COMPLETE},
-		{VarbitID.DESERT_DIARY_EASY_COMPLETE, VarbitID.DESERT_DIARY_MEDIUM_COMPLETE, VarbitID.DESERT_DIARY_HARD_COMPLETE, VarbitID.DESERT_DIARY_ELITE_COMPLETE},
-		{VarbitID.FALADOR_DIARY_EASY_COMPLETE, VarbitID.FALADOR_DIARY_MEDIUM_COMPLETE, VarbitID.FALADOR_DIARY_HARD_COMPLETE, VarbitID.FALADOR_DIARY_ELITE_COMPLETE},
-		{VarbitID.FREMENNIK_DIARY_EASY_COMPLETE, VarbitID.FREMENNIK_DIARY_MEDIUM_COMPLETE, VarbitID.FREMENNIK_DIARY_HARD_COMPLETE, VarbitID.FREMENNIK_DIARY_ELITE_COMPLETE},
-		{VarbitID.KANDARIN_DIARY_EASY_COMPLETE, VarbitID.KANDARIN_DIARY_MEDIUM_COMPLETE, VarbitID.KANDARIN_DIARY_HARD_COMPLETE, VarbitID.KANDARIN_DIARY_ELITE_COMPLETE},
-		{VarbitID.KOUREND_DIARY_EASY_COMPLETE, VarbitID.KOUREND_DIARY_MEDIUM_COMPLETE, VarbitID.KOUREND_DIARY_HARD_COMPLETE, VarbitID.KOUREND_DIARY_ELITE_COMPLETE},
-		{VarbitID.LUMBRIDGE_DIARY_EASY_COMPLETE, VarbitID.LUMBRIDGE_DIARY_MEDIUM_COMPLETE, VarbitID.LUMBRIDGE_DIARY_HARD_COMPLETE, VarbitID.LUMBRIDGE_DIARY_ELITE_COMPLETE},
-		{VarbitID.MORYTANIA_DIARY_EASY_COMPLETE, VarbitID.MORYTANIA_DIARY_MEDIUM_COMPLETE, VarbitID.MORYTANIA_DIARY_HARD_COMPLETE, VarbitID.MORYTANIA_DIARY_ELITE_COMPLETE},
-		{VarbitID.VARROCK_DIARY_EASY_COMPLETE, VarbitID.VARROCK_DIARY_MEDIUM_COMPLETE, VarbitID.VARROCK_DIARY_HARD_COMPLETE, VarbitID.VARROCK_DIARY_ELITE_COMPLETE},
-		{VarbitID.WESTERN_DIARY_EASY_COMPLETE, VarbitID.WESTERN_DIARY_MEDIUM_COMPLETE, VarbitID.WESTERN_DIARY_HARD_COMPLETE, VarbitID.WESTERN_DIARY_ELITE_COMPLETE},
-		{VarbitID.WILDERNESS_DIARY_EASY_COMPLETE, VarbitID.WILDERNESS_DIARY_MEDIUM_COMPLETE, VarbitID.WILDERNESS_DIARY_HARD_COMPLETE, VarbitID.WILDERNESS_DIARY_ELITE_COMPLETE},
-		{VarbitID.ATJUN_EASY_DONE, VarbitID.ATJUN_MED_DONE, VarbitID.ATJUN_HARD_DONE, VarbitID.KARAMJA_DIARY_ELITE_COMPLETE},
+		{ARDOUGNE_DIARY_EASY_COMPLETE, ARDOUGNE_DIARY_MEDIUM_COMPLETE, ARDOUGNE_DIARY_HARD_COMPLETE, ARDOUGNE_DIARY_ELITE_COMPLETE},
+		{DESERT_DIARY_EASY_COMPLETE, DESERT_DIARY_MEDIUM_COMPLETE, DESERT_DIARY_HARD_COMPLETE, DESERT_DIARY_ELITE_COMPLETE},
+		{FALADOR_DIARY_EASY_COMPLETE, FALADOR_DIARY_MEDIUM_COMPLETE, FALADOR_DIARY_HARD_COMPLETE, FALADOR_DIARY_ELITE_COMPLETE},
+		{FREMENNIK_DIARY_EASY_COMPLETE, FREMENNIK_DIARY_MEDIUM_COMPLETE, FREMENNIK_DIARY_HARD_COMPLETE, FREMENNIK_DIARY_ELITE_COMPLETE},
+		{KANDARIN_DIARY_EASY_COMPLETE, KANDARIN_DIARY_MEDIUM_COMPLETE, KANDARIN_DIARY_HARD_COMPLETE, KANDARIN_DIARY_ELITE_COMPLETE},
+		{KOUREND_DIARY_EASY_COMPLETE, KOUREND_DIARY_MEDIUM_COMPLETE, KOUREND_DIARY_HARD_COMPLETE, KOUREND_DIARY_ELITE_COMPLETE},
+		{LUMBRIDGE_DIARY_EASY_COMPLETE, LUMBRIDGE_DIARY_MEDIUM_COMPLETE, LUMBRIDGE_DIARY_HARD_COMPLETE, LUMBRIDGE_DIARY_ELITE_COMPLETE},
+		{MORYTANIA_DIARY_EASY_COMPLETE, MORYTANIA_DIARY_MEDIUM_COMPLETE, MORYTANIA_DIARY_HARD_COMPLETE, MORYTANIA_DIARY_ELITE_COMPLETE},
+		{VARROCK_DIARY_EASY_COMPLETE, VARROCK_DIARY_MEDIUM_COMPLETE, VARROCK_DIARY_HARD_COMPLETE, VARROCK_DIARY_ELITE_COMPLETE},
+		{WESTERN_DIARY_EASY_COMPLETE, WESTERN_DIARY_MEDIUM_COMPLETE, WESTERN_DIARY_HARD_COMPLETE, WESTERN_DIARY_ELITE_COMPLETE},
+		{WILDERNESS_DIARY_EASY_COMPLETE, WILDERNESS_DIARY_MEDIUM_COMPLETE, WILDERNESS_DIARY_HARD_COMPLETE, WILDERNESS_DIARY_ELITE_COMPLETE},
+		{ATJUN_EASY_DONE, ATJUN_MED_DONE, ATJUN_HARD_DONE, KARAMJA_DIARY_ELITE_COMPLETE},
 	};
 
 	static final String[] DIARY_KEYS = {"diaryEasy", "diaryMedium", "diaryHard", "diaryElite"};
@@ -48,11 +49,7 @@ class AccountProgress {
 	 * The key each region's tier mask is stored under, in the same order as {@link #DIARY_VARBITS}.
 	 * Matches DIARY_REGIONS on the site.
 	 */
-	static final String[] DIARY_REGION_KEYS = {
-		"diaryArdougne", "diaryDesert", "diaryFalador", "diaryFremennik", "diaryKandarin",
-		"diaryKourend", "diaryLumbridge", "diaryMorytania", "diaryVarrock", "diaryWestern",
-		"diaryWilderness", "diaryKaramja",
-	};
+	static final String[] DIARY_REGION_KEYS = "Ardougne Desert Falador Fremennik Kandarin Kourend Lumbridge Morytania Varrock Western Wilderness Karamja".split(" ");
 
 	/**
 	 * Sample everything, right now. Client thread only.
@@ -66,25 +63,20 @@ class AccountProgress {
 		var out = new LinkedHashMap<String, Integer>();
 		if (client == null) return out;
 
-		int questPoints = client.getVarpValue(VarPlayerID.QP);
-		int caPoints = client.getVarbitValue(VarbitID.CA_POINTS);
+		int questPoints = client.getVarpValue(VarPlayerID.QP), caPoints = client.getVarbitValue(CA_POINTS);
 
 		// Everything zero is what an unpopulated client looks like, not what an account looks like:
 		// even a fresh account has quest points from the tutorial's first quest soon enough, and a
 		// real one never has all of these at zero at once.
 		// Regions complete at each tier (easy, medium, hard, elite), counted off each region's mask.
-		int[] masks = new int[DIARY_VARBITS.length];
-		int[] diaries = new int[DIARY_KEYS.length];
+		int[] masks = new int[DIARY_VARBITS.length],
+			diaries = new int[DIARY_KEYS.length];
 		int diaryTotal = 0;
 		// One region's four tiers, as a mask: easy 1, medium 2, hard 4, elite 8 — the site's numbering.
-		for (int region = 0; region < masks.length; region++) {
-			for (int tier = 0; tier < diaries.length; tier++) {
-				if (client.getVarbitValue(DIARY_VARBITS[region][tier]) > 0) {
-					masks[region] |= 1 << tier;
-					diaries[tier]++;
-					diaryTotal++;
-				}
-			}
+		for (int region = 0; region < masks.length; region++) for (int tier = 0; tier < diaries.length; tier++) if (client.getVarbitValue(DIARY_VARBITS[region][tier]) > 0) {
+			masks[region] |= 1 << tier;
+			diaries[tier]++;
+			diaryTotal++;
 		}
 		if (questPoints <= 0 && caPoints <= 0 && diaryTotal <= 0) return out;
 
@@ -110,7 +102,7 @@ class AccountProgress {
 		out.put("caTiers", caTiers);
 		for (int tier = 0; tier < DIARY_KEYS.length; tier++) out.put(DIARY_KEYS[tier], diaries[tier]);
 		// Per region as well as per tier: the counts say how many, these say which.
-		for (int region = 0; region < masks.length; region++) out.put(DIARY_REGION_KEYS[region], masks[region]);
+		for (int region = 0; region < masks.length; region++) out.put("diary" + DIARY_REGION_KEYS[region], masks[region]);
 		// Says the mask above includes the lower three tiers. Its own key: an older site drops it and
 		// keeps treating them as unknown, a current one trusts them (site memberProgress).
 		out.put("diaryKaramjaFull", 1);
@@ -119,7 +111,7 @@ class AccountProgress {
 		// client can't report an ironman as regular. The site maps it and keeps the latest value —
 		// unlike the rest of this map it can go down (de-ironing, a hardcore death). Sent top-level,
 		// not as a progress row: see BingoApiClient.submitProgress.
-		out.put(ACCOUNT_TYPE_KEY, client.getVarbitValue(VarbitID.IRONMAN));
+		out.put(ACCOUNT_TYPE_KEY, client.getVarbitValue(IRONMAN));
 		return out;
 	}
 

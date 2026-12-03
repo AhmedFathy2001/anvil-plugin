@@ -34,8 +34,7 @@ import java.util.regex.*;
  *                activity-name fallback matches tiles like "gwenith glide" / "tempor tantrum".
  */
 class TimedClearParser {
-	static final Pattern SPACES = Pattern.compile("\\s+");
-	static final Pattern TRAILING_NON_LETTERS = Pattern.compile("[^a-z]+$");
+	static final Pattern SPACES = Pattern.compile("\\s+"), TRAILING_NON_LETTERS = Pattern.compile("[^a-z]+$");
 
 	// A duration keyword followed (within a few non-digits) by an [h:]mm:ss token. Fractional
 	// ".ff" tails are intentionally left out of the capture group. Minutes go to three digits:
@@ -112,9 +111,7 @@ class TimedClearParser {
 	 */
 	static boolean clearBelongsElsewhere(Iterable<String> nearbyLines, String activity) {
 		if (norm(activity).contains("tzhaar-ket-rak")) return false;
-		for (var line : nearbyLines) {
-			if (line != null && line.toLowerCase(Locale.ROOT).contains("your completion count for tzhaar-ket-rak" /* KET_RAK_CLEAR */)) return true;
-		}
+		for (var line : nearbyLines) if (line != null && line.toLowerCase(Locale.ROOT).contains("your completion count for tzhaar-ket-rak" /* KET_RAK_CLEAR */)) return true;
 		return false;
 	}
 
@@ -137,8 +134,7 @@ class TimedClearParser {
 	// each with its own PB) — so a rank tile must match the EXACT rank the game reports, never a time
 	// cap (a Shark run is not just a slow Marlin run). The completion line names both:
 	//   "You have completed the Gwenith Glide and achieved the Marlin rank."
-	static final String[] TRIAL_COURSES = { "tempor tantrum", "jubbly jive", "gwenith glide" };
-	static final String[] TRIAL_RANKS = { "swordfish", "shark", "marlin" };
+	static final String[] TRIAL_COURSES = { "tempor tantrum", "jubbly jive", "gwenith glide" }, TRIAL_RANKS = { "swordfish", "shark", "marlin" };
 	// → chat-patterns.json "timed.trial_completion" (ChatPatterns).
 
 	/** {course, rank} from a Barracuda Trials completion line, or null if this line isn't one. */
@@ -156,11 +152,9 @@ class TimedClearParser {
 	static String[] trialTileTarget(String activity) {
 		var a = norm(activity);
 		if (a.isEmpty()) return null;
-		for (String r : TRIAL_RANKS) {
-			if (a.endsWith(" " + r)) {
-				var course = TRAILING_NON_LETTERS.matcher(a.substring(0, a.length() - r.length())).replaceFirst("");
-				for (var c : TRIAL_COURSES) if (course.endsWith(c)) return new String[]{ c, r };
-			}
+		for (String r : TRIAL_RANKS) if (a.endsWith(" " + r)) {
+			var course = TRAILING_NON_LETTERS.matcher(a.substring(0, a.length() - r.length())).replaceFirst("");
+			for (var c : TRIAL_COURSES) if (course.endsWith(c)) return new String[]{ c, r };
 		}
 		return null;
 	}

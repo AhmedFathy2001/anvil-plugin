@@ -82,9 +82,7 @@ class ActivityStats {
 	 * Passing -1 (RuneLite's "not a varbit"/"not a varp") never matches.
 	 */
 	static boolean isTrigger(int varbitId, int varpId) {
-		for (var s : SOURCES.values()) {
-			if (s.kind == Kind.VARBIT ? s.id == varbitId : s.id == varpId) return true;
-		}
+		for (var s : SOURCES.values()) if (s.kind == Kind.VARBIT ? s.id == varbitId : s.id == varpId) return true;
 		return false;
 	}
 
@@ -107,9 +105,7 @@ class ActivityStats {
 			if (CLUES_ALL.equals(k)) {
 				// The clue tiers (the "clues…" sources, in hiscores order) summed.
 				value = 0;
-				for (var e : SOURCES.entrySet()) {
-					if (e.getKey().startsWith("clues")) value += Math.max(0, varbit.applyAsInt(e.getValue().id));
-				}
+				for (var e : SOURCES.entrySet()) if (e.getKey().startsWith("clues")) value += Math.max(0, varbit.applyAsInt(e.getValue().id));
 			} else {
 				var s = SOURCES.get(k);
 				if (s == null) continue; // a rank-based or unreadable key — the hiscores sweep still covers it
@@ -126,8 +122,7 @@ class ActivityStats {
 	 * 0 when the log is unread or the count exceeds its own maximum.
 	 */
 	static int clogSlots(IntUnaryOperator varp) {
-		int obtained = varp.applyAsInt(VarPlayerID.COLLECTION_COUNT);
-		int total = varp.applyAsInt(VarPlayerID.COLLECTION_COUNT_MAX);
+		int obtained = varp.applyAsInt(VarPlayerID.COLLECTION_COUNT), total = varp.applyAsInt(VarPlayerID.COLLECTION_COUNT_MAX);
 		return obtained > 0 && total > 0 && obtained <= total ? obtained : 0;
 	}
 

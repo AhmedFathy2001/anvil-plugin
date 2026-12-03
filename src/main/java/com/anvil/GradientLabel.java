@@ -23,20 +23,15 @@ class GradientLabel extends JLabel {
 	static final Set<GradientLabel> MOVING = Collections.newSetFromMap(new WeakHashMap<>());
 	/** The player's "Animated names" setting: off, a moving gradient holds still. */
 	@Setter static volatile boolean animate = true;
-	static final Timer TICK = new Timer(40, e -> { if (animate && clientActive()) MOVING.forEach(l -> { if (l.isShowing()) l.repaint(); }); });
-
 	/**
 	 * Whether the client window is in front. WINDOW focus on purpose: RuneLite's FocusChanged follows
 	 * the game canvas, so clicking the side panel would pause the panel's own gradients. Behind
 	 * another app or minimised, moving names hold still to spare weak PCs; the phase stays on the
-	 * wall clock, so on refocus they pick up where they'd be with no reset.
+	 * wall clock, so on refocus they pick up where they'd be with no reset. A field read, asked several
+	 * times a frame from the client thread: kept by window events.
 	 */
-	static boolean clientActive() {
-		// A field read, asked several times a frame from the client thread: kept by window events.
-		return active;
-	}
-
 	static volatile boolean active = true;
+	static final Timer TICK = new Timer(40, e -> { if (animate && active) MOVING.forEach(l -> { if (l.isShowing()) l.repaint(); }); });
 	static Window watched;
 	/** Follows the client window coming to the front and going behind (listening only, no input). */
 	static final WindowAdapter FRONT = new WindowAdapter() {
@@ -59,8 +54,7 @@ class GradientLabel extends JLabel {
 	}
 
 	/** Played animation time: starts at the wall clock (clients begin in step) and runs only while in front. */
-	static long playedMs = System.currentTimeMillis();
-	static long lastWallMs = playedMs;
+	static long playedMs = System.currentTimeMillis(), lastWallMs = playedMs;
 
 	/**
 	 * Shared phase clock for Swing labels and game widgets (EDT and client thread). It never resets on
@@ -69,7 +63,7 @@ class GradientLabel extends JLabel {
 	 */
 	static synchronized long animationTimeMillis() {
 		if (!animate) return 0;
-		var now = System.currentTimeMillis();
+		var now = AnvilPlugin.now();
 		var dt = now - lastWallMs;
 		lastWallMs = now;
 		// Clamped: a long gap between frames (a stall, a hidden panel) never fast-forwards.
@@ -82,8 +76,7 @@ class GradientLabel extends JLabel {
 	boolean moving;
 
 	// The label as Swing draws it, plus a same-size buffer each frame is composed in.
-	BufferedImage base;
-	BufferedImage frame;
+	BufferedImage base, frame;
 	/** The supporter star takes the gradient too; any other icon keeps its colours. */
 	boolean tintIcon;
 	/** What the gradient fills: the text, or the text and the star. */
@@ -91,8 +84,8 @@ class GradientLabel extends JLabel {
 	String baseKey;
 
 	/** Paint the icon with the gradient too (the supporter star), not only the text. */
-	void setTintIcon(boolean tintIcon) {
-		this.tintIcon = tintIcon;
+	void setTintIcon(boolean on) {
+		tintIcon = on;
 		baseKey = null;
 		repaint();
 	}
@@ -182,8 +175,7 @@ class GradientLabel extends JLabel {
 		var textR = new Rectangle();
 		var iconR = new Rectangle();
 		SwingUtilities.layoutCompoundLabel(this, getFontMetrics(getFont()), getText(), getIcon(),
-			getVerticalAlignment(), getHorizontalAlignment(), getVerticalTextPosition(), getHorizontalTextPosition(),
-			view, iconR, textR, getIconTextGap());
+			getVerticalAlignment(), getHorizontalAlignment(), getVerticalTextPosition(), getHorizontalTextPosition(), view, iconR, textR, getIconTextGap());
 		fillR.setBounds(tintIcon && getIcon() != null && !iconR.isEmpty() ? textR.union(iconR) : textR);
 	}
 }

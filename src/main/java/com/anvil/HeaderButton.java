@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static net.runelite.api.gameval.SpriteID.V2StoneButtonOut.*;
 import lombok.*;
 import java.util.function.*;
 
@@ -39,29 +40,23 @@ import net.runelite.api.widgets.*;
  */
 @RequiredArgsConstructor
 class HeaderButton {
-	/** Matches the native header buttons: small, and tall enough to hit comfortably. */
-	static final int WIDTH = 71;
-	/** The dimensions the nine-slice sprites are cut at. Stretching a corner is what looks wrong. */
-	static final int CORNER = 9;
-	static final int EDGE = 4;
+	/**
+	 * WIDTH matches the native header buttons: small, and tall enough to hit comfortably.
+	 * CORNER/EDGE: the dimensions the nine-slice sprites are cut at. Stretching a corner is what looks wrong.
+	 * PARTS: the frame's nine pieces, then the text (TEXT) on top.
+	 */
+	static final int WIDTH = 71, CORNER = 9, EDGE = 4, PARTS = 10, TEXT = 9, TEXT_IDLE = 0xd6d6d6;
 
 	/** The stone button as it sits: raised, on the light backing. */
 	static final int[] SPRITES_IDLE = {
-		SpriteID.TRADEBACKING, V2StoneButtonOut.A_TOP_LEFT, V2StoneButtonOut.A_TOP_RIGHT, V2StoneButtonOut.A_BOTTOM_LEFT, V2StoneButtonOut.A_BOTTOM_RIGHT,
-		V2StoneButtonOut.A_MAP_EDGE_LEFT, V2StoneButtonOut.A_MAP_EDGE_TOP, V2StoneButtonOut.A_MAP_EDGE_RIGHT, V2StoneButtonOut.A_MAP_EDGE_BOTTOM
-	};
+		SpriteID.TRADEBACKING, A_TOP_LEFT, A_TOP_RIGHT, A_BOTTOM_LEFT, A_BOTTOM_RIGHT, A_MAP_EDGE_LEFT, A_MAP_EDGE_TOP, A_MAP_EDGE_RIGHT, A_MAP_EDGE_BOTTOM };
 
 	/** The same button pressed in, on the dark backing — the game's own hover state for it. */
 	static final int[] SPRITES_HOVERED = {
 		SpriteID.TRADEBACKING_DARK, V2StoneButtonIn.A_TOP_LEFT, V2StoneButtonIn.A_TOP_RIGHT, V2StoneButtonIn.A_BOTTOM_LEFT, V2StoneButtonIn.A_BOTTOM_RIGHT,
-		V2StoneButtonIn.A_LEFT, V2StoneButtonIn.A_TOP, V2StoneButtonIn.A_RIGHT, V2StoneButtonIn.A_BOTTOM
-	};
+		V2StoneButtonIn.A_LEFT, V2StoneButtonIn.A_TOP, V2StoneButtonIn.A_RIGHT, V2StoneButtonIn.A_BOTTOM };
 
-	/** The frame's nine pieces, then the text on top. */
-	static final int PARTS = 10;
-	static final int TEXT = 9;
 
-	static final int TEXT_IDLE = 0xd6d6d6;
 
 	/**
 	 * The menu TARGET. The game builds an entry as "&lt;action&gt; &lt;name&gt;", which is why the
@@ -70,28 +65,27 @@ class HeaderButton {
 	static final String NAME = "Anvil";
 
 	final Client client;
-	/** The container to draw in — the one the neighbouring buttons use, so we share its space. */
-	final int parentId;
-	/** A native control in that bar, read for the row's height and vertical anchoring. */
-	final int anchorId;
-	/** Distance from the bar's right edge to our left edge, in the slot left of our neighbours. */
-	final int rightOffset;
-	/** Where to sit when the slot nearer the close button is empty. Equal to rightOffset when the
-	 *  caller has no nearer slot to fall back to (the clan window, where we are already first). */
-	final int nearOffset;
-	final String label;
-	/** The verb alone; the game appends {@link #NAME} to it. */
-	final String action;
+	/**
+	 * parentId: the container to draw in — the one the neighbouring buttons use, so we share its space.
+	 * anchorId: a native control in that bar, read for the row's height and vertical anchoring.
+	 * rightOffset: distance from the bar's right edge to our left edge, in the slot left of our neighbours.
+	 * nearOffset: where to sit when the slot nearer the close button is empty. Equal to rightOffset when the
+	 * caller has no nearer slot to fall back to (the clan window, where we are already first).
+	 * action: the verb alone; the game appends {@link #NAME} to it.
+	 */
+	final int parentId, anchorId, rightOffset, nearOffset;
+	final String label, action;
 	/** Whether syncing is possible right now — no site or no token means no button. */
 	final BooleanSupplier enabled;
 	final Runnable onClick;
 
 	/** The window frame whose centred title we must not sit on; 0 when the bar has none to mind. */
 	int frameId;
-	/** The title would run under the button, so it is not drawn: the caller offers the action elsewhere. */
-	boolean tucked;
-	/** The last real reading of whether the title reaches us, and whether the latest look got one. */
-	boolean covered = true, unsure;
+	/**
+	 * tucked: the title would run under the button, so it is not drawn: the caller offers the action elsewhere.
+	 * covered/unsure: the last real reading of whether the title reaches us, and whether the latest look got one.
+	 */
+	boolean tucked, covered = true, unsure;
 	/** Clear space kept between the title's last letter and our edge. */
 	static final int GAP = 1;
 
@@ -100,8 +94,7 @@ class HeaderButton {
 	/** The slot those parts were drawn in, so a change of neighbours can be noticed and acted on. */
 	int drawnAt = Integer.MIN_VALUE;
 
-	HeaderButton(Client client, int parentId, int anchorId, int rightOffset, String label, String action,
-			BooleanSupplier enabled, Runnable onClick) {
+	HeaderButton(Client client, int parentId, int anchorId, int rightOffset, String label, String action, BooleanSupplier enabled, Runnable onClick) {
 		this(client, parentId, anchorId, rightOffset, rightOffset, label, action, enabled, onClick);
 	}
 
@@ -134,7 +127,7 @@ class HeaderButton {
 			hideParts();
 		}
 
-		int h = anchor.getOriginalHeight() > 0 ? anchor.getOriginalHeight() : 20 /* FALLBACK_HEIGHT */, y = anchor.getOriginalY(), yMode = anchor.getYPositionMode(), span = WIDTH - (CORNER * 2), c = CORNER, r = x + WIDTH - c, b = y + h - c;
+		int h = anchor.getOriginalHeight() > 0 ? anchor.getOriginalHeight() : 20 /* FALLBACK_HEIGHT */, y = anchor.getOriginalY(), yMode = anchor.getYPositionMode(), span = WIDTH - CORNER * 2, c = CORNER, r = x + WIDTH - c, b = y + h - c;
 		var made = new Widget[PARTS];
 
 		// Background first so every edge draws over it, then the corners, then the edges between.
@@ -146,14 +139,7 @@ class HeaderButton {
 		// The text covers the whole button, so it is what the mouse actually meets: one layer owns
 		// the click, the hover and the label, and the nine underneath are decoration.
 		var text = child(parent, WidgetType.TEXT, x, y, WIDTH, h, yMode);
-		text.setText(label);
-		text.setTextColor(TEXT_IDLE);
-		text.setFontId(FontID.PLAIN_11);
-		text.setTextShadowed(true);
-		text.setXTextAlignment(WidgetTextAlignment.CENTER);
-		text.setYTextAlignment(WidgetTextAlignment.CENTER);
-		text.setHasListener(true);
-		text.setAction(0, action);
+		text.setText(label).setTextColor(TEXT_IDLE).setFontId(FontID.PLAIN_11).setTextShadowed(true).setXTextAlignment(WidgetTextAlignment.CENTER).setYTextAlignment(WidgetTextAlignment.CENTER).setHasListener(true).setAction(0, action);
 		text.setOnOpListener((JavaScriptCallback) e -> onClick.run());
 		text.setOnMouseOverListener((JavaScriptCallback) e -> paint(made, SPRITES_HOVERED, 0xffffff /* TEXT_HOVERED */));
 		text.setOnMouseLeaveListener((JavaScriptCallback) e -> paint(made, SPRITES_IDLE, TEXT_IDLE));
@@ -209,8 +195,8 @@ class HeaderButton {
 		if (nearOffset >= rightOffset) return rightOffset;
 		var children = parent.getDynamicChildren();
 		if (children != null) for (var child : children) {
-			if (child == null || NAME.equals(child.getName())) continue; // ours, from a previous render we are about to replace
-			if (child.getXPositionMode() != WidgetPositionMode.ABSOLUTE_RIGHT) continue;
+			// A null or named-Anvil child is ours, from a previous render we are about to replace.
+			if (child == null || NAME.equals(child.getName()) || child.getXPositionMode() != WidgetPositionMode.ABSOLUTE_RIGHT) continue;
 			int childX = child.getOriginalX();
 			if (childX >= nearOffset && childX < rightOffset) return rightOffset; // somebody is in the near slot; take the one beyond it
 		}
@@ -219,23 +205,14 @@ class HeaderButton {
 
 	/** One piece of the frame, by its index into the sprite sets. */
 	Widget piece(Widget parent, int index, int x, int y, int w, int h, int yMode) {
-		var piece = child(parent, WidgetType.GRAPHIC, x, y, w, h, yMode);
-		piece.setSpriteId(SPRITES_IDLE[index]);
+		var piece = child(parent, WidgetType.GRAPHIC, x, y, w, h, yMode).setSpriteId(SPRITES_IDLE[index]);
 		piece.revalidate();
 		return piece;
 	}
 
 	/** One of our widgets, named as ours and placed from the parent's right edge. */
 	static Widget child(Widget parent, int type, int x, int y, int w, int h, int yMode) {
-		var c = parent.createChild(-1, type);
-		c.setName(NAME);
-		c.setXPositionMode(WidgetPositionMode.ABSOLUTE_RIGHT);
-		c.setYPositionMode(yMode);
-		c.setOriginalX(x);
-		c.setOriginalY(y);
-		c.setOriginalWidth(w);
-		c.setOriginalHeight(h);
-		return c;
+		return parent.createChild(-1, type).setName(NAME).setXPositionMode(WidgetPositionMode.ABSOLUTE_RIGHT).setYPositionMode(yMode).setOriginalX(x).setOriginalY(y).setOriginalWidth(w).setOriginalHeight(h);
 	}
 
 	/**

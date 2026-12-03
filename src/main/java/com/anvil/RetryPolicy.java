@@ -27,7 +27,6 @@ class RetryPolicy {
 		var base = firstMs;
 		for (int i = 1; i < failures && base < capMs; i++) base *= 2;
 		base = min(base, capMs);
-		var j = max(0, min(1, jitter));
-		return min(capMs, round(base * (0.8 + 0.4 * j)));
+		return min(capMs, round(base * (0.8 + 0.4 * max(0, min(1, jitter)))));
 	}
 }

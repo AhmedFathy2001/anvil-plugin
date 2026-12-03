@@ -28,14 +28,28 @@ class RuleEngine {
 		/** Source key ("pp:" for pickpocketing) -> item ids rare enough to maybe post: screenshot and let the site judge. */
 		Map<String, Set<Integer>> rare = new HashMap<>();
 		/** Every drop tile is done: item gains stop counting (the site's rule). */
-		boolean blackout;
+		boolean blackout,
+		/** A tile judges the fight: kill and clear facts carry the encounter (Encounter). */
+			enc;
+		/** Food, potion and spec limits, checked as they happen to say a run broke one (the site still judges). */
+		List<Limit> lim = new ArrayList<>();
+		/** The drinks that heal, by the start of their name. */
+		List<String> heal = new ArrayList<>();
+	}
+
+	/** One tile's limits: {@code src} the fight (an NPC name, a run's name, "raid:toa"); {@code dl} a run's depth, past which nothing fails it. */
+	static class Limit {
+		int t, mf, md, dl, mh, pn;
+		String label, po;
+		List<String> src, sp, rn, ra;
+		List<Integer> sx;
+		boolean f, p, s, hl, nd;
 	}
 
 	static class Rule {
 		int t;
 		String label;
-		long have;
-		long of;
+		long have, of;
 		List<String> src;
 	}
 
@@ -48,8 +62,8 @@ class RuleEngine {
 
 	static class KillRule extends Rule {
 		String unit;
-		boolean quiet;
-		boolean coop;
+		/** {@code st}: kills in a row, broken by leaving the boss. */
+		boolean quiet, coop, st;
 	}
 
 	static class ValueRule extends Rule {
@@ -70,16 +84,14 @@ class RuleEngine {
 	 */
 	static class EventRule extends Rule {
 		String on;
-		Set<String> keys;
+		Set<String> keys,
 		/** Keys that never hit, even through a wildcard (a combat task the tile already counts). */
-		Set<String> no;
+			no;
 		/** The event's value must be at most this (null = no cap) and at least {@code min}. */
 		Long max;
 		long min;
-		int party;
-		int lvl;
-		boolean team;
-		boolean coop;
+		int party, lvl;
+		boolean team, coop;
 		Set<Integer> need;
 		String say;
 		/** Judged on the site only: never counted or said here (raid tiles: {@link #raid}). */
@@ -99,16 +111,19 @@ class RuleEngine {
 	static class Out {
 		List<String> say = new ArrayList<>();
 		List<JsonObject> facts = new ArrayList<>();
-		boolean shot;
-		boolean coop;
+		boolean shot, coop,
 		/** A gain was held for its tile's batch: flushGains sends it. */
-		boolean held;
+			held,
 		/** A stat tile reached its goal: the stat push goes now. */
-		boolean done;
+			done;
 		/** Tile id → its local count after this event, for the panel's optimistic rows. */
-		Map<Integer, Long> raised = new HashMap<>();
+		Map<Integer, Long> raised = new HashMap<>(),
+		/** Gain tile id → units credited now, relayed live to teammates. */
+			gains = new HashMap<>();
 		/** Drop tiles this event moved, as they stood, for the in-game "tile progress" popup. */
 		List<Rule> toasts = new ArrayList<>();
+		/** A kill in a row: the boss, watched until the player leaves it, and the tile's name. */
+		String streak, streakLabel;
 		/** Item hunt popups: the banner's three lines. */
 		List<String[]> banners = new ArrayList<>();
 		/** The hunt targets behind them, by item id: each gets its screenshot (the hunt shot in AnvilPlugin.emit). */
@@ -118,6 +133,12 @@ class RuleEngine {
 
 	volatile Table table;
 	Map<Integer, Long> seenItems = new HashMap<>();
+	/** An award credited off its kill line: the loot event that brings the same item later is that one (a fire cape). */
+	Map<Integer, Long> heldItems = new HashMap<>();
+
+	synchronized void hold(int itemId, long until) {
+		heldItems.put(itemId, until);
+	}
 	Map<String, TreeSet<Long>> xpMinutes = new HashMap<>();
 	/** Gains held per tile until the batch goes or the tile completes. */
 	Map<Integer, Long> held = new HashMap<>();
@@ -171,9 +192,13 @@ class RuleEngine {
 		var out = new Out();
 		var t = table;
 		if (t == null) return out;
-		Map<KillRule, Integer> byRule = new IdentityHashMap<>();
-		for (var e : moved.entrySet()) {
-			for (var r : t.kills.getOrDefault(e.getKey().toLowerCase(Locale.ROOT), List.of())) byRule.merge(r, e.getValue(), Math::max);
+		var byRule = new IdentityHashMap<KillRule, Integer>();
+		for (var e : moved.entrySet()) for (var r : t.kills.getOrDefault(e.getKey().toLowerCase(Locale.ROOT), List.of())) {
+			byRule.merge(r, e.getValue(), Math::max);
+			if (r.st && r.have < r.of) {
+				out.streak = e.getKey();
+				out.streakLabel = r.label;
+			}
 		}
 		var any = false;
 		for (var e : byRule.entrySet()) {
@@ -203,8 +228,7 @@ class RuleEngine {
 			unverified.forEach(u::add);
 			f.add("unv", u);
 		}
-		if (inferred != null) f.addProperty("inf", inferred);
-		out.facts.add(f);
+		out.facts.add(put(f, "inf", inferred));
 		return out;
 	}
 
@@ -216,7 +240,7 @@ class RuleEngine {
 		var sent = new JsonArray();
 		Set<DropRule> said = Collections.newSetFromMap(new IdentityHashMap<>());
 		for (int[] it : items) {
-			var rules = t.drops.get(String.valueOf(it[0]));
+			var rules = t.drops.get("" + it[0]);
 			if (rules == null) continue;
 			// Marked seen only once a rule takes it (below), and never by a new log slot's "clog" line: that
 			// line counts one of the item ahead of the kill's own loot, which must still land (the fang a
@@ -224,11 +248,13 @@ class RuleEngine {
 			var clog = "clog".equals(kind);
 			var last = seenItems.get(it[0]);
 			if (!clog && last != null && now - last < 3_000 /* DEDUP_MS */) continue;
+			var held = heldItems.get(it[0]);
+			if (!clog && held != null && now < held) continue;
 			var any = false;
 			Boolean huntOk = null;
 			for (var r : rules) {
 				// The rule's sources (or not PvP, when it names none) and its npcs, when it names any.
-				if ((!empty(r.src) ? !r.src.contains(kind) : "pvp".equals(kind)) || !empty(r.npcs) && !DropSource.sourceMatches(r.npcs, source) || (r.simple && r.have >= r.of)) continue;
+				if ((!empty(r.src) ? !r.src.contains(kind) : "pvp".equals(kind)) || !empty(r.npcs) && !DropSource.sourceMatches(r.npcs, source) || r.simple && r.have >= r.of) continue;
 				if (r.hunt != null) {
 					// A pet or a new log slot reports the same item again a moment later: one popup for it.
 					if (huntOk == null) huntOk = huntFresh(it[0], now);
@@ -255,9 +281,7 @@ class RuleEngine {
 		out.shot = true;
 		var f = fact("loot", source, kind);
 		f.add("items", sent);
-		if (party != null) f.addProperty("party", party);
-		if (inferred != null) f.addProperty("inf", inferred);
-		out.facts.add(put(f, kv));
+		out.facts.add(put(put(f, "party", party, "inf", inferred), kv));
 		return out;
 	}
 
@@ -292,7 +316,7 @@ class RuleEngine {
 	synchronized Out hunted(int itemId, long now) {
 		var out = new Out();
 		var t = table;
-		var rules = t == null ? null : t.drops.get(String.valueOf(itemId));
+		var rules = t == null ? null : t.drops.get("" + itemId);
 		if (rules == null || !huntFresh(itemId, now)) return out;
 		for (var r : rules) if (r.hunt != null) hunt(out, t, r, itemId);
 		return out;
@@ -345,7 +369,7 @@ class RuleEngine {
 			if (r.site || !on.equals(r.on) || r.of > 0 && max(r.have, floor.applyAsLong(r.t)) >= r.of || !hit.test(r) || claim != null && !claim.test(r.t)) continue;
 			var why = r.max != null && value > r.max ? "max" : value < r.min ? "min" : r.party > 0 && party != r.party ? "party" : r.team && teamWhy != null ? "team" : null;
 			if (why == null) out.add(r);
-			else if (t.say.containsKey(on + "." + why)) no.add(fill(t, on + "." + why, r, "{x}", x, "{seen}", String.valueOf(party), "{party}", String.valueOf(r.party), "{why}", teamWhy));
+			else if (t.say.containsKey(on + "." + why)) no.add(fill(t, on + "." + why, r, "{x}", x, "{seen}", "" + party, "{party}", "" + r.party, "{why}", teamWhy));
 		}
 		return out;
 	}
@@ -368,6 +392,7 @@ class RuleEngine {
 		var key = r.say != null ? r.say : r.on;
 		if (t.say.containsKey(key) && !(gain && held.containsKey(r.t))) o.say.add(fill(t, key, r, "{x}", x));
 		if (gain) {
+			o.gains.merge(r.t, n, Long::sum);
 			n = held.merge(r.t, n, Long::sum);
 			if (r.have < r.of) {
 				o.held = true;
@@ -390,9 +415,15 @@ class RuleEngine {
 
 	/** Every held gain, as count-only facts (the batch timer, logout, hop). */
 	synchronized Out flushGains() {
+		var o = peekGains();
+		held.clear();
+		return o;
+	}
+
+	/** The held gains as flushGains would send them, still held. */
+	synchronized Out peekGains() {
 		var o = new Out();
 		held.forEach((t, n) -> o.facts.add(tile(t, n)));
-		held.clear();
 		return o;
 	}
 
@@ -423,10 +454,7 @@ class RuleEngine {
 
 	/** A `tile` fact: the tile, the amount, and extras in pairs (a null value is left out). */
 	static JsonObject tile(int id, long n, Object... kv) {
-		var f = fact("tile");
-		f.addProperty("t", id);
-		f.addProperty("n", n);
-		return put(f, kv);
+		return put(put(fact("tile"), "t", id, "n", n), kv);
 	}
 
 	static JsonObject put(JsonObject f, Object... kv) {
@@ -487,20 +515,16 @@ class RuleEngine {
 		var lines = new ArrayList<String>();
 		var t = table;
 		if (t == null || reply == null) return lines;
-		if (reply.has("credits")) {
-			for (var el : reply.getAsJsonArray("credits")) {
-				var c = el.getAsJsonObject();
-				// A refused credit's count isn't the tile's: the next config's table says what is.
-				if (c.has("ok") && !c.get("ok").getAsBoolean()) continue;
-				int id = c.get("t").getAsInt();
-				var have = c.get("have").getAsLong();
-				var of = c.get("of").getAsLong();
-				for (var r : all(t)) {
-					if (r.t == id && r.of > 0) {
-						r.have = have;
-						r.of = of;
-					}
-				}
+		if (reply.has("credits")) for (var el : reply.getAsJsonArray("credits")) {
+			var c = el.getAsJsonObject();
+			// A refused credit's count isn't the tile's: the next config's table says what is.
+			if (c.has("ok") && !c.get("ok").getAsBoolean()) continue;
+			int id = c.get("t").getAsInt();
+			var have = c.get("have").getAsLong();
+			var of = c.get("of").getAsLong();
+			for (var r : all(t)) if (r.t == id && r.of > 0) {
+				r.have = have;
+				r.of = of;
 			}
 		}
 		if (reply.has("notes")) reply.getAsJsonArray("notes").forEach(n -> lines.add(n.getAsString()));
@@ -546,16 +570,12 @@ class RuleEngine {
 
 	static boolean valueSourceOk(List<String> sources, String source, String kind) {
 		if (empty(sources)) return true;
-		for (var s : sources) {
-			if (s != null && (s.equalsIgnoreCase("PvP") ? "pvp".equals(kind) : s.equalsIgnoreCase(source))) return true;
-		}
+		for (var s : sources) if (s != null && (s.equalsIgnoreCase("PvP") ? "pvp".equals(kind) : s.equalsIgnoreCase(source))) return true;
 		return false;
 	}
 
 	static JsonObject fact(String k) {
-		var f = new JsonObject();
-		f.addProperty("k", k);
-		return f;
+		return put(new JsonObject(), "k", k);
 	}
 
 	static JsonObject fact(String k, String source, String kind) {
@@ -571,7 +591,7 @@ class RuleEngine {
 		s = s.replace("{label}", r.label == null ? "" : r.label)
 			.replace("{have}", String.format(Locale.ROOT, f, r.have))
 			.replace("{of}", String.format(Locale.ROOT, f, r.of))
-			.replace("{pct}", String.valueOf(r.of > 0 ? r.have * 100 / r.of : 0));
+			.replace("{pct}", "" + (r.of > 0 ? r.have * 100 / r.of : 0));
 		for (int i = 0; i + 1 < extra.length; i += 2) s = s.replace(extra[i], extra[i + 1] == null ? "" : extra[i + 1]);
 		return s;
 	}
@@ -583,7 +603,7 @@ class RuleEngine {
 
 	/** {@code maxBoards}: past this many boards one kind becomes a single "… on N boards" line. */
 	static List<String> fold(List<String> lines, int maxBoards) {
-		Map<String, Map<String, List<String>>> by = new LinkedHashMap<>();
+		var by = new LinkedHashMap<String, Map<String, List<String>>>();
 		for (var s : lines) {
 			int c = s.indexOf(": "), b = s.lastIndexOf(" \u00b7 ");
 			by.computeIfAbsent(c < 0 ? s : s.substring(0, c), k -> new LinkedHashMap<>())

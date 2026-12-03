@@ -59,8 +59,7 @@ class ChatFlairSync {
 			// A dev client can retain a valid version number with an empty/corrupt disk snapshot. The
 			// version endpoint then quite correctly says "current", but none of that client's names ever
 			// recover. An empty current generation is cheap and safe to verify from the CDN-cached full list.
-			var wrongSize = s.n != null && s.n >= 0 && flair.size() != s.n;
-			if (s.v > 0 && (flair.isEmpty() || wrongSize) && flair.adopt(source.full(s.v))) changed.run();
+			if (s.v > 0 && (flair.isEmpty() || s.n != null && s.n >= 0 && flair.size() != s.n) && flair.adopt(source.full(s.v))) changed.run();
 			return;
 		}
 		var moved = false;

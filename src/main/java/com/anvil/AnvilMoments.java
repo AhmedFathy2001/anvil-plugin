@@ -47,12 +47,10 @@ class AnvilMoments {
 		final String itemName;
 		final int quantity;
 		final Long valueGp;
-		final String source;
-		final String sourceKind;
+		final String source, sourceKind;
 		final Integer kc;
 		/** 'ca' only: the task the completion line named, and the tier it claimed. */
-		final String taskName;
-		final String tier;
+		final String taskName, tier;
 		final long at;
 		final String key;
 		/** Deaths and drops: the raid we stood inside ("cox" | "tob" | "toa", or "-entry"), however we died. */
@@ -177,9 +175,7 @@ class AnvilMoments {
 	synchronized void restore(List<Moment> saved, long now, long maxAgeMs) {
 		if (saved == null) return;
 		var merged = new LinkedHashMap<String, Moment>();
-		for (var m : saved) {
-			if (m != null && m.key != null && !m.key.isEmpty() && m.kind != null && now - m.at <= maxAgeMs) merged.put(m.key, m);
-		}
+		for (var m : saved) if (m != null && m.key != null && !m.key.isEmpty() && m.kind != null && now - m.at <= maxAgeMs) merged.put(m.key, m);
 		merged.putAll(pending);
 		pending.clear();
 		pending.putAll(merged);

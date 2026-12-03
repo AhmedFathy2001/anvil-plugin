@@ -20,8 +20,14 @@ import javax.swing.*;
  */
 @RequiredArgsConstructor
 class GlyphIcon implements Icon {
+	/** The single-stroke shapes carry their polyline (fractions of the size, x/y pairs). */
 	enum Shape {
-		CHEVRON_LEFT, CHEVRON_RIGHT, CHEVRON_DOWN, EXTERNAL, CHECK, CLOSE, ELLIPSIS, GEAR, STAR, UP, DOWN, QUILL, QUILL_STAR, LOCK, UNLOCK
+		CHEVRON_LEFT(.62, .22, .34, .5, .62, .78), CHEVRON_RIGHT(.38, .22, .66, .5, .38, .78), CHEVRON_DOWN(.22, .38, .5, .66, .78, .38), EXTERNAL,
+		CHECK(.2, .52, .42, .74, .8, .28), CLOSE, ELLIPSIS, GEAR, STAR, UP, DOWN, QUILL, QUILL_STAR, LOCK, UNLOCK;
+		final double[] xy;
+		Shape(double... xy) {
+			this.xy = xy;
+		}
 	}
 
 	final Shape shape;
@@ -44,7 +50,7 @@ class GlyphIcon implements Icon {
 	public void paintIcon(Component c, Graphics graphics, int x, int y) {
 		var g = Ui.smooth(graphics);
 		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-		var ink = color != null ? color : (c != null ? c.getForeground() : Color.WHITE);
+		var ink = color != null ? color : c != null ? c.getForeground() : Color.WHITE;
 		if (c != null && !c.isEnabled()) ink = ink.darker();
 		g.setColor(ink);
 		float s = size;
@@ -52,52 +58,40 @@ class GlyphIcon implements Icon {
 		g.translate(x, y);
 		var p = new Path2D.Float();
 		switch (shape) {
-			case CHEVRON_LEFT:
-				g.draw(stroke(p, s, 0.62, 0.22, 0.34, 0.5, 0.62, 0.78));
-				break;
-			case CHEVRON_RIGHT:
-				g.draw(stroke(p, s, 0.38, 0.22, 0.66, 0.5, 0.38, 0.78));
-				break;
-			case CHEVRON_DOWN:
-				g.draw(stroke(p, s, 0.22, 0.38, 0.5, 0.66, 0.78, 0.38));
-				break;
 			case EXTERNAL:
-				stroke(p, s, 0.28, 0.72, 0.72, 0.28);
-				g.draw(stroke(p, s, 0.4, 0.28, 0.72, 0.28, 0.72, 0.6));
-				break;
-			case CHECK:
-				g.draw(stroke(p, s, 0.2, 0.52, 0.42, 0.74, 0.8, 0.28));
+				stroke(p, s, .28, .72, .72, .28);
+				g.draw(stroke(p, s, .4, .28, .72, .28, .72, .6));
 				break;
 			case CLOSE:
-				stroke(p, s, 0.28, 0.28, 0.72, 0.72);
-				g.draw(stroke(p, s, 0.72, 0.28, 0.28, 0.72));
+				stroke(p, s, .28, .28, .72, .72);
+				g.draw(stroke(p, s, .72, .28, .28, .72));
 				break;
 			case ELLIPSIS:
 				var d = max(2f, s / 6f);
 				for (int i = 0; i < 3; i++) {
-					var cx = s * (0.25f + 0.25f * i);
-					g.fill(new Ellipse2D.Float(cx - d / 2, s * 0.5f - d / 2, d, d));
+					var cx = s * (.25f + .25f * i);
+					g.fill(new Ellipse2D.Float(cx - d / 2, s * .5f - d / 2, d, d));
 				}
 				break;
 			case GEAR:
 				// A ring with eight short teeth — the settings mark everyone reads without a label.
 				var cx = s / 2f;
-				var r = s * 0.24f;
+				var r = s * .24f;
 				g.draw(new Ellipse2D.Float(cx - r, cx - r, r * 2, r * 2));
 				for (int i = 0; i < 8; i++) {
 					var a = PI / 4 * i;
-					p.moveTo(cx + cos(a) * s * 0.33, cx + sin(a) * s * 0.33);
-					p.lineTo(cx + cos(a) * s * 0.44, cx + sin(a) * s * 0.44);
+					p.moveTo(cx + cos(a) * s * .33, cx + sin(a) * s * .33);
+					p.lineTo(cx + cos(a) * s * .44, cx + sin(a) * s * .44);
 				}
 				g.draw(p);
 				break;
 			case STAR:
 				// Filled five points: an Anvil Supporter, beside their name.
-				g.fill(star(p, s, 1));
+				g.fill(star(p, s));
 				break;
 			case QUILL_STAR:
 				// A Supporter writer: the gold star with a dark quill across it.
-				g.fill(star(new Path2D.Float(), s, 1));
+				g.fill(star(new Path2D.Float(), s));
 				g.setColor(new Color(0x7a4f12));
 			case QUILL:
 				// A writer's rank: a feather leaning right, its colour the rank's.
@@ -122,20 +116,22 @@ class GlyphIcon implements Icon {
 			case DOWN:
 				// A filled triangle: a rank moving up or down since the start of the day.
 				var up = shape == Shape.UP;
-				g.fill(stroke(p, s, 0.12, up ? 0.78 : 0.22, 0.5, up ? 0.22 : 0.78, 0.88, up ? 0.78 : 0.22));
+				g.fill(stroke(p, s, .12, up ? .78 : .22, .5, up ? .22 : .78, .88, up ? .78 : .22));
 				break;
+			default:
+				g.draw(stroke(p, s, shape.xy));
 		}
 
 		g.dispose();
 	}
 
 	/** A five-point star {@code k} of the icon's size, centred. */
-	static Path2D star(Path2D p, float s, double k) {
+	static Path2D star(Path2D p, float s) {
 		for (int i = 0; i < 10; i++) {
 			var ang = -PI / 2 + PI / 5 * i;
-			var rad = s * k * (i % 2 == 0 ? 0.5 : 0.21);
+			var rad = s * (i % 2 == 0 ? .5 : .21);
 			var px = s / 2.0 + cos(ang) * rad;
-			var py = s * (0.5 + 0.03 * k) + sin(ang) * rad;
+			var py = s * .53 + sin(ang) * rad;
 			if (i == 0) p.moveTo(px, py);
 			else p.lineTo(px, py);
 		}

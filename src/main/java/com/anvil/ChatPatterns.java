@@ -28,14 +28,10 @@ class ChatPatterns {
 	}
 
 	static class Entry {
-		String key;
-		String description;
-		List<String> types;
-		String input;
-		String match;
-		String regex;
-		List<String> groups;
-		List<String> flags;
+		String key,
+		// The catalog's "description" and "types" are for people reading it; nothing here reads them.
+			input, match, regex;
+		List<String> groups, flags;
 		/** Cheap substring the DEFAULT line always carries — checked before the regex runs. */
 		String hint;
 		List<Sample> samples;
@@ -48,10 +44,9 @@ class ChatPatterns {
 
 	/** One site override. A null regex means "use the default". */
 	static class SiteOverride {
-		String key;
-		String regex;
+		String key, regex,
 		/** Optional literal the new wording always carries — the pre-filter for this override. */
-		String hint;
+			hint;
 	}
 
 	/** Body of GET /api/plugin/chat-patterns. */
@@ -70,14 +65,10 @@ class ChatPatterns {
 	static volatile Map<String, Entry> entries = emptyMap();
 	static volatile Map<String, Pattern> defaults = emptyMap();
 	/** The accepted overrides and their hints, swapped as ONE object so a reader never pairs mismatched halves. */
+	@RequiredArgsConstructor
 	static class Live {
 		final Map<String, Pattern> patterns;
 		final Map<String, String> hints;
-
-		Live(Map<String, Pattern> patterns, Map<String, String> hints) {
-			this.patterns = unmodifiableMap(patterns);
-			this.hints = unmodifiableMap(hints);
-		}
 	}
 
 	static volatile Live live = new Live(new HashMap<>(), new HashMap<>());
@@ -148,7 +139,7 @@ class ChatPatterns {
 		var hints = new HashMap<>(l.hints);
 		hints.remove(key);
 		live = new Live(next, hints);
-		log.warn("Chat pattern {} too slow; default this session", key);
+		log.warn("Chat pattern {} too slow, dropped", key);
 	}
 
 	/**
@@ -173,20 +164,18 @@ class ChatPatterns {
 		var next = new HashMap<String, Pattern>();
 		var hints = new HashMap<String, String>();
 		var rejected = new ArrayList<String>();
-		if (list != null) {
-			for (var o : list) {
-				if (o == null || o.key == null || o.regex == null) continue;
-				var e = entries.get(o.key);
-				if (e == null) {
-					rejected.add(o.key + ": unknown key");
-					continue;
-				}
-				try {
-					next.put(o.key, vet(e, o.regex));
-					if (o.hint != null && !o.hint.isEmpty()) hints.put(o.key, o.hint);
-				} catch (IllegalArgumentException ex) {
-					rejected.add(o.key + ": " + ex.getMessage());
-				}
+		if (list != null) for (var o : list) {
+			if (o == null || o.key == null || o.regex == null) continue;
+			var e = entries.get(o.key);
+			if (e == null) {
+				rejected.add(o.key + ": unknown key");
+				continue;
+			}
+			try {
+				next.put(o.key, vet(e, o.regex));
+				if (o.hint != null && !o.hint.isEmpty()) hints.put(o.key, o.hint);
+			} catch (IllegalArgumentException ex) {
+				rejected.add(o.key + ": " + ex.getMessage());
 			}
 		}
 		live = new Live(next, hints);
@@ -207,21 +196,19 @@ class ChatPatterns {
 			throw new IllegalArgumentException("does not compile: " + ex.getDescription());
 		}
 		var m = probe.matcher("");
-		if (!m.matches()) throw new IllegalArgumentException("does not compile cleanly");
+		if (!m.matches()) throw new IllegalArgumentException("doesn't compile");
 		for (var g : e.groups) {
 			try {
 				m.group(g);
 			} catch (IllegalArgumentException ex) {
-				throw new IllegalArgumentException("missing named group (?<" + g + ">…)");
+				throw new IllegalArgumentException("no group " + g);
 			}
 		}
 		// Stress inputs: every sample, each also four times over, then 500 a's and 500 spaces and a "!".
 		var inputs = new ArrayList<String>();
-		if (e.samples != null) {
-			for (var s : e.samples) {
-				inputs.add(s.line);
-				inputs.add(s.line.repeat(4));
-			}
+		if (e.samples != null) for (var s : e.samples) {
+			inputs.add(s.line);
+			inputs.add(s.line.repeat(4));
 		}
 		inputs.add("a".repeat(MAX_LENGTH));
 		inputs.add(" ".repeat(MAX_LENGTH) + "!");
@@ -229,7 +216,7 @@ class ChatPatterns {
 			try {
 				p.matcher(new Budgeted(input, 2_000_000L /* STEP_BUDGET */)).find();
 			} catch (BudgetExceeded ex) {
-				throw new IllegalArgumentException("too slow (catastrophic backtracking)");
+				throw new IllegalArgumentException("too slow");
 			}
 		}
 		return p;
@@ -237,11 +224,9 @@ class ChatPatterns {
 
 	static int flagsOf(Entry e) {
 		int f = 0;
-		if (e.flags != null) {
-			for (var s : e.flags) {
-				if ("CASE_INSENSITIVE".equals(s)) f |= Pattern.CASE_INSENSITIVE;
-				else if ("DOTALL".equals(s)) f |= Pattern.DOTALL;
-			}
+		if (e.flags != null) for (var s : e.flags) {
+			if ("CASE_INSENSITIVE".equals(s)) f |= Pattern.CASE_INSENSITIVE;
+			else if ("DOTALL".equals(s)) f |= Pattern.DOTALL;
 		}
 		return f;
 	}

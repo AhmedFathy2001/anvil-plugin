@@ -18,11 +18,7 @@ class ChatPalette {
 		DONE, NEAR, DROP, FEED, WARN, INFO;
 
 		static Tone of(String s) {
-			if (s != null) {
-				for (var t : values()) {
-					if (t.name().equalsIgnoreCase(s)) return t;
-				}
-			}
+			for (var t : values()) if (t.name().equalsIgnoreCase(s)) return t; // a null s matches none
 			return INFO;
 		}
 	}
@@ -53,11 +49,9 @@ class ChatPalette {
 	static ChatPalette from(String palette, Map<String, String> colors) {
 		if ("plain".equals(palette)) return new ChatPalette(null, false);
 		var m = new EnumMap<>(ANVIL.colors);
-		if (colors != null) {
-			for (var e : colors.entrySet()) {
-				var v = nameColor(e.getValue());
-				if (v != null) m.put(Tone.of(e.getKey()), v);
-			}
+		if (colors != null) for (var e : colors.entrySet()) {
+			var v = nameColor(e.getValue());
+			if (v != null) m.put(Tone.of(e.getKey()), v);
 		}
 		return new ChatPalette(m, "custom".equals(palette));
 	}
@@ -123,8 +117,7 @@ class ChatPalette {
 		if (rgb.size() < 2 || safeName == null || safeName.isEmpty()) return null;
 		int n = safeName.codePointCount(0, safeName.length());
 		var out = new StringBuilder(safeName.length() * 20);
-		int last = -1;
-		int i = 0;
+		int last = -1, i = 0;
 		for (int off = 0; off < safeName.length(); ) {
 			int cp = safeName.codePointAt(off);
 			off += Character.charCount(cp);
@@ -132,9 +125,7 @@ class ChatPalette {
 				int c = sample(rgb, n == 1 ? shift : (double) i / (n - 1) + shift);
 				if (c != last) {
 					if (last >= 0) out.append("</col>");
-					out.append("<col=");
-					appendHex(out, c);
-					out.append('>');
+					appendHex(out.append("<col="), c).append('>');
 					last = c;
 				}
 			}
@@ -179,9 +170,7 @@ class ChatPalette {
 	}
 
 	static String readableHex(String hex, boolean opaque) {
-		int source = Integer.parseInt(hex, 16);
-		int bg = opaque ? 0xC4B48C /* OPAQUE_BG */ : 0x262626 /* TRANSPARENT_BG */;
-		int toward = opaque ? 0x000000 : 0xFFFFFF;
+		int source = Integer.parseInt(hex, 16), bg = opaque ? 0xC4B48C /* OPAQUE_BG */ : 0x262626 /* TRANSPARENT_BG */, toward = opaque ? 0x000000 : 0xFFFFFF;
 		if (contrast(source, bg) >= MIN_CONTRAST) return hex.toLowerCase(Locale.ROOT);
 		// The old 10% staircase made a moving gradient visibly snap whenever a glyph crossed into the
 		// next darker/lighter band. Find the exact boundary instead; contrast is monotonic toward black

@@ -24,9 +24,8 @@ class SearchAliases {
 		var words = " " + fold(text) + " ";
 		var out = new StringBuilder(text);
 		for (var p : PAIRS) {
-			if (words.contains(" " + p.get(0) + " ")) {
-				out.append(' ').append(p.get(1));
-			} else if (words.contains(" " + p.get(1) + " ")) out.append(' ').append(p.get(0));
+			if (words.contains(" " + p.get(0) + " ")) out.append(' ').append(p.get(1));
+			else if (words.contains(" " + p.get(1) + " ")) out.append(' ').append(p.get(0));
 		}
 		return out.toString();
 	}
