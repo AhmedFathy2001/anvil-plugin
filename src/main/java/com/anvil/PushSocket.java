@@ -159,7 +159,7 @@ class PushSocket extends WebSocketListener {
 		var now = AnvilPlugin.now();
 		if (ws == socket && now - warnedAt > 5 * 60_000) {
 			warnedAt = now;
-			log.warn("Anvil live connection failed: {}", response != null ? "HTTP " + response.code() : "" + t);
+			log.warn("Push socket failed: {}", response != null ? "HTTP " + response.code() : "" + t);
 		}
 		dropped(ws, false);
 	}
