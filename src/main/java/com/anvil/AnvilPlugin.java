@@ -7719,7 +7719,7 @@ public class AnvilPlugin extends Plugin {
 		// "2 / 4"): not the same number, so it doesn't move live.
 		if (r != null && r.set) return -1;
 		if (r != null) optimistic.seen(tileId, r.have);
-		var floor = optimistic.floor(tileId, now());
+		var floor = optimistic.shown(tileId, now());
 		return r == null ? (floor > 0 ? floor : -1) : max(r.have, floor);
 	}
 

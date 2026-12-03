@@ -55,7 +55,8 @@ class OptimisticProgress {
 	/** A teammate gained {@code n} on a tile saved at {@code saved}: counted until a different saved count arrives. */
 	void relay(int tileId, long saved, long n, long now) {
 		if (tileId == 0 || n <= 0) return;
-		relayed.merge(tileId, new long[]{saved, n, now + TTL_MS}, (o, a) -> o[0] == saved && now <= o[2] ? new long[]{saved, o[1] + n, a[2]} : a);
+		long k = Math.min(n, 10_000);
+		relayed.merge(tileId, new long[]{saved, k, now + TTL_MS}, (o, a) -> o[0] == saved && now <= o[2] ? new long[]{saved, o[1] + k, a[2]} : a);
 	}
 
 	long relayed(int tileId, long now) {
@@ -77,7 +78,12 @@ class OptimisticProgress {
 	 */
 	long floor(int tileId, long now) {
 		var f = floors.get(tileId);
-		return Math.max(f == null || now > f[1] ? 0 : f[0], relayed(tileId, now));
+		return f == null || now > f[1] ? 0 : f[0];
+	}
+
+	/** The floor plus teammates' live gains: display only. Credits build on {@link #floor}, never on what others relayed. */
+	long shown(int tileId, long now) {
+		return Math.max(floor(tileId, now), relayed(tileId, now));
 	}
 
 	/**
