@@ -49,16 +49,13 @@ class UiView extends JPanel {
 		void site(String path);
 
 		/** A click asked for a trip check: push what is held before it loads. */
-		default void held() {
-		}
+		default void held() {}
 
 		/** Show only these items in the bank (comma-separated ids). */
-		default void bank(String ids, String layout) {
-		}
+		default void bank(String ids, String layout) {}
 
 		/** Fetch a site path and put its {@code text} on the clipboard (a guide's bank tag, setup, markers). */
-		default void copy(String path) {
-		}
+		default void copy(String path) {}
 
 		void lookup(String rsn);
 
@@ -71,16 +68,14 @@ class UiView extends JPanel {
 		void switchClan(String slug);
 
 		/** Open one of the panel's own tabs by name ("feed"). Unknown names do nothing. */
-		default void openTab(String name, Map<String, String> args) {
-		}
+		default void openTab(String name, Map<String, String> args) {}
 
 		/** A part only the plugin can draw (it reads the game), or null for none. */
 		JComponent nativePart(String name);
 
 		/** This client's newest count for a tile (its own progress, the live push's), or -1 for none. */
 		/** Give the keyboard back to the game (after a chat line is sent from the panel). */
-		default void gameFocus() {
-		}
+		default void gameFocus() {}
 
 		/** The signed-in character's name, so a live list can mark the viewer's own lines. */
 		default String myName() {
@@ -92,8 +87,7 @@ class UiView extends JPanel {
 		}
 
 		/** A picture by site path (node {@code img}); motion may be frozen by client preference. */
-		default void image(String path, int w, int h, boolean motion, Consumer<Icon> done) {
-		}
+		default void image(String path, int w, int h, boolean motion, Consumer<Icon> done) {}
 	}
 
 	/** Toggle faces and section choices outlive a redraw (and the card), like the old virtual-levels switch. */
@@ -119,7 +113,7 @@ class UiView extends JPanel {
 	Map<String, Long> warmed = BingoApiClient.capped(64, true);
 	/** A clickable part's marker, so the row around it leaves its clicks to it. */
 	/** How long after a click a background refresh waits before redrawing. */
-	static final long CLICK_SETTLE_MS = 400;
+	static final int CLICK_SETTLE_MS = 400;
 	boolean pressing;
 	long pressedAt;
 
@@ -142,7 +136,8 @@ class UiView extends JPanel {
 	 * The latest request for each place (a slot's id, "null" for the whole view). An answer carrying
 	 * any other number is for something no longer there; numbers are never reused.
 	 */
-	Map<String, Integer> seq = new HashMap<>();
+	/** scrolls: where each nav pane was scrolled to ("slot:pane"), kept across redraws. */
+	Map<String, Integer> seq = new HashMap<>(), scrolls = new HashMap<>();
 	int requests;
 
 	@RequiredArgsConstructor
@@ -157,13 +152,11 @@ class UiView extends JPanel {
 
 	/** The last thing clicked, so a nav slot can mark it when the reader comes back. */
 	JComponent lastClicked;
-	/** Where each nav pane was scrolled to ("slot:pane"), kept across redraws. */
-	Map<String, Integer> scrolls = new HashMap<>();
+
 
 	UiView(Host h, ItemManager i, SpriteManager s, SkillIconManager k) {
 		super(new BorderLayout());
-		setBackground(DARK_GRAY_COLOR);
-		setAlignmentX(LEFT_ALIGNMENT);
+		left(bg(this, DARK_GRAY_COLOR));
 		host = h;
 		items = i;
 		sprites = s;
@@ -260,9 +253,8 @@ class UiView extends JPanel {
 				// Another channel's line: its segment on the chat's switch counts it.
 				if (rows != null) f.bump(named, rows.size());
 			} else if (rows != null) f.add(rows);
-			else if (ids != null) {
-				f.remove(ids);
-			} else if ("rowsreact".equals(t)) f.reaction(m);
+			else if (ids != null) f.remove(ids);
+			else if ("rowsreact".equals(t)) f.reaction(m);
 		}
 	}
 
@@ -324,9 +316,9 @@ class UiView extends JPanel {
 		// A press older than PRESS_STALE_MS is over: a redraw under it can swallow its release, and the
 		// flag would otherwise hold every later background refresh off for good.
 		var sincePress = now() - pressedAt;
-		if (background && ((pressing && sincePress < 2_000 /* PRESS_STALE_MS */) || sincePress < CLICK_SETTLE_MS)) {
+		if (background && (pressing && sincePress < 2_000 /* PRESS_STALE_MS */ || sincePress < CLICK_SETTLE_MS)) {
 			// Redrawing now would swap the row out from under the press, and the click would be lost.
-			once((int) CLICK_SETTLE_MS, e -> land(into, n, answer, true));
+			once(CLICK_SETTLE_MS, e -> land(into, n, answer, true));
 			return;
 		}
 		// A slot only ever takes its own inner content: a whole page answered into it (one that carries
@@ -672,13 +664,10 @@ class UiView extends JPanel {
 		if (spec != null) {
 			l.setIconTextGap(4);
 			if (bool(n, "iconAfter")) l.setHorizontalTextPosition(JLabel.LEADING);
-			if (!draw(l, spec) && !str(spec, "alt").isEmpty()) {
-				// No picture for it: the name has to carry it, or it's an unlabelled number.
-				s = str(spec, "alt") + " " + s;
-			} else if (l instanceof GradientLabel && "star".equals(str(spec, "glyph"))) {
-				// A supporter's star is part of their name: the gradient runs through it.
-				((GradientLabel) l).setTintIcon(true);
-			}
+			// No picture for it: the name has to carry it, or it's an unlabelled number.
+			// A supporter's star is part of their name: the gradient runs through it.
+			if (!draw(l, spec) && !str(spec, "alt").isEmpty()) s = str(spec, "alt") + " " + s;
+			else if (l instanceof GradientLabel && "star".equals(str(spec, "glyph"))) ((GradientLabel) l).setTintIcon(true);
 		}
 		// wrap: true, or the width in pt where the text sits deeper in than a card.
 		int ww = num(n, "wrap", 0), width = ww > 0 ? ww : WRAP_PT;
@@ -762,12 +751,10 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		if (n.has("src")) {
-			host.image(str(n, "src"), 480, 160, bool(n, "motion"), image -> {
-				pic[0] = image;
-				strip.repaint();
-			});
-		}
+		if (n.has("src")) host.image(str(n, "src"), 480, 160, bool(n, "motion"), image -> {
+			pic[0] = image;
+			strip.repaint();
+		});
 		var card = new JPanel(null) {
 			protected void paintComponent(Graphics gr) {
 				var g2 = smooth(gr);
@@ -1080,9 +1067,7 @@ class UiView extends JPanel {
 			}
 		}));
 		open.accept(first);
-		if (links.size() < bodies.size()) {
-			addAll(wrap, gap(4), body);
-		}
+		if (links.size() < bodies.size()) addAll(wrap, gap(4), body);
 		return wrap;
 	}
 
@@ -1302,9 +1287,8 @@ class UiView extends JPanel {
 
 	/** A live count as the site words it (lib/pluginUi/nodes {@code Live}): of, raw, pct or near. */
 	static String liveText(String fmt, long v, long goal) {
-		var pct = percent(v, goal) + "%";
-		var raw = v + " / " + goal;
-		return "pct".equals(fmt) || "near".equals(fmt) && goal >= 100_000 ? pct : "raw".equals(fmt) || "near".equals(fmt) ? raw : count(v) + " / " + count(goal);
+		return "pct".equals(fmt) || "near".equals(fmt) && goal >= 100_000 ? percent(v, goal) + "%"
+			: "raw".equals(fmt) || "near".equals(fmt) ? v + " / " + goal : count(v) + " / " + count(goal);
 	}
 
 	/** Fetch a load ahead of its click; the host keeps the answer, so the click draws it at once. */
@@ -1555,9 +1539,7 @@ class UiView extends JPanel {
 		for (var e : n.entrySet()) {
 			var v = e.getValue();
 			if (v.isJsonObject()) sb.append(' ').append(words(v.getAsJsonObject()));
-			else if (v.isJsonArray()) {
-				for (var x : v.getAsJsonArray()) if (x.isJsonObject()) sb.append(' ').append(words(x.getAsJsonObject()));
-			}
+			else if (v.isJsonArray()) for (var x : v.getAsJsonArray()) if (x.isJsonObject()) sb.append(' ').append(words(x.getAsJsonObject()));
 		}
 		return sb.toString();
 	}
