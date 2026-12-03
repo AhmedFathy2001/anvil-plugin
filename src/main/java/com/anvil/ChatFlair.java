@@ -317,7 +317,7 @@ class ChatFlair {
 		var cached = opaque ? e.opaqueGradient : e.darkGradient;
 		var own = opaque ? e.l : e.d;
 		var picked = own != null && nameColor(own.c) != null;
-		if (cached != null || (e.g == null && !picked)) return cached;
+		if (cached != null || e.g == null && !picked) return cached;
 		// The owner's own surface look is exactly what they chose: a solid one also drops the gradient here.
 		List<String> source = picked ? (own.g == null ? new ArrayList<>() : own.g) : e.g;
 		var derived = new ArrayList<String>(source.size());
