@@ -4958,7 +4958,8 @@ public class AnvilPlugin extends Plugin {
 
 	/** A CoX layout, once scouted, against a tile's rooms: a needed one missing (when every room is known) or a banned one in it. */
 	String roomWhy(RuleEngine.Limit l) {
-		if (coxRooms == null || varbit(RAIDS_CLIENT_INDUNGEON) != 1) return null;
+		// Only once the raid is under way (a monster hit): scouting and reloading for a layout in the start room is no failure.
+		if (coxRooms == null || varbit(RAIDS_CLIENT_INDUNGEON) != 1 || !enc.on || enc.npcs.isEmpty()) return null;
 		var have = new HashSet<String>();
 		coxRooms.forEach(r -> have.add(r.getAsString().toLowerCase()));
 		if (l.ra != null) for (var r : l.ra) if (have.contains(r)) return "the layout has " + r;
