@@ -162,13 +162,13 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	@Inject
-	AnvilSidebarPanel(AnvilSidebarDataSource dataSource, BingoApiClient apiClient, ConfigManager configManager, ScheduledExecutorService executor,
+	AnvilSidebarPanel(AnvilSidebarDataSource dataSource, BingoApiClient apiClient, ConfigManager cm, ScheduledExecutorService ex,
 		ItemManager items, SpriteManager sprites, SkillIconManager skills) {
 		super(true); // wrap in RuneLite's scroll pane so a long nearest-tiles list scrolls
 		data = dataSource;
 		api = apiClient;
-		this.configManager = configManager;
-		this.executor = executor;
+		configManager = cm;
+		executor = ex;
 		// Item and boss icons for the player card: the managers are null in tests that build the panel by hand.
 		Supplier<UiView> view = () -> new UiView(this, items, sprites, skills);
 		views = new UiView[]{clanView = view.get(), youView = view.get(), lookupView = view.get(), feedView = view.get()};
@@ -216,8 +216,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		styleLookupModes();
 		addAll(lookupPanel, lookupModes, gap(6), lookupBox, gap(6), lookupRecentRow, lookupView);
 		lookupView.say(LOOKUP_HINT);
-		bg(tabBody, DARK_GRAY_COLOR).add(content, NORTH);
-		add(tabBody, CENTER);
+		add(put(bg(tabBody, DARK_GRAY_COLOR), content, NORTH), CENTER);
 
 		autoRefresh = new Timer(15_000 /* POLL_INTERVAL_MS */, e -> {
 			// With the live push up, a push asks for the board when it moves (boardChanged) and "2m ago"
@@ -342,13 +341,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		lookupBox.setBorder(createCompoundBorder(createMatteBorder(0, 0, 1, 0, c), createEmptyBorder(6, 8, 6, 8)));
 	}
 
-	/**
-	 * Signed in to a site that builds the panel's cards — the condition for the strip to show at all, and
-	 * for a lookup to open in the panel (false ⇒ the caller opens the browser instead).
-	 */
-	boolean playerCardsAvailable() {
-		return !api.needsSignIn() && data.supportsPluginUi();
-	}
+
 
 	/** Re-checked on every render: the config's answer brings the tabs, and sign-out takes them away. */
 	void updateTabStrip() {
@@ -370,6 +363,14 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			styleTabs();
 		}
 		applyPicker();
+	}
+
+	/**
+	 * Signed in to a site that builds the panel's cards — the condition for the strip to show at all, and
+	 * for a lookup to open in the panel (false ⇒ the caller opens the browser instead).
+	 */
+	boolean playerCardsAvailable() {
+		return !api.needsSignIn() && data.supportsPluginUi();
 	}
 
 	void applyPicker() {
@@ -730,7 +731,11 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			msg("addMissionClipTip"), WHITE, () -> data.importSounds(MISSION))));
 		addCard(bannerCard);
 		addAll(settingsPanel, bold("On the Anvil website"), gap(6));
-		for (var path : List.of("/settings/announcements", "/settings", "/guide", "/whats-new")) siteRow(msg("site" + path), msg("siteSub" + path), path);
+		// Each page of the site as a raised row: its name, ↗, and what's there under it.
+		for (var path : List.of("/settings/announcements", "/settings", "/guide", "/whats-new")) {
+			var sub = msg("siteSub" + path);
+			addAll(settingsPanel, linkRow(UiView.RAISED, small(msg("site" + path), WHITE), note(sub, 160), sub, () -> LinkBrowser.browse(api.siteLink(path))), gap(4));
+		}
 		addAll(settingsPanel, gap(6), linkRow(DARKER_GRAY_COLOR, small(isSupporter() ? "★ Your Supporter perks" : "★ Become a Supporter", new Color(0xFF_D3_5C)), null,
 			SUPPORTER_TIP, this::openSupporter));
 		redraw(settingsPanel);
@@ -748,10 +753,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		if (c instanceof Container) for (var k : ((Container) c).getComponents()) darken(k);
 	}
 
-	/** A page of the site as a raised row: its name, ↗, and what's there under it. */
-	void siteRow(String name, String sub, String path) {
-		addAll(settingsPanel, linkRow(UiView.RAISED, small(name, WHITE), note(sub, 160), sub, () -> LinkBrowser.browse(api.siteLink(path))), gap(4));
-	}
+
 
 	static Round linkRow(Color fill, JLabel name, JLabel sub, String tip, Runnable open) {
 		var row = pad(left(new Round(new BorderLayout(4, 2), 4, fill, null, WIDGET_BORDER)), 7, 8, 7, 8);
@@ -1281,7 +1283,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	static class ClanChoice {
 		/** Clan slug, or "" for Auto. */
 		// detail: the second line — the board running there, or what this seat is. Never null.
-		final String slug, label, detail;
+		String slug, label, detail;
 
 		/** Auto first, then the clans in the order the site sent them (newest seat first). */
 		static List<ClanChoice> of(List<PluginConfigResponse.ClanRef> clans) {
