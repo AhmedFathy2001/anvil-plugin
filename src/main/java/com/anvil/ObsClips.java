@@ -17,6 +17,7 @@ import okhttp3.*;
 
 import static com.anvil.BingoApiClient.obj;
 import static com.anvil.UiView.str;
+import static com.anvil.UiView.obj;
 
 /**
  * Our own minimal obs-websocket v5 client: Hello, Identify (SHA-256 auth when OBS asks), then
@@ -170,7 +171,7 @@ class ObsClips extends WebSocketListener {
 	}
 
 	static boolean ok(JsonObject d) {
-		return "true".equals(str(UiView.obj(d, "requestStatus"), "result"));
+		return "true".equals(str(obj(d, "requestStatus"), "result"));
 	}
 
 	public synchronized void onMessage(WebSocket w, String text) {
@@ -179,10 +180,10 @@ class ObsClips extends WebSocketListener {
 			var d = m.getAsJsonObject("d");
 			var op = m.get("op").getAsInt();
 			var type = str(d, op == 5 ? "eventType" : "requestType");
-			var data = UiView.obj(d, op == 5 ? "eventData" : "responseData");
+			var data = obj(d, op == 5 ? "eventData" : "responseData");
 			if (op == 0) {
 				var id = obj("rpcVersion", 1, "eventSubscriptions", 64 | 512);
-				var a = UiView.obj(d, "authentication");
+				var a = obj(d, "authentication");
 				if (a != null && (pw == null || pw.isEmpty())) {
 					// OBS wants a password and none is set: say which, not "refused".
 					failed("Anvil clips: OBS has a password, put it in RuneLite (Anvil, Clips (OBS))");
@@ -205,10 +206,11 @@ class ObsClips extends WebSocketListener {
 				}
 			} else if ("GetInputSettings".equals(type)) {
 				// Window/game capture keep the title in "window" (Windows) or "capture_window" (Linux); Bob mustn't match Bob2.
-				if (src == null && String.valueOf(UiView.obj(data, "inputSettings")).contains("RuneLite - ")) other = true;
-				if (src == null && name != null && Pattern.compile("RuneLite - " + Pattern.quote(name.replace('\u00a0', ' ')) + "(?![\\w -])").matcher(String.valueOf(UiView.obj(data, "inputSettings")).replace('\u00a0', ' ')).find()) filter(w, str(d, "requestId"));
+				var set = "" + obj(data, "inputSettings");
+				if (src == null && set.contains("RuneLite - ")) other = true;
+				if (src == null && name != null && Pattern.compile("RuneLite - " + Pattern.quote(name.replace('\u00a0', ' ')) + "(?![\\w -])").matcher(set.replace('\u00a0', ' ')).find()) filter(w, str(d, "requestId"));
 				else if (--left == 0 && src == null) none(w);
-			} else if ("CreateInput".equals(type) && ok(d)) filter(w, "Anvil " + name); else if ("CreateSourceFilter".equals(type) && !ok(d) && !"601".equals(str(UiView.obj(d, "requestStatus"), "code"))) {
+			} else if ("CreateInput".equals(type) && ok(d)) filter(w, "Anvil " + name); else if ("CreateSourceFilter".equals(type) && !ok(d) && !"601".equals(str(obj(d, "requestStatus"), "code"))) {
 				// 601: it's there from before. Anything else: no Source Record, so the main buffer it is.
 				noSR = true;
 				if (w == ws && warn == null) warn = SR;
@@ -222,7 +224,7 @@ class ObsClips extends WebSocketListener {
 				}
 			} else if ("VendorEvent".equals(type)) {
 				// Source Record tells every client of every save; ours names our input.
-				var e = UiView.obj(data, "eventData");
+				var e = obj(data, "eventData");
 				if (vend && src != null && "source-record".equals(str(data, "vendorName")) && "replay_buffer_saved".equals(str(data, "eventType")) && src.equals(str(e, "source"))) {
 					if (ours(str(e, "path"))) got(str(e, "path"));
 					else say.accept(msg("clipOutside"));
