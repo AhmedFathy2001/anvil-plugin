@@ -592,7 +592,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	/** Event chat came in while its chatbox copy is off: a dot on the Feed tab until it's looked at. Any thread. */
 	void feedUnread() {
 		invokeLater(() -> {
-			if (!onScreen || tab != FEED) tabLabels.get(FEED).setText("Feed \u2022");
+			if (!onScreen || tab != FEED) tabLabels.get(FEED).setText("Feed •");
 		});
 	}
 
@@ -1304,7 +1304,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		/** What is happening in this clan, in one short line — the reason to pick it or not. */
 		static String detailOf(PluginConfigResponse.ClanRef c) {
 			// A space says so up front: in a list of clans and spaces, the name alone doesn't tell them apart.
-			var tag = c.space ? "Space \u00b7 " : "guest".equals(c.kind) ? "Guest \u00b7 " : "";
+			var tag = c.space ? "Space · " : "guest".equals(c.kind) ? "Guest · " : "";
 			if (c.live == null || empty(c.live.eventName)) return tag + (tag.isEmpty() ? "Nothing live" : "nothing live");
 			// A competition has a leaderboard rather than a board to fill, so "0/0" would be a lie
 			// dressed as progress. The name is the whole answer there.
@@ -1312,7 +1312,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			// One line names ONE of them. Say how many were not named rather than letting an arbitrary
 			// pick stand in for the whole clan — the number is why you would open the clan at all.
 			int more = c.liveCount - 1;
-			return (c.space ? "Space \u00b7 " : "") + (more > 0 ? head + "  +" + more + " more" : head);
+			return (c.space ? "Space · " : "") + (more > 0 ? head + "  +" + more + " more" : head);
 		}
 
 		public String toString() {

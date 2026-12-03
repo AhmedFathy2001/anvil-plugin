@@ -377,7 +377,7 @@ class FeedList extends JPanel {
 			int pw = pill == null ? 0 : max(14, fm.stringWidth(pill) + 8);
 			var text = label;
 			while (text.length() > 1 && fm.stringWidth(text) + pw + (pw > 0 ? 3 : 0) > w - 4) text = text.substring(0, text.length() - 1);
-			if (!text.equals(label)) text = text.substring(0, max(1, text.length() - 1)) + "\u2026";
+			if (!text.equals(label)) text = text.substring(0, max(1, text.length() - 1)) + "…";
 			int tw = fm.stringWidth(text) + (pw > 0 ? pw + 3 : 0), x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
 			g.setColor(on ? Color.WHITE : MUTED);
 			g.drawString(text, x, base);
@@ -909,7 +909,7 @@ class FeedList extends JPanel {
 				out.accept(String.valueOf(name.charAt(i)), mix(grad[k], grad[k + 1], t - k));
 			}
 		} else out.accept(name, nameInk);
-		if (!tag.isEmpty()) out.accept(" \u00b7 " + fontSafe(tag), tagInk);
+		if (!tag.isEmpty()) out.accept(" · " + fontSafe(tag), tagInk);
 	}
 
 	/** Where a sliding gradient is in its 6s cycle (0 to 2, reflecting back), or 0 when it doesn't slide. */

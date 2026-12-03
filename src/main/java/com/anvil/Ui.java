@@ -60,11 +60,12 @@ class Ui {
 
 	/**
 	 * The RuneScape fonts have no curly quotes or long dashes: on macOS they drew as a box ("You?re").
-	 * The site writes proper typography, so it is folded to the plain ASCII the font does have.
+	 * The site writes proper typography, so it is folded to the plain ASCII the font does have:
+	 * U+2019/U+2018 single quotes, U+201C/U+201D double quotes, U+2013/U+2014 dashes, U+2026 ellipsis.
 	 */
 	static String fontSafe(String s) {
-		return s == null ? null : s.replace('\u2019', '\'').replace('\u2018', '\'').replace('\u201C', '"').replace('\u201D', '"')
-			.replace('\u2013', '-').replace('\u2014', '-').replace("\u2026", "...");
+		return s == null ? null : s.replace('’', '\'').replace('‘', '\'').replace('“', '"').replace('”', '"')
+			.replace('–', '-').replace('—', '-').replace("…", "...");
 	}
 
 	/** Escape markup characters for text placed inside HTML we build ourselves. */
