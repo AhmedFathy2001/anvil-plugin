@@ -113,6 +113,8 @@ class UiView extends JPanel {
 	Map<String, Supplier<String>> inputs = new LinkedHashMap<>();
 	/** The last request for each place, for {@link #refresh}. */
 	Map<String, Object[]> lastLoads = new LinkedHashMap<>();
+	/** Slots that fetch themselves as drawn (a node's load: a tile's proofs). Part of the page that drew them, so they never stand in for it on a refresh. */
+	Set<String> autoLoads = new HashSet<>();
 	/** When each warmed load (view and args) was last fetched ahead, so a redraw doesn't ask again. The 64 most recent. */
 	Map<String, Long> warmed = BingoApiClient.capped(64, true);
 	/** A clickable part's marker, so the row around it leaves its clicks to it. */
@@ -198,7 +200,8 @@ class UiView extends JPanel {
 		});
 		var loads = new LinkedHashMap<>(lastLoads);
 		var root = loads.remove("null");
-		if (root != null && (whole || loads.isEmpty())) {
+		// Only self-loading slots (an open tile's proofs): the page holding them, its counts included, asks again.
+		if (root != null && (whole || autoLoads.containsAll(loads.keySet()))) {
 			refetch(null, root);
 			return true;
 		}
@@ -227,6 +230,7 @@ class UiView extends JPanel {
 		tickers.clear();
 		stopShots();
 		lives.clear();
+		autoLoads.clear();
 		// The slots are gone, so whatever they were waiting for is too.
 		for (var m : List.of(drawn, seq, lastLoads)) m.keySet().removeIf(k -> !"null".equals(k));
 		var ui = obj(view, "ui");
@@ -404,6 +408,7 @@ class UiView extends JPanel {
 					replace(busy.holder, small("Loading…", MUTED));
 				}
 				if ("trip".equals(str(a, "v"))) host.held();
+				autoLoads.remove(String.valueOf(place)); // the reader's own load: it stands for what's on screen
 				fetch(place, str(a, "v"), strings(a.get("args")), false);
 				break;
 			case "pane":
@@ -1327,6 +1332,7 @@ class UiView extends JPanel {
 		holder.add(node(open != null && open.isJsonObject() ? open.getAsJsonObject() : n.getAsJsonObject("c")), CENTER);
 		var load = obj(n, "load");
 		if (load != null) {
+			autoLoads.add(id);
 			drawn.remove(id); // a new slot shows its placeholder: whatever answer comes must replace it
 			fetch(id, str(load, "v"), strings(load.get("args")), false);
 		}

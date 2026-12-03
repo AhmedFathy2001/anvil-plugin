@@ -7447,6 +7447,7 @@ public class AnvilPlugin extends Plugin {
 			// and `boards`, and are tracked like any other; with none, tracking reflects that.
 			if (fresh != null && fresh.event == null) {
 				install(fresh);
+				liveCountsMoved(); // boards elsewhere have counts too: the panel's live ones follow, as adoptTracking's do
 				if (curRsn() != null) checkTileCompletions(fresh);
 				// The diagnostic "money line" for debug exports: the token is valid AND this RSN
 				// IS a player in a live bingo — but the account/token isn't linked to it, so
