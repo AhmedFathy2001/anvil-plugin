@@ -342,11 +342,6 @@ class FeedList extends JPanel {
 		}
 	}
 
-	int unread(String feed) {
-		for (var g : segs) if (g.feed.equals(feed)) return g.n;
-		return -1;
-	}
-
 	/** One channel on the switch: its name, lit when open, and an unread pill when not. */
 	static class Seg extends JComponent {
 		String label, feed;
@@ -446,7 +441,7 @@ class FeedList extends JPanel {
 		for (int i = pending.size() - 1; i >= 0; i--) {
 			var r = pending.get(i);
 			var id = str(r, "id");
-			if (!model.has(id) && seen.add(id)) fresh.add(r);
+			if (!model.ids.contains(id) && seen.add(id)) fresh.add(r);
 		}
 		pending.clear();
 		if (fresh.isEmpty()) return;
@@ -659,9 +654,7 @@ class FeedList extends JPanel {
 			return rows.get(index);
 		}
 
-		boolean has(String id) {
-			return ids.contains(id);
-		}
+
 
 		void reset(List<JsonObject> next) {
 			int was = rows.size();
@@ -1198,7 +1191,7 @@ class FeedList extends JPanel {
 		JsonArray chips;
 		int hover = -1;
 
-		Chips() {
+		{
 			setFont(SMALL);
 		}
 

@@ -469,13 +469,13 @@ public class FeedListTest
 		Host host = new Host();
 		UiView v = drawn(host, "{\"t\":\"feed\",\"id\":\"chat:9:team:4\",\"rows\":[],\"send\":{\"act\":\"chat-send\"}," + CHANS + "}");
 		FeedList f = find(v);
-		assertEquals(2, f.unread("chat:9:all"));
+		assertEquals(2, FeedListKit.unread(f, "chat:9:all"));
 		v.feedPush(json("{\"t\":\"rows\",\"feeds\":[\"chat:9:all\"],\"rows\":[" + row("c1") + "," + row("c2") + "]}"));
 		v.feedPush(json("{\"t\":\"rows\",\"feeds\":[\"chat:9:announce\"],\"rows\":[" + row("c3") + "]}"));
 		v.feedPush(json("{\"t\":\"rows\",\"feeds\":[\"chat:9:team:4\"],\"rows\":[" + row("c4") + "]}"));
-		assertEquals(4, f.unread("chat:9:all"));
-		assertEquals(1, f.unread("chat:9:announce"));
-		assertEquals("the open channel takes its lines, it doesn't count them", 0, f.unread("chat:9:team:4"));
+		assertEquals(4, FeedListKit.unread(f, "chat:9:all"));
+		assertEquals(1, FeedListKit.unread(f, "chat:9:announce"));
+		assertEquals("the open channel takes its lines, it doesn't count them", 0, FeedListKit.unread(f, "chat:9:team:4"));
 		f.flush();
 		assertEquals(1, FeedListKit.rowCount(f));
 	}
