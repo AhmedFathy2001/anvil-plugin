@@ -254,7 +254,7 @@ class RuleEngine {
 			Boolean huntOk = null;
 			for (var r : rules) {
 				// The rule's sources (or not PvP, when it names none) and its npcs, when it names any.
-				if ((!empty(r.src) ? !r.src.contains(kind) : "pvp".equals(kind)) || !empty(r.npcs) && !DropSource.sourceMatches(r.npcs, source) || (r.simple && r.have >= r.of)) continue;
+				if ((!empty(r.src) ? !r.src.contains(kind) : "pvp".equals(kind)) || !empty(r.npcs) && !DropSource.sourceMatches(r.npcs, source) || r.simple && r.have >= r.of) continue;
 				if (r.hunt != null) {
 					// A pet or a new log slot reports the same item again a moment later: one popup for it.
 					if (huntOk == null) huntOk = huntFresh(it[0], now);
