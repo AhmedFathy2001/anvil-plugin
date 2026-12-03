@@ -1072,9 +1072,9 @@ public class BingoApiClient {
 	}
 
 	/** POST /api/plugin/clip: an OBS clip, posted under the site's one-use token for it. The status. */
-	int postClip(File f, String token) throws IOException {
+	int postClip(String name, byte[] data, String token) throws IOException {
 		return execute(httpClient, authedRequest(clanUrl(API + "clip")).post(form().addFormDataPart("payload_json", obj("token", token).toString())
-			.addFormDataPart("file", f.getName(), create(MediaType.parse(ObsClips.TYPES.get(ObsClips.ext(f.getName()))), f)).build()), (r, b) -> r.code());
+			.addFormDataPart("file", name, create(MediaType.parse(ObsClips.TYPES.get(ObsClips.ext(name))), data)).build()), (r, b) -> r.code());
 	}
 
 	/**
