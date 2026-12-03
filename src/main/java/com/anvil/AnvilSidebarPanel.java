@@ -240,9 +240,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 		// Sign-in affordance — visible whenever there is no token (see refreshSignInRow).
 		signInStatus.setVisible(false);
-		put(bg(signInRow, DARK_GRAY_COLOR), signInButton, NORTH, signInStatus, CENTER);
-		styleLink(pasteTokenLink, msg("pasteTokenTip"), this::pasteToken);
-		signInRow.add(pasteTokenLink, SOUTH);
+		put(bg(signInRow, DARK_GRAY_COLOR), signInButton, NORTH, signInStatus, CENTER, styleLink(pasteTokenLink, msg("pasteTokenTip"), this::pasteToken), SOUTH);
 		left(capH(signInRow)).setVisible(false);
 
 		onClick(accountLink, this::onAccountButton);
@@ -252,16 +250,13 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// about the sign-in itself behind the ⋯ menu on the right. BorderLayout, not FlowLayout: every
 		// label is centred on the same line, where FlowLayout sat the link on its own baseline.
 		var accountActions = put(bg(new JPanel(new BorderLayout(8, 0)), DARKER_GRAY_COLOR), accountLink, CENTER, accountMenuLink, EAST);
-		pad(bg(accountRowPanel, DARKER_GRAY_COLOR), 6, 8, 6, 8);
 		accountLine.setLayout(new BoxLayout(accountLine, BoxLayout.X_AXIS));
-		bare(accountLine);
-		accountLine.add(accountLabel);
-		put(accountRowPanel, accountLine, CENTER, accountActions, EAST, accountStatus, SOUTH);
+		bare(accountLine).add(accountLabel);
+		put(pad(bg(accountRowPanel, DARKER_GRAY_COLOR), 6, 8, 6, 8), accountLine, CENTER, accountActions, EAST, accountStatus, SOUTH);
 		left(accountRowPanel).setVisible(false);
 
 		styleLink(seasonLink, msg("seasonTip"), () -> plug(p -> p.setShareSeasonal(!p.shareSeasonal())));
-		pad(bg(seasonRow, DARKER_GRAY_COLOR), 4, 8, 4, 8);
-		put(seasonRow, seasonLabel, CENTER, seasonLink, EAST);
+		put(pad(bg(seasonRow, DARKER_GRAY_COLOR), 4, 8, 4, 8), seasonLabel, CENTER, seasonLink, EAST);
 		left(capH(seasonRow)).setVisible(false);
 
 		header.add(addAll(column(), titleRow, gap(6), signInRow, accountRowPanel, seasonRow), NORTH);
@@ -275,7 +270,6 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			var sel = (ClanChoice) clanPicker.getSelectedItem();
 			if (sel != null && !sel.slug.equals(data.chosenClan())) switchClan(sel.slug);
 		});
-		var south = bg(new JPanel(new BorderLayout(0, 8)), DARK_GRAY_COLOR);
 		bg(tabStrip, DARK_GRAY_COLOR);
 		var gc = new GridBagConstraints();
 		gc.fill = GridBagConstraints.BOTH;
@@ -301,8 +295,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		}
 		styleTabs();
 		tabStrip.setVisible(false);
-		put(south, tabStrip, NORTH, clanPicker, SOUTH);
-		header.add(south, SOUTH);
+		header.add(put(bg(new JPanel(new BorderLayout(0, 8)), DARK_GRAY_COLOR), tabStrip, NORTH, clanPicker, SOUTH), SOUTH);
 
 		return header;
 	}
