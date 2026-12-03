@@ -29,9 +29,7 @@ class Ui {
 	static final Pattern HAS_OFFSET = Pattern.compile(".*[+-]\\d\\d:\\d\\d$");
 
 	// FontManager hands out the same static instances every call, so holding them changes nothing.
-	static final Font SMALL = FontManager.getRunescapeSmallFont();
-	static final Font REGULAR = FontManager.getRunescapeFont();
-	static final Font BOLD = FontManager.getRunescapeBoldFont();
+	static final Font SMALL = FontManager.getRunescapeSmallFont(), REGULAR = FontManager.getRunescapeFont(), BOLD = FontManager.getRunescapeBoldFont();
 	static final Map<Font, Font> FALLBACK = new java.util.concurrent.ConcurrentHashMap<>();
 
 	/** {@code f}, or the system font at its size and style when {@code f} lacks a glyph of {@code t} (a Mac draws a box for ✓ → … in the RS fonts). */
@@ -156,8 +154,7 @@ class Ui {
 	static JPanel column() {
 		var p = new JPanel();
 		p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-		p.setBackground(DARK_GRAY_COLOR);
-		return left(p);
+		return left(bg(p, DARK_GRAY_COLOR));
 	}
 
 	/** A {@link #column} as a card: the darker surface with an 8px inset. */
@@ -241,9 +238,7 @@ class Ui {
 
 	/** A transparent, left-aligned grid {@code cols} across. */
 	static JPanel grid(int cols, int hgap, int vgap) {
-		var grid = left(new JPanel(new GridLayout(0, cols, hgap, vgap)));
-		grid.setOpaque(false);
-		return grid;
+		return left(bare(new JPanel(new GridLayout(0, cols, hgap, vgap))));
 	}
 
 	/** {@code part} of {@code whole} as 0..100, rounded down so a goal never reads as reached before it is. */
