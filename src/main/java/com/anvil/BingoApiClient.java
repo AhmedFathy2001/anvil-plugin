@@ -1133,7 +1133,7 @@ public class BingoApiClient {
 				return body;
 			});
 		int code = status[0];
-		if (code == 401) throw new AdminUnauthorizedException("Account token is not an admin (or was revoked)");
+		if (code == 401) throw new AdminUnauthorizedException();
 		if (code == 409) throw new ClanMismatchException(jsonString(jsonObject(responseBody), "serverClanName"));
 		// The site has a limit and told us how long it is; the caller waits exactly that
 		// long rather than backing off blindly from a message it couldn't read.
@@ -1168,16 +1168,13 @@ public class BingoApiClient {
 	}
 
 
+	@RequiredArgsConstructor
 	static class ClanMismatchException extends Exception {
 		final String serverClanName;
-		ClanMismatchException(String serverClanName) {
-			super("Clan name mismatch");
-			this.serverClanName = serverClanName;
-		}
 	}
 
+	/** The account token is not an admin (or was revoked). */
 	static class AdminUnauthorizedException extends Exception {
-		AdminUnauthorizedException(String message) { super(message); }
 	}
 
 	/**
