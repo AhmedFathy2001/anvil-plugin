@@ -4762,7 +4762,7 @@ public class AnvilPlugin extends Plugin {
 			long age = (toaEntryAt - toaInvoAt) / 1000;
 			if (toaInvosWanted() && (toaInvos == null || toaInvoLvl != level || age > 120)) {
 				var why = toaInvos == null ? "the Invocations tab wasn't opened in this party" : toaInvoLvl != level ? "the last set seen adds up to " + toaInvoLvl + ", the raid started at " + level : "the tab was last seen " + age / 60 + " min before entering";
-				toaNote("Invocations not confirmed: " + why + ". Tiles that need invocations won't count this run.");
+				toaNote("Invocations not confirmed: " + why + ". Tiles needing invocations can still count; staff will check them.");
 			} else toaNote(null);
 		}
 		if (level > 0) {
@@ -4781,10 +4781,13 @@ public class AnvilPlugin extends Plugin {
 		toaEntryLvl = 0;
 		if (varbit(TOA_CLIENT_PARTYSTATUS) <= 0) {
 			toaInvos = null; // no party: the next one's set is its own
-			toaNudgeAt = now(); // a new party gets 30s to open the tab before any nudge
+			toaNudgeAt = 0;
 			toaNote(null);
 			return;
 		}
+		// Just joined a party: say it once, straight away.
+		if (toaNudgeAt == 0 && toaInvosWanted()) tell(WARN, "A tile needs ToA invocations: open your party's Invocations tab before entering.");
+		if (toaNudgeAt == 0) toaNudgeAt = now();
 		if (w != null) toaNudgeAt = now(); // the party's interface is up (its list may not be drawn yet): no nudge while looking
 		// In a party in the lobby, a tile needs invocations and the tab hasn't been seen lately: an infobox until it is.
 		boolean stale = now() - toaInvoAt > 120_000;
