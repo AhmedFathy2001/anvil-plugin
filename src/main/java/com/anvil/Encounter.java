@@ -1,7 +1,6 @@
 package com.anvil;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
+import com.google.gson.*;
 import java.util.*;
 
 /**
@@ -10,7 +9,7 @@ import java.util.*;
  * fight runs from our first hit to its kill; a raid or minigame from entry to its completion. The
  * site judges it; nothing is decided here. Client thread only.
  */
-final class Encounter {
+class Encounter {
 	static final long KEEP_MS = 300_000;
 	Set<Integer> gear = new LinkedHashSet<>(), supplies = new LinkedHashSet<>();
 	/** Every bite and every sip, repeats kept: a score weighs how many. */
