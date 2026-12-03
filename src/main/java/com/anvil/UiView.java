@@ -703,7 +703,7 @@ class UiView extends JPanel {
 		JLabel l = !bool(n, "dim") ? new ClipLabel() : new ClipLabel() {
 			protected void paintComponent(Graphics g) {
 				var g2 = (Graphics2D) g.create();
-				g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.25f));
+				g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .25f));
 				super.paintComponent(g2);
 				g2.dispose();
 			}
