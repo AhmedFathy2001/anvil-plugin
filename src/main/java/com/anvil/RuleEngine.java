@@ -240,7 +240,7 @@ class RuleEngine {
 		var sent = new JsonArray();
 		Set<DropRule> said = Collections.newSetFromMap(new IdentityHashMap<>());
 		for (int[] it : items) {
-			var rules = t.drops.get(String.valueOf(it[0]));
+			var rules = t.drops.get("" + it[0]);
 			if (rules == null) continue;
 			// Marked seen only once a rule takes it (below), and never by a new log slot's "clog" line: that
 			// line counts one of the item ahead of the kill's own loot, which must still land (the fang a
@@ -316,7 +316,7 @@ class RuleEngine {
 	synchronized Out hunted(int itemId, long now) {
 		var out = new Out();
 		var t = table;
-		var rules = t == null ? null : t.drops.get(String.valueOf(itemId));
+		var rules = t == null ? null : t.drops.get("" + itemId);
 		if (rules == null || !huntFresh(itemId, now)) return out;
 		for (var r : rules) if (r.hunt != null) hunt(out, t, r, itemId);
 		return out;
@@ -369,7 +369,7 @@ class RuleEngine {
 			if (r.site || !on.equals(r.on) || r.of > 0 && max(r.have, floor.applyAsLong(r.t)) >= r.of || !hit.test(r) || claim != null && !claim.test(r.t)) continue;
 			var why = r.max != null && value > r.max ? "max" : value < r.min ? "min" : r.party > 0 && party != r.party ? "party" : r.team && teamWhy != null ? "team" : null;
 			if (why == null) out.add(r);
-			else if (t.say.containsKey(on + "." + why)) no.add(fill(t, on + "." + why, r, "{x}", x, "{seen}", String.valueOf(party), "{party}", String.valueOf(r.party), "{why}", teamWhy));
+			else if (t.say.containsKey(on + "." + why)) no.add(fill(t, on + "." + why, r, "{x}", x, "{seen}", "" + party, "{party}", "" + r.party, "{why}", teamWhy));
 		}
 		return out;
 	}
@@ -591,7 +591,7 @@ class RuleEngine {
 		s = s.replace("{label}", r.label == null ? "" : r.label)
 			.replace("{have}", String.format(Locale.ROOT, f, r.have))
 			.replace("{of}", String.format(Locale.ROOT, f, r.of))
-			.replace("{pct}", String.valueOf(r.of > 0 ? r.have * 100 / r.of : 0));
+			.replace("{pct}", "" + (r.of > 0 ? r.have * 100 / r.of : 0));
 		for (int i = 0; i + 1 < extra.length; i += 2) s = s.replace(extra[i], extra[i + 1] == null ? "" : extra[i + 1]);
 		return s;
 	}
