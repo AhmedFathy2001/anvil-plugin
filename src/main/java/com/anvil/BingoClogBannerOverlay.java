@@ -107,19 +107,12 @@ public class BingoClogBannerOverlay extends Overlay {
 		// w/h = current panel size; line = just the thin opening/closing line (no bg/text yet).
 		var line = e < hEnd || e >= vCollapseEnd;
 		float w = BASE_W, h = line ? LINE_H : BASE_H;
-		if (e < hEnd) {
-			// P1: thin line grows to full width.
-			w = BASE_W * (e / (float) H_EXPAND_MS);
-		} else if (e < vEnd) {
-			// P2: whole background unsquishes from the line up to full height.
-			h = LINE_H + (BASE_H - LINE_H) * ((e - hEnd) / (float) V_EXPAND_MS);
-		} else if (e >= holdEnd && e < vCollapseEnd) {
-			// P4: squish back down to the line.
-			h = BASE_H - (BASE_H - LINE_H) * ((e - holdEnd) / (float) V_COLLAPSE_MS);
-		} else if (line) {
-			// P5: line shrinks horizontally to nothing.
-			w = BASE_W * (1f - (e - vCollapseEnd) / (float) H_COLLAPSE_MS);
-		}
+		// P1: thin line grows to full width. P2: whole background unsquishes from the line up to full height.
+		// P4: squish back down to the line. P5: line shrinks horizontally to nothing.
+		if (e < hEnd) w = BASE_W * (e / (float) H_EXPAND_MS);
+		else if (e < vEnd) h = LINE_H + (BASE_H - LINE_H) * ((e - hEnd) / (float) V_EXPAND_MS);
+		else if (e >= holdEnd && e < vCollapseEnd) h = BASE_H - (BASE_H - LINE_H) * ((e - holdEnd) / (float) V_COLLAPSE_MS);
+		else if (line) w = BASE_W * (1f - (e - vCollapseEnd) / (float) H_COLLAPSE_MS);
 
 		int iw = max(1, round(w)), ih = max(1, round(h)),
 			x = (BASE_W - iw) / 2, // centre the (partly-open) panel within the reserved area
