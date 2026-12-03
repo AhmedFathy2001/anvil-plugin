@@ -49,8 +49,7 @@ public class BingoApiClient {
 	// sends no close and no failure, and the plugin would believe it's live — polling slowly — forever.
 	// Derived from the injected client, so it shares its pool.
 	final OkHttpClient httpClient, readClient, pushClient;
-	String playerToken;
-	@Getter String apiUrl = "";
+	String apiUrl, playerToken;
 	// currentRsn: the in-game RSN of the locally logged-in account. Sent as `X-RSN` on every player-token
 	// request so the server can scope the per-user plugin token to the correct clan_member
 	// (and reject drops on accounts that aren't signed up for the active event).
@@ -112,7 +111,12 @@ public class BingoApiClient {
 	 */
 	void configure(String playerToken) {
 		this.playerToken = playerToken;
-		apiUrl = playerToken == null || playerToken.trim().isEmpty() ? "" : site;
+		apiUrl = playerToken == null || playerToken.trim().isEmpty() ? "" : site();
+	}
+
+	/** The site base URL in use, or "" while signed out (see {@link #configure}). */
+	String getApiUrl() {
+		return apiUrl == null ? "" : apiUrl;
 	}
 
 	// ── WHICH CLAN THIS CLIENT IS TALKING TO ────────────────────────────────────────────────
@@ -212,7 +216,7 @@ public class BingoApiClient {
 	/** The device sign-in pair — identity, not membership, and run BEFORE there is a token, so it
 	 * cannot wait for {@code apiUrl}: always the fixed site. */
 	static String authUrl(String path) {
-		return site + path;
+		return site() + path;
 	}
 
 	/**
@@ -343,7 +347,7 @@ public class BingoApiClient {
 				+ (relayWorld > 0 ? "&relay=1&world=" + relayWorld + "&fc=" + fc.replaceAll("[^a-z0-9_~-]", "+").replace("~", "&guest=") : "");
 		var t = isConfigured() ? getOrNull(authedRequest(clanUrl(path)).get(), PushTicket.class) : null;
 		var socket = t == null || t.url == null ? null : HttpUrl.parse(t.url.replaceFirst("^ws", "http"));
-		var site = HttpUrl.parse(apiUrl);
+		var site = HttpUrl.parse(getApiUrl());
 		return socket != null && site != null && socket.host().equals(site.host()) ? t : null;
 	}
 
@@ -472,7 +476,7 @@ public class BingoApiClient {
 
 	/** Signed in at all, whether or not the logged-in character is paused. For the panel's account row. */
 	boolean isSignedIn() {
-		return !apiUrl.isEmpty() && !needsSignIn();
+		return !getApiUrl().isEmpty() && !needsSignIn();
 	}
 
 	/** Result of POST /api/plugin/account. */
@@ -597,14 +601,16 @@ public class BingoApiClient {
 	 * calls it on the OkHttp pool. Never throws.
 	 */
 	NotifyOutbox.Result sendQueuedNotification(NotifyOutbox.Item it, byte[] png) {
-		var base = apiUrl;
+		var base = getApiUrl();
 		if (!isConfigured() || base.isEmpty()) return RETRY; // paused, or between sign-ins: it can wait (or expire)
 		// Queued under another account's sign-in, or for another site: not this token's to send.
 		if (!DiskFiles.fingerprint(playerToken).equals(it.account) || it.url == null || !it.url.startsWith(base + "/")) return PERMANENT;
 		// No launcher hint: it names who is about to play NOW, not who the notification was for.
 		try {
 			return execute(httpClient, authedRequest(it.url, it.rsn, null, it.accountHash)
-				.post(notifyBody(it.payload, png, it.filename)), (r, body) -> r.isSuccessful() ? SENT : RetryPolicy.isPermanent(r.code()) ? PERMANENT : RETRY);
+				.post(notifyBody(it.payload, png, it.filename)), (r, body) -> {
+				return r.isSuccessful() ? SENT : RetryPolicy.isPermanent(r.code()) ? PERMANENT : RETRY;
+			});
 		} catch (Exception e) {
 			return RETRY;
 		}
@@ -650,7 +656,7 @@ public class BingoApiClient {
 			// The no-clan fallback: /api/version's capabilities, read at most every 10 minutes (VERSION_CAPS_TTL_MS).
 			if (lastConfigNoClan && now - versionCapsAt >= 10 * 60_000L) {
 				versionCapsAt = now;
-				var info = getOrNull(plainRequest(site + "/api/version").get(), VersionInfo.class);
+				var info = getOrNull(plainRequest(site() + "/api/version").get(), VersionInfo.class);
 				if (info != null) versionCaps = info.capabilities == null ? emptySet() : new HashSet<>(info.capabilities);
 			}
 			throw e;
@@ -793,7 +799,7 @@ public class BingoApiClient {
 		if (saved == null) return null;
 		try {
 			var parsed = gson.fromJson(saved.body, type);
-			var base = apiUrl;
+			var base = getApiUrl();
 			if (parsed != null && saved.etag != null && saved.url.startsWith(base) && !base.isEmpty()) polls.putIfAbsent(saved.url, new Object[]{saved.etag, parsed});
 			return parsed;
 		} catch (JsonParseException | IllegalStateException e) {
@@ -857,7 +863,7 @@ public class BingoApiClient {
 
 	/** A page on the site this plugin talks to: a view's link names a path, never a host. */
 	String siteLink(String path) {
-		var base = HttpUrl.parse(apiUrl.isEmpty() ? site : apiUrl);
+		var base = HttpUrl.parse(getApiUrl().isEmpty() ? site() : getApiUrl());
 		var url = base == null ? null : base.resolve(path);
 		return url == null ? CANONICAL_SITE : url.toString();
 	}
@@ -1078,7 +1084,7 @@ public class BingoApiClient {
 	 * Returns {knownMember}. Never throws — failures become a null return + log.
 	 */
 	HelloResponse hello(String rsn) {
-		if (apiUrl.isEmpty()) return null;
+		if (getApiUrl().isEmpty()) return null;
 		// The token rides along when we have one. This call has never REQUIRED it — anyone running the
 		// plugin may say hello — but on the canonical address, which names no clan, the token is the
 		// only thing left that can say which clan is being greeted. A site addressed by /c/<slug> or
@@ -1104,7 +1110,7 @@ public class BingoApiClient {
 	 * Tolerates network/parse failures by returning false — a hidden panel is the safe default.
 	 */
 	boolean fetchIsAdmin(String accountToken) {
-		if (apiUrl.isEmpty() || empty(accountToken)) return false;
+		if (getApiUrl().isEmpty() || empty(accountToken)) return false;
 		try {
 			return execute(readClient, tokenRequest(API + "me", accountToken).get(), (r, body) -> {
 				// 401 = this token's user isn't an admin (or the token is stale). Anything else is
@@ -1124,7 +1130,7 @@ public class BingoApiClient {
 	 * caller's per-user account token (must belong to a site admin).
 	 */
 	ClanSyncResponse syncClan(String accountToken, String clanName, List<ClanMember> members) throws IOException, ClanMismatchException, AdminUnauthorizedException {
-		if (apiUrl.isEmpty()) throw new IOException("Not signed in to Anvil");
+		if (getApiUrl().isEmpty()) throw new IOException("Not signed in to Anvil");
 		// The checked refusals can't leave the lambda, so it hands back the status and they're thrown here.
 		int[] status = new int[1];
 		var responseBody = execute(httpClient, tokenRequest(API + "clan-sync", accountToken).post(json(obj("clanName", clanName, "members", gson.toJsonTree(members)))),
