@@ -71,7 +71,7 @@ class ResponseDiskCache {
 		// Missing or unreadable reads as nothing saved; the next fresh answer overwrites a bad file.
 		var e = readJson(gson, file(kind, account), Entry.class);
 		if (e == null || e.body == null || e.url == null) return null;
-		written.put(kind, e.etag != null ? e.etag : Integer.toString(e.body.hashCode()));
+		written.put(kind, e.etag != null ? e.etag : "" + e.body.hashCode());
 		return e;
 	}
 
@@ -79,7 +79,7 @@ class ResponseDiskCache {
 	void store(String kind, String url, String etag, String body, String rsn) {
 		if (body == null || body.length() > 2_000_000 /* MAX_BODY_CHARS */) return;
 		var acct = account;
-		var marker = etag != null ? etag : Integer.toString(body.hashCode());
+		var marker = etag != null ? etag : "" + body.hashCode();
 		if (marker.equals(written.get(kind))) return;
 		var f = file(kind, acct);
 		if (f == null) return;
