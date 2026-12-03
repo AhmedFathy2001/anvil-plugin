@@ -1507,6 +1507,11 @@ public class AnvilPlugin extends Plugin {
 	void warn(String s) {
 		tell(WARN, s);
 	}
+	void emitFact(JsonObject f) {
+		var o = new Out();
+		o.facts.add(f);
+		emit(o);
+	}
 	void http(Runnable r) {
 		api.interactiveExecutor().execute(r);
 	}
@@ -3872,10 +3877,10 @@ public class AnvilPlugin extends Plugin {
 	/* ----------------------------- Rules (site-matched facts) ----------------------------- */
 
 	/** One event's outcome: print now, move the panel rows, and hand the fact on (with a screenshot or not). */
-	void emit(RuleEngine.Out o) {
+	void emit(Out o) {
 		emit(o, o.coop ? coopFingerprint() : null);
 		if (o.streak != null) onClient(() -> {
-			var me = client.getLocalPlayer();
+			var me = player();
 			var top = client.getTopLevelWorldView();
 			streakBoss = o.streak;
 			streakLabel = o.streakLabel;
@@ -3894,22 +3899,20 @@ public class AnvilPlugin extends Plugin {
 	 * a teleport, a walk to the bank)? The site breaks that boss's streaks, as on a death.
 	 */
 	void streakTick() {
-		var me = client.getLocalPlayer();
+		var me = player();
 		var top = client.getTopLevelWorldView();
 		if (streakBoss == null || me == null || top == null) return;
 		boolean inst = top.isInstance();
 		if (inst == streakInst && (inst || streakAt == null || me.getWorldLocation().distanceTo2D(streakAt) <= 40)) return;
-		var f = RuleEngine.fact("left");
+		var f = fact("left");
 		f.addProperty("src", streakBoss);
-		var o = new RuleEngine.Out();
-		o.facts.add(f);
-		emit(o);
+		emitFact(f);
 		warn(streakLabel + ": streak lost, you left the area. Back to 0.");
 		streakBoss = null;
 	}
 
 	/** ...with who was there, read when it happened ({@code coop}). */
-	void emit(RuleEngine.Out o, CoopFingerprint coop) {
+	void emit(Out o, CoopFingerprint coop) {
 		o.raised.forEach((t, have) -> raiseLocal(t, (int) min(have, Integer.MAX_VALUE), now()));
 		if (!o.gains.isEmpty()) {
 			o.gains.forEach(this::relayGain);
@@ -4853,11 +4856,9 @@ public class AnvilPlugin extends Plugin {
 			// 5s in (the party has loaded): this player's read, for the site to pool with the party's before any kill is judged.
 			if (!toaSent && now() - toaEntryAt > 5000 && toaInvosWanted() && live()) {
 				toaSent = true;
-				var f = RuleEngine.fact("toa");
+				var f = fact("toa");
 				toaTag(f);
-				var o = new RuleEngine.Out();
-				o.facts.add(f);
-				emit(o);
+				emitFact(f);
 			}
 			return;
 		}
@@ -4955,7 +4956,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** A CoX layout, once scouted, against a tile's rooms: a needed one missing (when every room is known) or a banned one in it. */
-	String roomWhy(RuleEngine.Limit l) {
+	String roomWhy(Limit l) {
 		// Only once the raid is under way (a monster hit): scouting and reloading for a layout in the start room is no failure.
 		if (coxRooms == null || varbit(RAIDS_CLIENT_INDUNGEON) != 1 || !enc.on || enc.npcs.isEmpty()) return null;
 		var have = new HashSet<String>();
@@ -5219,7 +5220,7 @@ public class AnvilPlugin extends Plugin {
 			// Who was there is read NOW, while the party is still together in the Warden's room.
 			var coop = r.coop ? coopFingerprint() : null;
 			creditAtRaidLevel(r.key(), r.lvl, "Deathless run", r.label,
-					level -> emit(rules.credit(new RuleEngine.Out(), r, 1, null, "party", party, "lvl", toaLevel(r, level)), coop));
+					level -> emit(rules.credit(new Out(), r, 1, null, "party", party, "lvl", toaLevel(r, level)), coop));
 		}
 		return !hit.isEmpty();
 	}
@@ -5263,7 +5264,7 @@ public class AnvilPlugin extends Plugin {
 
 
 	/** The ToA raid level for a fact, only on a ToA tile. */
-	static Integer toaLevel(RuleEngine.EventRule r, int level) {
+	static Integer toaLevel(EventRule r, int level) {
 		return isToa(r.key()) && level > 0 ? level : null;
 	}
 
@@ -5314,7 +5315,7 @@ public class AnvilPlugin extends Plugin {
 		var hit = rules.match("timed", r -> timedHit(lower, r.key()), seconds, clock, partySize(), null,
 				t -> claim(lastTimedSubmittedAt, t, now, TIMED_DEDUP_WINDOW_MS), new ArrayList<>());
 		for (var r : hit) creditAtRaidLevel(r.key(), r.lvl, "Timed clear", r.label,
-				level -> emit(rules.credit(new RuleEngine.Out(), r, 1, clock, "sec", seconds, "lvl", toaLevel(r, level))));
+				level -> emit(rules.credit(new Out(), r, 1, clock, "sec", seconds, "lvl", toaLevel(r, level))));
 		return !hit.isEmpty();
 	}
 
@@ -7847,7 +7848,7 @@ public class AnvilPlugin extends Plugin {
 	 * tracker, and say whether one reached its goal (the stat push then goes now, not after the streak
 	 * settles, so the site completes the tile while the member is still looking at it).
 	 */
-	boolean statMoved(RuleEngine.Out o) {
+	boolean statMoved(Out o) {
 		say(o.say);
 		o.raised.forEach((t, have) -> {
 			raiseLocal(t, have, now());
@@ -8682,14 +8683,12 @@ public class AnvilPlugin extends Plugin {
 			streakBoss = null; // the death breaks it already
 			// A fight we died in: how long we lasted, for survival tiles (and what we used), judged on the site.
 			if (enc.on && encFoe != null && !empty(encFoe.getName()) && encWanted() && live()) {
-				var o = new RuleEngine.Out();
-				var f = RuleEngine.fact("fight");
+				var f = fact("fight");
 				f.addProperty("n", encFoe.getName());
 				f.addProperty("out", "death");
 				var j = enc.json(now());
 				if (j != null) f.add("enc", j);
-				o.facts.add(f);
-				emit(o);
+				emitFact(f);
 			}
 			enc.end(now());
 			ownDeath();
