@@ -146,7 +146,7 @@ public class AnvilPlugin extends Plugin {
 	// through AnvilSidebarDataSource (see provideSidebarDataSource).
 	@Inject ClientToolbar clientToolbar;
 
-	@Inject AnvilSidebarPanel sidebarPanel;
+	@Inject AnvilSidebarPanel panel;
 
 	NavigationButton navButton;
 
@@ -1111,7 +1111,7 @@ public class AnvilPlugin extends Plugin {
 		// The Patron star's chat icon loads asynchronously; asked for now, it's ready by the first line
 		// that needs it instead of that line going out without it.
 		chatStar();
-		chatFlair.tenureIcon = (e, opaque, shift) -> {
+		flair.tenureIcon = (e, opaque, shift) -> {
 			long f = e.t == TENURE_STEPS ? chatFrame() : -1;
 			return tenureIcon(e, opaque, f < 0 || f / 3 % 30 > 3 ? -1 : (int) (f / 3 % 30), shift);
 		};
@@ -1137,7 +1137,7 @@ public class AnvilPlugin extends Plugin {
 		try {
 			var pluginDir = getPluginDirectory();
 			proofStore.setRoot(pluginDir);
-			bannerSound.setOnClipsChanged(this::repaintSidebar); // a poll wouldn't redraw for it
+			bannerSound.setOnClipsChanged(this::repaint); // a poll wouldn't redraw for it
 			bannerSound.setRoot(pluginDir.join("sounds"));
 			notifyOutbox.setDir(pluginDir.join("outbox", "notify"));
 			pushStash.setDir(pluginDir.join("outbox"));
@@ -1186,7 +1186,7 @@ public class AnvilPlugin extends Plugin {
 		// A count the site lowered (a deleted submission): the panel asks for its views again now,
 		// not at the 15s catch-up, so the old number doesn't sit on screen.
 		optimistic.onDrop(this::boardChanged);
-		flairTip = new ChatFlairTooltip(client, tooltipManager, chatFlair, this::flairOn);
+		flairTip = new ChatFlairTooltip(client, tooltipManager, flair, this::flairOn);
 		overlayManager.add(flairTip);
 		tileTracker.setShownProgress(this::shownProgress);
 		tileTracker.setNotes(tileId -> {
@@ -1218,7 +1218,7 @@ public class AnvilPlugin extends Plugin {
 		tileTracker.startUp();
 
 		// Mount the always-on progress sidebar in the RuneLite toolbar.
-		navButton = NavigationButton.builder().tooltip("Anvil progress").icon(ImageUtil.loadImageResource(getClass(), "/com/anvil/sidebar_icon.png")).priority(7).panel(sidebarPanel).build();
+		navButton = NavigationButton.builder().tooltip("Anvil progress").icon(ImageUtil.loadImageResource(getClass(), "/com/anvil/sidebar_icon.png")).priority(7).panel(panel).build();
 		clientToolbar.addNavigation(navButton);
 		keyManager.registerKeyListener(eventChatKey);
 		keyManager.registerKeyListener(clipKey);
@@ -1259,12 +1259,12 @@ public class AnvilPlugin extends Plugin {
 				if (relayOn()) clientThread.invoke(() -> showRelay(m));
 			} else if (execLive()) executor.execute(() -> safely("push", () -> applyPush(m)));
 		});
-		sidebarPanel.setPushLive(pushSocket::live);
+		panel.setPushLive(pushSocket::live);
 		profileLookup.setPanelOpener(name -> {
 			var nav = navButton;
-			if (nav == null || !sidebarPanel.playerCardsAvailable()) return false;
+			if (nav == null || !panel.playerCardsAvailable()) return false;
 			invokeLater(() -> clientToolbar.openPanel(nav));
-			sidebarPanel.showLookup(name);
+			panel.showLookup(name);
 			return true;
 		});
 		profileLookup.startUp();
@@ -1304,7 +1304,7 @@ public class AnvilPlugin extends Plugin {
 			var cfg = api.seedFromDisk(cfgEntry, PluginConfigResponse.class);
 			if (cfg == null || siteAnswered) return; // the site beat the disk to it
 			savedConfig = cfg;
-			repaintSidebar();
+			repaint();
 		}));
 		// Notifications a previous session couldn't deliver.
 		submit(() -> safely("notifyOutbox", outbox::load));
@@ -1320,7 +1320,7 @@ public class AnvilPlugin extends Plugin {
 			submit(() -> {
 				safely("refreshConfig", this::refreshConfig);
 				safely("probeAdmin", this::probeAdmin);
-				repaintSidebar();
+				repaint();
 			});
 		}
 
@@ -1587,12 +1587,12 @@ public class AnvilPlugin extends Plugin {
 			navButton = null;
 		}
 		// Its timers (countdowns, auto-refresh) must not outlive the plugin; the panel is a singleton.
-		if (sidebarPanel != null) invokeLater(sidebarPanel::onDeactivate);
+		if (panel != null) invokeLater(panel::onDeactivate);
 		bannerSound.shutdown();
 		resetCoffer(false);
 		capturing = false;
 		profileLookup.shutDown();
-		if (sidebarPanel != null) sidebarPanel.cancelSignIn();
+		if (panel != null) panel.cancelSignIn();
 		// Cancel every task this plugin scheduled, before the executor itself is shut down.
 		for (var task : loopTasks) cancel(task);
 		loopTasks.clear();
@@ -1710,7 +1710,7 @@ public class AnvilPlugin extends Plugin {
 
 	@Subscribe void onOverlayMenuClicked(OverlayMenuClicked e) {
 		// Every plugin's overlay menu clicks arrive here; only our own Unpin entries are ours to act on.
-		if (tileTracker.unpinFrom(e.getOverlay(), e.getEntry().getOption())) repaintSidebar();
+		if (tileTracker.unpinFrom(e.getOverlay(), e.getEntry().getOption())) repaint();
 	}
 
 	/**
@@ -1796,7 +1796,7 @@ public class AnvilPlugin extends Plugin {
 	@Singleton
 	AnvilSidebarDataSource provideSidebarDataSource(BingoApiClient api, ScheduledExecutorService sharedExecutor) {
 		// Take the (singleton) client as a PARAMETER, not this.field: Guice can invoke this provider to
-		// satisfy the sidebarPanel dependency BEFORE the plugin's own @Inject fields are populated, so
+		// satisfy the panel dependency BEFORE the plugin's own @Inject fields are populated, so
 		// reading this.api here would NPE and the whole plugin would fail to load. The param is
 		// resolved (and the singleton constructed) by Guice first, so it's non-null; the config/stat
 		// method references bind lazily and are only invoked at fetch time. The executor is RuneLite's
@@ -1836,7 +1836,7 @@ public class AnvilPlugin extends Plugin {
 			repaintFlair("chatNames".equals(key));
 			return;
 		}
-		if ("shareSeasonal".equals(key) && sidebarPanel != null) invokeLater(sidebarPanel::seasonalChanged);
+		if ("shareSeasonal".equals(key) && panel != null) invokeLater(panel::seasonalChanged);
 		if ("shareItems".equals(key)) {
 			// Off: what was sent goes, for every character (shareItems), and nothing more is sent. On: read what's held now.
 			itemsSeen.clear();
@@ -2271,7 +2271,7 @@ public class AnvilPlugin extends Plugin {
 		resolveDuplicateScroll();
 		if ((client.getWidget(InterfaceID.Collection.FRAME) != null) != clogOpen) {
 			clogOpen = !clogOpen;
-			repaintSidebar();
+			repaint();
 		}
 		var modeBatch = modeLines.drain(now());
 		if (modeBatch != null && pluginConfig != null && siteOn() && config.shareSeasonal() && execLive()) captureFrameAsync(png -> {
@@ -2320,7 +2320,7 @@ public class AnvilPlugin extends Plugin {
 		if (before != clanRosterReadable) {
 			var cs = client.getClanSettings();
 			log.info("Clan roster {} (channel={}, settings={}, members={})", clanRosterReadable ? "readable" : "not readable", client.getClanChannel() != null, cs != null, cs == null || cs.getMembers() == null ? 0 : cs.getMembers().size());
-			repaintSidebar();
+			repaint();
 		}
 		// Push a settled transmit AS SOON AS it settles, not at the next 30-second tick: a sync somebody
 		// pressed a button for can't wait thirty seconds for a two-second job.
@@ -2540,7 +2540,7 @@ public class AnvilPlugin extends Plugin {
 		if (on && freshLoginPending) {
 			freshLoginPending = false;
 			sessionLoginAtMs = now();
-			repaintSidebar(); // "Track on screen" is in-game only
+			repaint(); // "Track on screen" is in-game only
 		}
 		// Re-read on every login: the levels belong to the account that just logged in, and the
 		// previous one's are worse than nothing (a 99 on the alt reads as a 99 already announced).
@@ -2599,7 +2599,7 @@ public class AnvilPlugin extends Plugin {
 			// the answer rather than let the sidebar rank clans on the previous account's standing.
 			knownMember = null;
 			tileTracker.forAccount(-1);
-			repaintSidebar(); // drop "Track on screen" with the session
+			repaint(); // drop "Track on screen" with the session
 			// Back at the login screen: the next LOGGED_IN really is a new session, and until it
 			// arrives we don't have one at all.
 			freshLoginPending = true;
@@ -2641,7 +2641,7 @@ public class AnvilPlugin extends Plugin {
 			resetCompletionBaseline();
 			// Logged out: claims and roster sync need a character in game, so redraw now rather than
 			// leaving their buttons up until the panel's next 15s poll.
-			repaintSidebar();
+			repaint();
 		}
 	}
 
@@ -2712,11 +2712,11 @@ public class AnvilPlugin extends Plugin {
 		if (paused) {
 			log.info("{} is Not my account", rsn);
 			dropConfigForPausedAccount();
-			repaintSidebar();
+			repaint();
 			return;
 		}
 		// The name is known now; say so before the config round trip rather than after it.
-		repaintSidebar();
+		repaint();
 		loadProfileSyncState(rsn);
 		// Refresh config for the character we just logged into so tracking reflects THIS
 		// account's enrollment right away — when one person plays several accounts, only
@@ -2727,13 +2727,13 @@ public class AnvilPlugin extends Plugin {
 		safely("tileTracker", tileTracker::poll);
 		safely("restorePushes", () -> restorePushes(rsn, api.getAccountHash()));
 		// The board and event are what the member is waiting for; show them before hello + admin.
-		repaintSidebar();
+		repaint();
 		sendHello();
 		safely("probeAdmin", this::probeAdmin);
-		repaintSidebar();
+		repaint();
 		checkSetup();
 		announceAccountOnce(rsn, accountHash);
-		repaintSidebar();
+		repaint();
 	}
 
 	/**
@@ -2786,7 +2786,7 @@ public class AnvilPlugin extends Plugin {
 				done.accept(msg("oops"));
 			} finally {
 				accountActionRunning = false;
-				repaintSidebar();
+				repaint();
 			}
 		});
 	}
@@ -3290,8 +3290,8 @@ public class AnvilPlugin extends Plugin {
 		// and actions ("Message", "Add friend" / "Remove friend", reply, report) from the MessageNode's
 		// name, and a name carrying colour tags fails its friend check and acts on the wrong name. Here only
 		// a broadcast that starts with a Supporter's name is noted, so the walk knows its widget.
-		if (FLAIR_BROADCASTS.contains(e.getType()) && !chatFlair.isEmpty() && flairOn()) {
-			var k = chatFlair.leadKey(msg);
+		if (FLAIR_BROADCASTS.contains(e.getType()) && !flair.isEmpty() && flairOn()) {
+			var k = flair.leadKey(msg);
 			if (k != null) flairBroadcasts.add(k);
 		}
 		relayHeard(e);
@@ -4125,8 +4125,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	void boardChanged() {
-		var p = sidebarPanel;
-		if (p != null) p.boardChanged();
+		if (panel != null) panel.boardChanged();
 	}
 
 	void processLoot(String source, Collection<ItemStack> items, String kind) {
@@ -4362,9 +4361,8 @@ public class AnvilPlugin extends Plugin {
 				tripArmed = api.postJson("/api/plugin/items", body, "Items push failed", false).contains("\"armed\":true");
 				if (body.remove("state") != null) stateSent = state;
 				for (var k : SHARED.values()) if (body.has(k)) itemsSent.put(k, body.getAsJsonObject(k).getAsJsonArray("items"));
-				var sp = sidebarPanel;
-				if (sp != null && body.size() > 0) sp.itemsPushed();
-				if (sp != null && body.has("equipment")) sp.wornGearSent();
+				if (panel != null && body.size() > 0) panel.itemsPushed();
+				if (panel != null && body.has("equipment")) panel.wornGearSent();
 			} catch (Exception e) {
 				itemsDirty = true;
 				wornNextAt = itemsNextAt = now() + 300_000;
@@ -4441,13 +4439,13 @@ public class AnvilPlugin extends Plugin {
 		tripDue = -1;
 		if (tripAgain) {
 			tripAgain = false;
-			if (sidebarPanel != null) sidebarPanel.tripRecheck();
+			if (panel != null) panel.tripRecheck();
 			return;
 		}
 		var args = tripContent == null ? Map.of("region", "" + region, "why", "bank-close") : Map.of("region", "" + region, "why", "bank-close", "content", tripContent);
 		tripContent = null;
 		var open = config.tripAutoOpen();
-		submit(() -> { if (sidebarPanel != null) sidebarPanel.showTrip(args, open); });
+		submit(() -> { if (panel != null) panel.showTrip(args, open); });
 	}
 
 
@@ -5557,7 +5555,7 @@ public class AnvilPlugin extends Plugin {
 		// The panel is currently showing a clan reached with the OLD credentials. Drop it before
 		// anything else: on a wrong URL or a bad token nothing ever arrives to replace it, and a
 		// member who just changed their settings would sit looking at the clan they left.
-		invokeLater(sidebarPanel::clearForCredentialChange);
+		invokeLater(panel::clearForCredentialChange);
 		if (!execLive()) return;
 		cancel(pendingRefresh);
 		if (!siteOn()) {
@@ -5580,12 +5578,12 @@ public class AnvilPlugin extends Plugin {
 			helloSent = false;
 			// Half-configured (URL but no token, or vice versa): nothing to fetch, but the panel
 			// still needs to re-evaluate its sign-in row against the new state.
-			repaintSidebar();
+			repaint();
 			return;
 		}
 		submit(() -> {
 			safely("refreshConfig", this::refreshConfig);
-			repaintSidebar();
+			repaint();
 		});
 	}
 
@@ -5859,7 +5857,7 @@ public class AnvilPlugin extends Plugin {
 		adminProbed = true;
 		lastAdminProbeAt = now();
 		// Repaint the side panel so the admin button appears/disappears.
-		if (isAdmin != (isAdmin = api.fetchIsAdmin(token))) repaintSidebar();
+		if (isAdmin != (isAdmin = api.fetchIsAdmin(token))) repaint();
 	}
 
 	/**
@@ -5923,7 +5921,7 @@ public class AnvilPlugin extends Plugin {
 				// it and take the button away now rather than after the grace period.
 				clanRosterReadable = false;
 				rosterMissingTicks = CLAN_ROSTER_GRACE_TICKS;
-				repaintSidebar();
+				repaint();
 				syncFailed(cb, !automatic, null, msg("joinClanFirst"));
 				return;
 			}
@@ -6071,7 +6069,7 @@ public class AnvilPlugin extends Plugin {
 			fetchLock.unlock();
 		}
 		onTileConfirmedDone(tileId);
-		if (sidebarPanel != null) invokeLater(sidebarPanel::tileCompleted);
+		if (panel != null) invokeLater(panel::tileCompleted);
 		if (!config.teamCompletionBanner()) return false;
 		// A drop's own popup already showed it complete: no second popup, but the chat line still says so.
 		if (!shownTiles.contains(tileId) && clogBanner.show("Anvil Bingo", "Tile complete!", label)) playBannerSound();
@@ -6126,8 +6124,7 @@ public class AnvilPlugin extends Plugin {
 				} else if (!shownTiles.contains(t.tileId)) newlyDone.add(t);
 			}
 		}
-		var sp = sidebarPanel;
-		if (anyDone && sp != null) invokeLater(sp::tileCompleted);
+		if (anyDone && panel != null) invokeLater(panel::tileCompleted);
 		if (newlyDone.isEmpty() || !config.teamCompletionBanner() || cfg.quiet) return;
 		// Banner only the hardest (most points) tile this poll to avoid a burst of banners.
 		// A combo whose part this client just bannered ("Tile complete!" on the drop) has had its popup.
@@ -6171,7 +6168,7 @@ public class AnvilPlugin extends Plugin {
 		// star: the chatbox pass paints it in their colours for the chat surface and moves a Patron's (anvilLine).
 		by.forEach((n, l) -> fold(l, 1).forEach(line -> {
 			var who = clean(n.trim());
-			var e = who.isEmpty() || !flairOn() ? null : chatFlair.entry(who);
+			var e = who.isEmpty() || !flairOn() ? null : flair.entry(who);
 			// A tenure icon is added by the chatbox pass; a star here as well would show twice.
 			if (e != null) sendChatLine("Anvil", line + " — by ", DONE, null, (e.t == null && Boolean.TRUE.equals(e.s) ? chatStar() : "") + who + "!");
 			else tell(DONE, line + (who.isEmpty() ? "" : " — by " + who) + "!");
@@ -6300,15 +6297,14 @@ public class AnvilPlugin extends Plugin {
 		forgetAdminAnswerOnClanChange();
 		if (executor != null) executor.execute(() -> {
 			refreshConfig();
-			repaintSidebar();
+			repaint();
 		});
 		// No executor means startUp hasn't run, so there is no panel waiting on a fetch either.
-		else repaintSidebar();
+		else repaint();
 	}
 
 	/** Ask the sidebar to re-read, from the EDT — it is Swing, and callers here are on worker threads. */
-	void repaintSidebar() {
-		var panel = sidebarPanel;
+	void repaint() {
 		if (panel != null) invokeLater(panel::refresh);
 	}
 
@@ -6371,10 +6367,10 @@ public class AnvilPlugin extends Plugin {
 	long chatPatternsFetchedAt;
 	OverridesResponse chatPatternsApplied;
 
-	ChatFlair chatFlair = new ChatFlair();
+	ChatFlair flair = new ChatFlair();
 	long chatFlairFetchedAt;
 	/** Socket deltas and jittered catch-ups (ChatFlairSync); HTTP on OkHttp's pool, never the client thread. */
-	final ChatFlairSync chatFlairSync = new ChatFlairSync(chatFlair, new ChatFlairSync.Source() {
+	final ChatFlairSync chatFlairSync = new ChatFlairSync(flair, new ChatFlairSync.Source() {
 		public Since since(int v) {
 			return api.fetchChatFlairSince(v);
 		}
@@ -6406,7 +6402,7 @@ public class AnvilPlugin extends Plugin {
 		var file = chatFlairFile;
 		if (ex == null || rc == null || file == null) return;
 		synchronized (chatFlairSync) {
-			if (chatFlairSave == null || chatFlairSave.isDone()) chatFlairSave = ex.schedule(() -> http(() -> rc.storeShared(file, chatFlair.toWire())), 5, SECONDS);
+			if (chatFlairSave == null || chatFlairSave.isDone()) chatFlairSave = ex.schedule(() -> http(() -> rc.storeShared(file, flair.toWire())), 5, SECONDS);
 		}
 	}
 
@@ -6425,7 +6421,7 @@ public class AnvilPlugin extends Plugin {
 			// Tenure icons register asynchronously: ask for every style's now, so lines don't go out bare.
 			// Every colour a moving gradient star can take (a Legend's glint frames register as they come),
 			// so lines don't go out without one.
-			for (var e : chatFlair.held.styles)
+			for (var e : flair.held.styles)
 				for (int q = 0; e.t != null && q <= (Boolean.TRUE.equals(e.s) && e.g != null && e.g.size() >= 2 ? 40 : 0); q++) {
 					tenureIcon(e, false, -1, q / 40.0);
 					tenureIcon(e, true, -1, q / 40.0);
@@ -6441,7 +6437,6 @@ public class AnvilPlugin extends Plugin {
 				for (int r : FLAIR_ROOTS) flairInterface(r);
 			});
 		});
-		var panel = sidebarPanel;
 		if (panel != null) panel.flairChanged();
 	}
 
@@ -6456,15 +6451,15 @@ public class AnvilPlugin extends Plugin {
 
 	/** Supporter names off in game menus and interfaces (friends list, channel member lists). */
 	boolean menusOff() {
-		return !menusFlair() || chatFlair.isEmpty();
+		return !menusFlair() || flair.isEmpty();
 	}
 
 	boolean flairOff() {
-		return !flairOn() || chatFlair.isEmpty();
+		return !flairOn() || flair.isEmpty();
 	}
 
 	ChatFlair.Entry flairOf(String rsn) {
-		return chatFlair.entry(rsn);
+		return flair.entry(rsn);
 	}
 
 	/** Client thread: what was last seen and done to one chatbox line widget (by index). */
@@ -6585,20 +6580,20 @@ public class AnvilPlugin extends Plugin {
 			// Which widget is which comes from the layout, never from what the text says: a typed
 			// "[Clan] Bob:" or "Bob has completed a quest: …" is someone's message widget.
 			var sender = text.indexOf(':') >= 0 && senderColumn(i, lines.length, x, y, shown);
-			var painted = sender ? chatFlair.paintSender(text, star, opaque, shift) : null;
+			var painted = sender ? flair.paintSender(text, star, opaque, shift) : null;
 			var lead = false;
 			if (!sender && !flairBroadcasts.isEmpty() && flairBroadcasts.contains(ChatFlair.key(text))
 					&& !typedBySomeone(i, x, y, shown)) {
-				painted = chatFlair.paintLead(text, star, opaque, shift);
+				painted = flair.paintLead(text, star, opaque, shift);
 				lead = true;
 			}
 			// Our own lines naming someone ("Tile complete: … — by Bob!"): a player can't write a non-sender
 			// "[Anvil]" line, so its names are painted, and move, like a sender's.
 			var ours = painted == null && !sender && ANVIL_LINE.matcher(ChatFlair.shown(text).text).lookingAt(); // a line Anvil wrote itself, after any timestamp
-			if (ours) painted = chatFlair.paintNames(text, opaque, shift);
+			if (ours) painted = flair.paintNames(text, opaque, shift);
 			if (painted != null) {
 				w.setText(painted);
-				if (moving || (sender ? chatFlair.movingSender(text) : ours ? chatFlair.movingNames(text) : lead && chatFlair.movingLead(text))) c.moving = text;
+				if (moving || (sender ? flair.movingSender(text) : ours ? flair.movingNames(text) : lead && flair.movingLead(text))) c.moving = text;
 				if (sender) makeRoom(lines, i, text, painted);
 				text = w.getText();
 			}
@@ -6749,12 +6744,12 @@ public class AnvilPlugin extends Plugin {
 				}
 				var column = ChatFlair.column(text);
 				var sender = column ? beside(i, n, pmAx, pmAy, pmShown, false) : !beside(i, n, pmAx, pmAy, pmShown, true);
-				var painted = sender ? chatFlair.paintPmLine(text, chatStar(), false, shift) : null;
+				var painted = sender ? flair.paintPmLine(text, chatStar(), false, shift) : null;
 				if (painted != null) {
 					w.setText(painted);
 					d = column ? starRoom(text, painted, w.getFont()) : new int[2];
 					pmPainted.put(painted, d);
-					if (repaint || chatFlair.movingSender(text)) pmMoving.put(w, new String[]{text, painted});
+					if (repaint || flair.movingSender(text)) pmMoving.put(w, new String[]{text, painted});
 					else pmMoving.remove(w);
 				} else if (column && sender && text.contains("<img=")) {
 					// Nothing of ours to paint, but the name carries an icon (the Anvil chat mark): the game
@@ -7052,10 +7047,10 @@ public class AnvilPlugin extends Plugin {
 		walk(root, w -> {
 			var text = w.getText();
 			var had = menuFlair.get(w);
-			var painted = had != null && had.painted.equals(text) ? null : chatFlair.paintNames(text, opaque, shift);
+			var painted = had != null && had.painted.equals(text) ? null : flair.paintNames(text, opaque, shift);
 			if (painted != null) {
 				w.setText(painted);
-				menuFlair.put(w, new Painted(text, painted, chatFlair.movingNames(text), opaque, null, null, 0));
+				menuFlair.put(w, new Painted(text, painted, flair.movingNames(text), opaque, null, null, 0));
 			}
 		});
 	}
@@ -7076,11 +7071,11 @@ public class AnvilPlugin extends Plugin {
 			var plain = s.painted.equals(current) ? s.plain : current;
 			// Ours and not due a new animation frame: one compare. Rewritten by the game: repaint now.
 			if (plain != current && !(move && s.moving)) continue;
-			var painted = chatFlair.paintNames(plain, s.opaque, shift);
+			var painted = flair.paintNames(plain, s.opaque, shift);
 			if (painted == null) { it.remove(); continue; }
 			s.plain = plain;
 			s.painted = painted;
-			s.moving = chatFlair.movingNames(plain);
+			s.moving = flair.movingNames(plain);
 			w.setText(painted);
 		}
 	}
@@ -7097,7 +7092,7 @@ public class AnvilPlugin extends Plugin {
 	void flairMenuTargets() {
 		// Cheap checks first, and nothing that reads varbits before login: those aren't loaded yet and
 		// getVarbitValue threw every frame on the login screen.
-		if (!menusFlair() || chatFlair.isEmpty() || !client.isMenuOpen()
+		if (!menusFlair() || flair.isEmpty() || !client.isMenuOpen()
 				|| client.getGameState() != LOGGED_IN
 				|| inDangerousPvp() || client.getWorldType().contains(WorldType.DEADMAN)) return;
 		var frame = chatFrame();
@@ -7110,7 +7105,7 @@ public class AnvilPlugin extends Plugin {
 		for (var e : es) {
 			var p = e.getPlayer();
 			var name = p == null ? null : p.getName();
-			var t = name == null ? null : chatFlair.paintMenuTarget(e.getTarget(), name, true, shift);
+			var t = name == null ? null : flair.paintMenuTarget(e.getTarget(), name, true, shift);
 			if (t != null) e.setTarget(t);
 		}
 	}
@@ -7187,7 +7182,7 @@ public class AnvilPlugin extends Plugin {
 			inputFlairName = me;
 			inputFlairPattern = inputNamePattern(me);
 		}
-		var frame = chatFlair.movingName(me) ? chatFrame() : -1;
+		var frame = flair.movingName(me) ? chatFrame() : -1;
 		var move = frame != inputNameFrame;
 		inputNameFrame = frame;
 		if (text.equals(inputPainted)) {
@@ -7199,7 +7194,7 @@ public class AnvilPlugin extends Plugin {
 		if (!m.find()) return;
 		var shift = chatNameShift(frame);
 		var opaque = opaqueChatbox();
-		var painted = chatFlair.decorateReadable(m.group(1) + me, chatStar(), shift, opaque);
+		var painted = flair.decorateReadable(m.group(1) + me, chatStar(), shift, opaque);
 		if (painted != null) {
 			inputPlain = text;
 			inputPainted = painted + m.group(2) + ":" + text.substring(m.end());
@@ -7240,11 +7235,11 @@ public class AnvilPlugin extends Plugin {
 			for (var w : rows) {
 				var text = w.getText();
 				if (empty(text) || (friends && !online.contains(standardize(text)))) continue;
-				var painted = chatFlair.decorateReadable(text, null, shift, false);
+				var painted = flair.decorateReadable(text, null, shift, false);
 				if (painted != null) {
 					w.setText(painted);
 					nameListPlain.put(w, text);
-					if (chatFlair.movingDecoratedName(text)) nameListMoving.put(w, new String[]{text, painted});
+					if (flair.movingDecoratedName(text)) nameListMoving.put(w, new String[]{text, painted});
 				}
 			}
 		}
@@ -7263,7 +7258,7 @@ public class AnvilPlugin extends Plugin {
 			var s = row.getValue();
 			if (w == null || !s[1].equals(w.getText())) { it.remove(); continue; }
 			if (w.isHidden()) continue;
-			var painted = chatFlair.decorateReadable(s[0], null, shift, false);
+			var painted = flair.decorateReadable(s[0], null, shift, false);
 			if (painted == null) { it.remove(); continue; }
 			w.setText(s[1] = painted);
 		}
@@ -7474,7 +7469,6 @@ public class AnvilPlugin extends Plugin {
 		}
 		if (kind.startsWith("rows")) {
 			// Panel rows (the Feed tab's lists): never the chatbox, never capped — the list batches them.
-			var panel = sidebarPanel;
 			if (panel != null) panel.feedPush(m);
 			if (m.has("cb")) eventChatLine(m);
 			return;
@@ -7501,7 +7495,6 @@ public class AnvilPlugin extends Plugin {
 			return;
 		}
 
-		var panel = sidebarPanel;
 		var meKey = String.valueOf(me);
 		if ("counts".equals(kind)) {
 			// Only counts moved: the team's by tile in c, ours over them, laid on what we hold. The
@@ -7610,18 +7603,18 @@ public class AnvilPlugin extends Plugin {
 					chatFlairFile = file;
 					chatFlairSeeded = false;
 					chatFlairFetchedAt = 0;
-					chatFlair.held = new ChatFlair().held;
+					flair.held = new ChatFlair().held;
 				}
 				if (!chatFlairSeeded && rc != null) {
 					chatFlairSeeded = true;
-					if (chatFlair.adopt(rc.loadShared(file, Wire.class))) repaintFlair();
+					if (flair.adopt(rc.loadShared(file, Wire.class))) repaintFlair();
 				}
 				var at = now();
 				// Holding nothing (a new site, or a fetch that failed mid-deploy): ask again within a minute, not ten.
-				if (at - chatFlairFetchedAt < (chatFlair.isEmpty() ? 60_000L : 10 * 60_000L) /* CHAT_FLAIR_EVERY_MS */) return;
+				if (at - chatFlairFetchedAt < (flair.isEmpty() ? 60_000L : 10 * 60_000L) /* CHAT_FLAIR_EVERY_MS */) return;
 				chatFlairFetchedAt = at;
 				chatFlairSync.sync();
-				if (chatFlair.isEmpty()) log.warn("Anvil Supporter list still empty (v{})", chatFlair.version());
+				if (flair.isEmpty()) log.warn("Anvil Supporter list still empty (v{})", flair.version());
 			});
 		} finally {
 			lastFetchAt = now();
@@ -7891,7 +7884,6 @@ public class AnvilPlugin extends Plugin {
 
 	/** Counts moved here (own progress, a pushed or fetched config): the panel redraws its live ones. */
 	void liveCountsMoved() {
-		var panel = sidebarPanel;
 		if (panel != null) panel.liveCountsMoved();
 	}
 
@@ -8756,7 +8748,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	@Subscribe(priority = -1)
 	void onMenuEntryAdded(MenuEntryAdded e) {
-		if (!menusFlair() || chatFlair.isEmpty()) return;
+		if (!menusFlair() || flair.isEmpty()) return;
 		var entry = e.getMenuEntry();
 		var p = entry.getPlayer();
 		var name = p == null ? null : p.getName();
@@ -8769,7 +8761,7 @@ public class AnvilPlugin extends Plugin {
 		}
 		var m = menuFlairPattern.matcher(target == null ? "" : target);
 		if (!m.find()) return;
-		var painted = chatFlair.decorateReadable(name, null, 0, false);
+		var painted = flair.decorateReadable(name, null, 0, false);
 		if (painted != null) entry.setTarget(target.substring(0, m.start()) + painted + target.substring(m.end()));
 	}
 
@@ -10433,7 +10425,6 @@ public class AnvilPlugin extends Plugin {
 		// "chat:<event>:<channel>": where "Reply in" posts, and the line's colours.
 		var feed = m.getAsJsonArray("feeds").get(0).getAsString().split(":");
 		// Off here, or this board switched off on the site: the panel's Feed tab gets a dot instead.
-		var panel = sidebarPanel;
 		if (!config.eventChatbox() || chatboxOff.contains(feed[1])) {
 			if (panel != null) panel.feedUnread();
 			return;
@@ -10465,7 +10456,7 @@ public class AnvilPlugin extends Plugin {
 		var c = EVENT_COLS[lastChatboxOpaque ? 0 : 1];
 		// The name as in game chat: the Supporter badge and colours (ChatFlair, as on player lines), then
 		// the account-type icon before the name.
-		var d = flairOn() ? chatFlair.decorateReadable(p[1], chatStar(), 0, lastChatboxOpaque) : null;
+		var d = flairOn() ? flair.decorateReadable(p[1], chatStar(), 0, lastChatboxOpaque) : null;
 		var who = d == null ? p[4] + p[1] : d.replaceFirst("^(<img=\\d+>)?", "$1" + p[4]);
 		return relayIcon() + "<col=" + c[0] + ">[" + p[0] + "]</col> " + who + ": <col=" + c["team".equals(p[3]) ? 1 : "all".equals(p[3]) ? 2 : 3] + ">" + p[2] + "</col>";
 	}
@@ -10625,9 +10616,9 @@ public class AnvilPlugin extends Plugin {
 		}
 		// The dataset's look for this surface (own dark/light look, else adapted) wins over the push's
 		// raw colours, so a feed line's name matches the same name in chat.
-		var own = who.isEmpty() || !flairOn() ? null : chatFlair.paintNameFor(w, lastChatboxOpaque);
+		var own = who.isEmpty() || !flairOn() ? null : flair.paintNameFor(w, lastChatboxOpaque);
 		var name = own != null ? own : grad != null ? grad : whoColor != null ? "<col=" + whoColor + ">" + w + "</col>" : w;
-		var fe = own == null ? null : chatFlair.entry(w);
+		var fe = own == null ? null : flair.entry(w);
 		var tone = Tone.of(m.has("tone") ? m.get("tone").getAsString() : null);
 		// The icons on the client thread: a push arrives on the executor, and their caches and the
 		// client's icon list are the chat repaint's too.
@@ -10692,7 +10683,7 @@ public class AnvilPlugin extends Plugin {
 		panelRosterSyncRunning = true;
 		syncClanRoster((ok, msg) -> {
 			panelRosterSyncRunning = false;
-			repaintSidebar(); // the callback lands on the executor or client thread, never the EDT
+			repaint(); // the callback lands on the executor or client thread, never the EDT
 		});
 	}
 
@@ -10714,7 +10705,7 @@ public class AnvilPlugin extends Plugin {
 		var on = client.getGameState() == LOGGED_IN && separateSave(client.getWorldType());
 		if (on == seasonalWorld) return;
 		seasonalWorld = on;
-		if (sidebarPanel != null) invokeLater(sidebarPanel::seasonalChanged);
+		if (panel != null) invokeLater(panel::seasonalChanged);
 	}
 
 	volatile boolean seasonalWorld;
