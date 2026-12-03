@@ -143,7 +143,7 @@ class ChatPatterns {
 		var hints = new HashMap<>(l.hints);
 		hints.remove(key);
 		live = new Live(next, hints);
-		log.warn("Chat pattern {} too slow; default this session", key);
+		log.warn("Chat pattern {} too slow, dropped", key);
 	}
 
 	/**
@@ -200,12 +200,12 @@ class ChatPatterns {
 			throw new IllegalArgumentException("does not compile: " + ex.getDescription());
 		}
 		var m = probe.matcher("");
-		if (!m.matches()) throw new IllegalArgumentException("does not compile cleanly");
+		if (!m.matches()) throw new IllegalArgumentException("doesn't compile");
 		for (var g : e.groups) {
 			try {
 				m.group(g);
 			} catch (IllegalArgumentException ex) {
-				throw new IllegalArgumentException("missing named group (?<" + g + ">…)");
+				throw new IllegalArgumentException("no group " + g);
 			}
 		}
 		// Stress inputs: every sample, each also four times over, then 500 a's and 500 spaces and a "!".
@@ -220,7 +220,7 @@ class ChatPatterns {
 			try {
 				p.matcher(new Budgeted(input, 2_000_000L /* STEP_BUDGET */)).find();
 			} catch (BudgetExceeded ex) {
-				throw new IllegalArgumentException("too slow (catastrophic backtracking)");
+				throw new IllegalArgumentException("too slow");
 			}
 		}
 		return p;
