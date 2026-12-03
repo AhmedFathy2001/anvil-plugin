@@ -43,31 +43,27 @@ class DuplicateInference {
 
 	// Champion's scrolls by NPC name, checked in order: "x*" is a prefix (hobgoblin before goblin),
 	// "*x" a suffix, anything else the whole name.
-	static final Map<String, Integer> CHAMPION_SCROLLS = new LinkedHashMap<>();
-	static {
-		var m = CHAMPION_SCROLLS;
-		m.put("hobgoblin*", CHAMPIONS_CHALLENGE_HOBGOBLIN);
-		m.put("goblin*", CHAMPIONS_CHALLENGE_GOBLIN);
-		m.put("imp", CHAMPIONS_CHALLENGE_IMP);
-		m.put("skeleton*", CHAMPIONS_CHALLENGE_SKELETON);
-		m.put("zombie*", CHAMPIONS_CHALLENGE_ZOMBIE);
-		m.put("ghoul", CHAMPIONS_CHALLENGE_GHOUL);
-		m.put("earth warrior", CHAMPIONS_CHALLENGE_EARTHWARRIOR);
-		m.put("jogre", CHAMPIONS_CHALLENGE_JOGRE);
-		m.put("lesser demon", CHAMPIONS_CHALLENGE_LESSERDEMON);
-		m.put("* giant", CHAMPIONS_CHALLENGE_GIANT);
-	}
+	static final Object[] CHAMPION_SCROLLS = {
+		"hobgoblin*", CHAMPIONS_CHALLENGE_HOBGOBLIN,
+		"goblin*", CHAMPIONS_CHALLENGE_GOBLIN,
+		"imp", CHAMPIONS_CHALLENGE_IMP,
+		"skeleton*", CHAMPIONS_CHALLENGE_SKELETON,
+		"zombie*", CHAMPIONS_CHALLENGE_ZOMBIE,
+		"ghoul", CHAMPIONS_CHALLENGE_GHOUL,
+		"earth warrior", CHAMPIONS_CHALLENGE_EARTHWARRIOR,
+		"jogre", CHAMPIONS_CHALLENGE_JOGRE,
+		"lesser demon", CHAMPIONS_CHALLENGE_LESSERDEMON,
+		"* giant", CHAMPIONS_CHALLENGE_GIANT,
+	};
 
 	/** The champion's scroll item id {@code npc} drops, or null. */
 	static Integer championScrollFor(String npc) {
 		if (npc == null) return null;
 		var n = npc.trim().toLowerCase(Locale.ROOT);
-		for (var e : CHAMPION_SCROLLS.entrySet()) {
-			var k = e.getKey();
+		for (int i = 0; i < CHAMPION_SCROLLS.length; i += 2) {
+			var k = (String) CHAMPION_SCROLLS[i];
 			if (k.endsWith("*") ? n.startsWith(k.substring(0, k.length() - 1))
-				: k.startsWith("*") ? n.endsWith(k.substring(1)) : n.equals(k)) {
-				return e.getValue();
-			}
+				: k.startsWith("*") ? n.endsWith(k.substring(1)) : n.equals(k)) return (Integer) CHAMPION_SCROLLS[i + 1];
 		}
 		return null;
 	}
