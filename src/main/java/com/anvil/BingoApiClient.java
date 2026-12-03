@@ -1261,8 +1261,7 @@ public class BingoApiClient {
 
 	String post(String path, RequestBody payload, String what, boolean classify) throws IOException {
 		// A full URL (configUrl) is already addressed.
-		var url = path.startsWith("/") ? clanUrl(path) : path;
-		return execute(httpClient, authedRequest(url).post(payload), (response, body) -> {
+		return execute(httpClient, authedRequest(path.startsWith("/") ? clanUrl(path) : path).post(payload), (response, body) -> {
 			int code = response.code();
 			if (response.isSuccessful()) return body;
 			if (what == null) {
