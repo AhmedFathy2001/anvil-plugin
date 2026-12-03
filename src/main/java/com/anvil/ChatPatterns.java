@@ -65,14 +65,10 @@ class ChatPatterns {
 	static volatile Map<String, Entry> entries = emptyMap();
 	static volatile Map<String, Pattern> defaults = emptyMap();
 	/** The accepted overrides and their hints, swapped as ONE object so a reader never pairs mismatched halves. */
+	@RequiredArgsConstructor
 	static class Live {
 		final Map<String, Pattern> patterns;
 		final Map<String, String> hints;
-
-		Live(Map<String, Pattern> patterns, Map<String, String> hints) {
-			this.patterns = unmodifiableMap(patterns);
-			this.hints = unmodifiableMap(hints);
-		}
 	}
 
 	static volatile Live live = new Live(new HashMap<>(), new HashMap<>());
