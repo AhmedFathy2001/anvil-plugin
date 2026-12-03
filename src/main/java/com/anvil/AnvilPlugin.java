@@ -4798,6 +4798,8 @@ public class AnvilPlugin extends Plugin {
 		// In a party in the lobby, a tile needs invocations and the tab hasn't been seen lately: an infobox until it is.
 		boolean stale = now() - toaInvoAt > 120_000;
 		if (!toaInvosWanted() || !stale) toaNote(null);
+		// Seen in this party, but over 2 minutes ago: straight away, until it is seen again or the raid starts.
+		else if (toaInvos != null) toaNote("Your invocations were last seen over 2 minutes ago: open the Invocations tab again before entering.");
 		else if (now() - toaNudgeAt > 30_000) toaNote("Open your party's Invocations tab before entering, so this raid's invocations can be confirmed.");
 	}
 
