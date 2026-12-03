@@ -41,7 +41,7 @@ class RuleEngine {
 	static class Limit {
 		int t, mf, md, dl, mh, pn;
 		String label, po;
-		List<String> src, sp;
+		List<String> src, sp, rn, ra;
 		List<Integer> sx;
 		boolean f, p, s, hl, nd;
 	}

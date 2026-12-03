@@ -4740,6 +4740,7 @@ public class AnvilPlugin extends Plugin {
 		var a = new JsonArray();
 		for (var r : e.getRaid().getRooms()) if (r != null && r.getType() != RoomType.START && r.getType() != RoomType.END && r.getType() != RoomType.EMPTY) a.add(r.getName());
 		coxRooms = a;
+		limCheck();
 	}
 
 	/** A tile judges the fight (the site's rule table says so): only then is one tracked. */
@@ -4955,6 +4956,16 @@ public class AnvilPlugin extends Plugin {
 		runLvl = lvl;
 	}
 
+	/** A CoX layout, once scouted, against a tile's rooms: a needed one missing (when every room is known) or a banned one in it. */
+	String roomWhy(RuleEngine.Limit l) {
+		if (coxRooms == null || varbit(RAIDS_CLIENT_INDUNGEON) != 1) return null;
+		var have = new HashSet<String>();
+		coxRooms.forEach(r -> have.add(r.getAsString().toLowerCase()));
+		if (l.ra != null) for (var r : l.ra) if (have.contains(r)) return "the layout has " + r;
+		if (l.rn != null && have.stream().noneMatch(r -> r.contains("unknown"))) for (var r : l.rn) if (!have.contains(r)) return "the layout has no " + r;
+		return null;
+	}
+
 	/** Tiles whose limits this fight already broke (said once each). */
 	final Set<Integer> limFailed = new HashSet<>();
 
@@ -4997,6 +5008,7 @@ public class AnvilPlugin extends Plugin {
 				: spell != null ? "you cast " + spell.replace("autocast ", "an autocast spell ")
 				: l.nd && instanceDeaths > 0 ? "someone in the party died"
 				: l.po != null && party > 0 && !("eq".equals(l.po) ? party == l.pn : "gte".equals(l.po) ? party >= l.pn : party <= l.pn) ? "the party is " + party
+				: roomWhy(l) != null ? roomWhy(l)
 				: l.mf > 0 && bites > l.mf ? bites + " bites, the most is " + l.mf
 				: l.md > 0 && sips > l.md ? sips + " doses, the most is " + l.md : null;
 			if (why == null) continue;
