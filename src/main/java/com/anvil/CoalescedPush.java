@@ -150,9 +150,8 @@ class CoalescedPush {
 			pending.clear();
 			holdingSince = 0;
 		}
-		if (!allowed.getAsBoolean()) {
-			return; // stopped being allowed between queue and flush — the hiscores side still has it
-		}
+		// Stopped being allowed between queue and flush — the hiscores side still has it.
+		if (!allowed.getAsBoolean()) return;
 		try {
 			sender.send(batch);
 		} catch (BingoApiClient.PermanentSubmissionException e) {
