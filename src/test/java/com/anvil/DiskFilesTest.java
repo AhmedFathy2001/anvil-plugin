@@ -279,7 +279,7 @@ public class DiskFilesTest
 		api.configure("token-a");
 		api.setCurrentRsn("Zezima");
 		AnvilPlugin p = new AnvilPlugin();
-		p.apiClient = api;
+		p.api = api;
 		p.pushStash = stash();
 		p.factQueue.add(fact(7));
 
@@ -331,7 +331,7 @@ public class DiskFilesTest
 		api.configure("token-a");
 		api.setCurrentRsn("Zezima");
 		AnvilPlugin p = new AnvilPlugin();
-		p.apiClient = api;
+		p.api = api;
 		p.pushStash = stash();
 		return p;
 	}

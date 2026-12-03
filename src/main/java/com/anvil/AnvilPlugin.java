@@ -230,7 +230,7 @@ public class AnvilPlugin extends Plugin {
 
 	@Inject ConfigManager configManager;
 
-	@Inject BingoApiClient apiClient;
+	@Inject BingoApiClient api;
 
 	@Inject ItemManager itemManager;
 	@Inject net.runelite.client.ui.overlay.infobox.InfoBoxManager infoBoxes;
@@ -919,13 +919,13 @@ public class AnvilPlugin extends Plugin {
 	OptimisticProgress optimistic = new OptimisticProgress();
 	// Debounce buffer: in-game boss name (as seen in chat) → latest ABSOLUTE kill count. Absolute
 	// counts are idempotent, so a kill streak collapses to a single push of the newest value.
-	final CoalescedPush kcPush = statPush("KC", false, b -> apiClient.submitStatKc(b)),
+	final CoalescedPush kcPush = statPush("KC", false, b -> api.submitStatKc(b)),
 	// Debounce buffer: skill name → latest ABSOLUTE XP. Idempotent like KC, so a training burst
 	// collapses to one push of the newest value. Shares KC_PUSH_COALESCE_MS.
-	skillXpPush = statPush("Skill XP", false, b -> apiClient.submitStatXp(b)),
+	skillXpPush = statPush("Skill XP", false, b -> api.submitStatXp(b)),
 	// Debounced like KC; only a RISE over what was last sent goes out, so a varbit firing repeatedly
 	// with the same number doesn't re-send.
-	activityPush = statPush("Activity", true, b -> apiClient.submitStatActivities(b));
+	activityPush = statPush("Activity", true, b -> api.submitStatActivities(b));
 
 	CoalescedPush statPush(String what, boolean onlyRises, CoalescedPush.Sender send) {
 		return new CoalescedPush(what, KC_PUSH_COALESCE_MS, onlyRises, () -> executor, this::statPushAllowed, send, this::refreshConfig);
@@ -1089,7 +1089,7 @@ public class AnvilPlugin extends Plugin {
 
 	// Admin-only clan-roster sync. Authenticated by the player's per-user account token
 	// (config.playerToken()) + their site admin role — verified once per login via GET /api/plugin/me
-	// (apiClient.fetchIsAdmin). There is no admin-link-code mechanism. When isAdmin is true the
+	// (api.fetchIsAdmin). There is no admin-link-code mechanism. When isAdmin is true the
 	// side panel renders a "Sync clan roster" button.
 	@Getter
 	volatile boolean isAdmin;
@@ -1116,11 +1116,11 @@ public class AnvilPlugin extends Plugin {
 			return tenureIcon(e, opaque, f < 0 || f / 3 % 30 > 3 ? -1 : (int) (f / 3 % 30), shift);
 		};
 		// Built before the directory is known: without one they still work, in memory, for the session.
-		var outbox = new NotifyOutbox(gson, () -> executor, apiClient::interactiveExecutor);
-		outbox.setSender(apiClient::sendQueuedNotification);
+		var outbox = new NotifyOutbox(gson, () -> executor, api::interactiveExecutor);
+		outbox.setSender(api::sendQueuedNotification);
 		notifyOutbox = outbox;
-		apiClient.setNotifyOutbox(outbox);
-		apiClient.noShot = k -> {
+		api.setNotifyOutbox(outbox);
+		api.noShot = k -> {
 			var m = me();
 			return m != null && m.noShot != null && m.noShot.contains(k);
 		};
@@ -1145,7 +1145,7 @@ public class AnvilPlugin extends Plugin {
 			rc.setDir(pluginDir.join("cache"));
 			responseCache = rc;
 			clipsDir = pluginDir.join("clips");
-			apiClient.setDiskCache(rc);
+			api.setDiskCache(rc);
 		} catch (Exception e) {
 			log.warn("No plugin directory", e);
 		}
@@ -1180,7 +1180,7 @@ public class AnvilPlugin extends Plugin {
 		// Restore the clan the member last picked, BEFORE the first fetch — otherwise the opening poll
 		// goes out unaddressed and the sidebar shows whichever clan the token happens to resolve to,
 		// then jumps to theirs a few seconds later.
-		apiClient.setChosenClan(cfgGet(CFG_ACTIVE_CLAN));
+		api.setChosenClan(cfgGet(CFG_ACTIVE_CLAN));
 		List.of(overlay, clogBanner, startProofOverlay, tripOverlay).forEach(overlayManager::add);
 		invokeLater(() -> watch(client.getCanvas() == null ? null : SwingUtilities.getWindowAncestor(client.getCanvas())));
 		// A count the site lowered (a deleted submission): the panel asks for its views again now,
@@ -1228,7 +1228,7 @@ public class AnvilPlugin extends Plugin {
 
 		resetCompletionBaseline();
 		executor = Executors.newSingleThreadScheduledExecutor();
-		obs = new ObsClips(apiClient.pushClient, (p, t) -> {
+		obs = new ObsClips(api.pushClient, (p, t) -> {
 			if (t != null) http(() -> postClip(p, t));
 		});
 		obs.say = s -> tell(WARN, s);
@@ -1251,7 +1251,7 @@ public class AnvilPlugin extends Plugin {
 			} catch (Exception e) {
 			}
 		});
-		pushSocket = new PushSocket(apiClient, executor, gson, m -> {
+		pushSocket = new PushSocket(api, executor, gson, m -> {
 			// A view from the live push (docs/PLUGIN_WIRE.md), applied off the socket's thread.
 			// A relayed line goes straight to the client thread: queued behind the executor's other work (a
 			// flush, a config merge), it could wait seconds.
@@ -1278,9 +1278,9 @@ public class AnvilPlugin extends Plugin {
 		// instead of nothing. Fixed for the life of the client — the launcher starts one character.
 		// Withheld for a character marked Not my account: nothing about it goes to Anvil.
 		var launcherName = client.getLauncherDisplayName();
-		apiClient.setRsnHint(optedOutAccounts.containsName(launcherName) ? null : launcherName);
+		api.setRsnHint(optedOutAccounts.containsName(launcherName) ? null : launcherName);
 		// Undecided until the first stamp (see the logout reset): closed if anything is opted out.
-		apiClient.setAccountPaused(!optedOutAccounts.isEmpty());
+		api.setAccountPaused(!optedOutAccounts.isEmpty());
 
 		// Session clock for the starting shot: starting up AT the login screen means the next
 		// LOGGED_IN is a real login we can vouch for — the ordinary "launched the client" case.
@@ -1299,9 +1299,9 @@ public class AnvilPlugin extends Plugin {
 			if (rc == null || !siteOn() || siteAnswered) return;
 			var cfgEntry = rc.load(ResponseDiskCache.CONFIG);
 			// Saved for another character than the one about to play: their team, not this one's.
-			var who = curRsn() != null ? curRsn() : apiClient.getRsnHint();
+			var who = curRsn() != null ? curRsn() : api.getRsnHint();
 			if (cfgEntry != null && cfgEntry.rsn != null && who != null && !Rsn.same(cfgEntry.rsn, who)) return;
-			var cfg = apiClient.seedFromDisk(cfgEntry, PluginConfigResponse.class);
+			var cfg = api.seedFromDisk(cfgEntry, PluginConfigResponse.class);
 			if (cfg == null || siteAnswered) return; // the site beat the disk to it
 			savedConfig = cfg;
 			repaintSidebar();
@@ -1388,7 +1388,7 @@ public class AnvilPlugin extends Plugin {
 					int gen = sentGen;
 					submit(() -> {
 						try {
-							apiClient.submitGameClan(name, rankOut, titleOut, joined);
+							api.submitGameClan(name, rankOut, titleOut, joined);
 							synchronized (sentProgress) {
 								if (gen == sentGen) lastSentGameClan = fingerprint;
 							}
@@ -1449,14 +1449,14 @@ public class AnvilPlugin extends Plugin {
 				try {
 					// One request each: the endpoint takes a category at a time, and these two move
 					// independently.
-					apiClient.submitProgress(changed, quests != null ? "quest" : null, quests);
+					api.submitProgress(changed, quests != null ? "quest" : null, quests);
 					synchronized (sentProgress) {
 						if (gen != sentGen) return;
 						sentProgress.putAll(changed);
 						if (quests != null) sentQuests = questsNow;
 					}
 					if (!empty(caVarps)) {
-						apiClient.submitProgress(emptyMap(), null, null, caVarps, caNow); // non-empty varps: caNow is set
+						api.submitProgress(emptyMap(), null, null, caVarps, caNow); // non-empty varps: caNow is set
 						synchronized (sentProgress) {
 							if (gen == sentGen) sentCaPoints = caNow;
 						}
@@ -1481,11 +1481,11 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	boolean siteOn() {
-		return apiClient.isConfigured();
+		return api.isConfigured();
 	}
 
 	String curRsn() {
-		return apiClient.getCurrentRsn();
+		return api.getCurrentRsn();
 	}
 
 	Player player() {
@@ -1494,7 +1494,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Run {@code r} on the HTTP pool, off the single executor. */
 	void http(Runnable r) {
-		apiClient.interactiveExecutor().execute(r);
+		api.interactiveExecutor().execute(r);
 	}
 
 	static long now() {
@@ -1619,7 +1619,7 @@ public class AnvilPlugin extends Plugin {
 		}
 		var outbox = notifyOutbox;
 		if (outbox != null) outbox.stop();
-		apiClient.setNotifyOutbox(null);
+		api.setNotifyOutbox(null);
 		// What hasn't gone out yet waits on disk for this character's next login. Snapshot here, write
 		// on RuneLite's scheduler (ours is about to stop); the resets below then clear memory.
 		var save = stashPushes();
@@ -1632,7 +1632,7 @@ public class AnvilPlugin extends Plugin {
 		}
 		pluginConfig = null;
 		forgetSaved();
-		apiClient.setDiskCache(null);
+		api.setDiskCache(null);
 		rules.set(null);
 		forgetHeldItems();
 		kcPush.reset();
@@ -1794,15 +1794,15 @@ public class AnvilPlugin extends Plugin {
 	 */
 	@Provides
 	@Singleton
-	AnvilSidebarDataSource provideSidebarDataSource(BingoApiClient apiClient, ScheduledExecutorService sharedExecutor) {
+	AnvilSidebarDataSource provideSidebarDataSource(BingoApiClient api, ScheduledExecutorService sharedExecutor) {
 		// Take the (singleton) client as a PARAMETER, not this.field: Guice can invoke this provider to
 		// satisfy the sidebarPanel dependency BEFORE the plugin's own @Inject fields are populated, so
-		// reading this.apiClient here would NPE and the whole plugin would fail to load. The param is
+		// reading this.api here would NPE and the whole plugin would fail to load. The param is
 		// resolved (and the singleton constructed) by Guice first, so it's non-null; the config/stat
 		// method references bind lazily and are only invoked at fetch time. The executor is RuneLite's
 		// shared client-lifetime scheduler (NOT this.executor, which only exists between startUp/shutDown).
 		// Kept in the signature because the sidebar's device sign-in still paces its poll on it.
-		var delegate = new AnvilSidebarDataSource(this::sidebarConfig, apiClient);
+		var delegate = new AnvilSidebarDataSource(this::sidebarConfig, api);
 		// The starting-shot button's action. Bound after construction for the same reason the
 		// suppliers above are method references: this provider can run before the plugin's own
 		// @Inject fields exist, and the capture only ever fires from a click, long after that.
@@ -1987,7 +1987,7 @@ public class AnvilPlugin extends Plugin {
 	void stampWorld() {
 		var worlds = worldService.getWorlds();
 		var w = worlds == null ? null : worlds.findWorld(client.getWorld());
-		apiClient.setWorld(types(client.getWorldType()), WorldInfo.activity(w == null ? null : w.getActivity()));
+		api.setWorld(types(client.getWorldType()), WorldInfo.activity(w == null ? null : w.getActivity()));
 	}
 
 	// --- Whole-log collection sync ---------------------------------------------------------------
@@ -2165,7 +2165,7 @@ public class AnvilPlugin extends Plugin {
 		var clanName = channel.getName();
 		submit(() -> {
 			try {
-				apiClient.submitCofferLine(line, clanName);
+				api.submitCofferLine(line, clanName);
 			} catch (IOException e) {
 			}
 		});
@@ -2182,7 +2182,7 @@ public class AnvilPlugin extends Plugin {
 		var eventKey = UUID.randomUUID().toString();
 		submit(() -> {
 			try {
-				apiClient.submitClanCoffer(eventKey, observation);
+				api.submitClanCoffer(eventKey, observation);
 			} catch (IOException e) {
 				// A later open sends an absolute snapshot, so a lost transition reconciles without
 				// manufacturing an actor. Never block the client thread retrying a money endpoint.
@@ -2276,7 +2276,7 @@ public class AnvilPlugin extends Plugin {
 		var modeBatch = modeLines.drain(now());
 		if (modeBatch != null && pluginConfig != null && siteOn() && config.shareSeasonal() && execLive()) captureFrameAsync(png -> {
 			try {
-				apiClient.submitModeLines(modeBatch, png, "anvil-mode.png");
+				api.submitModeLines(modeBatch, png, "anvil-mode.png");
 			} catch (IOException e) {
 			}
 		});
@@ -2352,7 +2352,7 @@ public class AnvilPlugin extends Plugin {
 			var live = ownName();
 			if (renamedMidSession(curRsn(), live) && execLive()) {
 				log.info("Renamed to {}", live);
-				apiClient.setCurrentRsn(live);
+				api.setCurrentRsn(live);
 				submit(this::stampAndGreet);
 			}
 		}
@@ -2627,13 +2627,13 @@ public class AnvilPlugin extends Plugin {
 			if (saveForLater != null) submit(saveForLater);
 			// Clear the RSN + account hash so we don't keep stamping the previous account
 			// onto requests that fire before the next login completes.
-			apiClient.setCurrentRsn(null);
-			apiClient.setAccountHash(-1L);
+			api.setCurrentRsn(null);
+			api.setAccountHash(-1L);
 			// FAIL CLOSED until the next character is known. Whoever logs in (or comes back from a
 			// hop) is undecided for the few seconds before stampAndGreet can read their name
 			// and hash — and drops, deaths and chat posts fire in that window. If this install has
 			// marked any character Not my account, send nothing until the stamp has said which.
-			apiClient.setAccountPaused(!optedOutAccounts.isEmpty());
+			api.setAccountPaused(!optedOutAccounts.isEmpty());
 			// Re-seed the team-completion baseline on the next login: while logged out a teammate
 			// may finish tiles, and those shouldn't fire a completion banner when you come back —
 			// only tiles completed while you're actually online should. Clearing the baseline makes
@@ -2699,8 +2699,8 @@ public class AnvilPlugin extends Plugin {
 			return;
 		}
 		stampRetries = 0;
-		apiClient.setCurrentRsn(rsn);
-		apiClient.setAccountHash(accountHash);
+		api.setCurrentRsn(rsn);
+		api.setAccountHash(accountHash);
 		stampWorld();
 		tileTracker.forAccount(accountHash);
 		// "Not my account" on this install: send nothing at all while this character is logged in —
@@ -2708,7 +2708,7 @@ public class AnvilPlugin extends Plugin {
 		// retries ran out without a name or hash we can't tell whose character this is, so with
 		// anything opted out it stays closed (shouldPauseAccount).
 		var paused = shouldPauseAccount(optedOutAccounts, rsn, accountHash);
-		apiClient.setAccountPaused(paused);
+		api.setAccountPaused(paused);
 		if (paused) {
 			log.info("{} is Not my account", rsn);
 			dropConfigForPausedAccount();
@@ -2725,7 +2725,7 @@ public class AnvilPlugin extends Plugin {
 		// Pinned tiles fetched before the name was known came back with no team marked as yours, so
 		// they showed a bare title until the 30s poll. Re-read them now that the site knows who's asking.
 		safely("tileTracker", tileTracker::poll);
-		safely("restorePushes", () -> restorePushes(rsn, apiClient.getAccountHash()));
+		safely("restorePushes", () -> restorePushes(rsn, api.getAccountHash()));
 		// The board and event are what the member is waiting for; show them before hello + admin.
 		repaintSidebar();
 		sendHello();
@@ -2766,9 +2766,9 @@ public class AnvilPlugin extends Plugin {
 	/** What the side panel says about the logged-in character, or null when there's nothing to say. */
 	AccountRow accountRow() {
 		var rsn = curRsn();
-		if (rsn == null || !apiClient.isSignedIn()) return null;
+		if (rsn == null || !api.isSignedIn()) return null;
 		var cfg = pluginConfig;
-		return new AccountRow(rsn, apiClient.isAccountPaused() ? AccountRow.State.PAUSED : cfg != null && "other".equals(cfg.accountStanding) ? AccountRow.State.OTHER : AccountRow.State.TRACKING);
+		return new AccountRow(rsn, api.isAccountPaused() ? AccountRow.State.PAUSED : cfg != null && "other".equals(cfg.accountStanding) ? AccountRow.State.OTHER : AccountRow.State.TRACKING);
 	}
 
 	/**
@@ -2794,7 +2794,7 @@ public class AnvilPlugin extends Plugin {
 	String runAccountAction(AccountRow.Action action) {
 		var rsn = curRsn();
 		// The stamped hash: the one that goes with that name, and no client read off its thread.
-		var stamped = apiClient.getAccountHash();
+		var stamped = api.getAccountHash();
 		long hash = stamped == null ? -1L : Long.parseLong(stamped);
 		if (rsn == null) return "Log in to the account first.";
 		switch (action) {
@@ -2802,8 +2802,8 @@ public class AnvilPlugin extends Plugin {
 				// Local first: whatever the site says, this computer stops sending for it now.
 				optedOutAccounts = optedOutAccounts.with(hash, rsn);
 				cfgSet(CFG_OPTED_OUT_ACCOUNTS, optedOutAccounts.serialize());
-				var r = apiClient.postAccountAction("release");
-				apiClient.setAccountPaused(true);
+				var r = api.postAccountAction("release");
+				api.setAccountPaused(true);
 				dropConfigForPausedAccount();
 				if (r.ok) {
 					tell(msg("notMineUnlinked", rsn));
@@ -2819,15 +2819,15 @@ public class AnvilPlugin extends Plugin {
 			case TRACK_AGAIN: {
 				optedOutAccounts = optedOutAccounts.without(hash, rsn);
 				cfgSet(CFG_OPTED_OUT_ACCOUNTS, optedOutAccounts.serialize());
-				apiClient.setAccountPaused(false);
-				var r = apiClient.postAccountAction("resume");
+				api.setAccountPaused(false);
+				var r = api.postAccountAction("resume");
 				// The normal login round-trip re-links it (the site's auto-link, now that it's no
 				// longer ignored) and loads its board.
 				stampAndGreet();
 				return r.ok ? "Tracking " + rsn + " again." : "Tracking again here. " + (r.error == null ? "" : r.error);
 			}
 			case DISPUTE: {
-				var r = apiClient.postAccountAction("dispute");
+				var r = api.postAccountAction("dispute");
 				// The site says what happens next (an XP check to prove it's yours, or that staff have it).
 				if (r.ok) return r.message == null ? "Sent." : r.message.trim();
 				return r.error == null ? msg("sendFailed") : r.error;
@@ -2895,13 +2895,13 @@ public class AnvilPlugin extends Plugin {
 		var rsn = ownName();
 		// A placeholder name: not sent yet, the real name gets this session's hello. No URL: signed
 		// out, the plugin contacts nothing (BingoApiClient.configure).
-		if (placeholderName(rsn) || apiClient.getApiUrl().isEmpty()) return;
-		var resp = apiClient.hello(rsn);
+		if (placeholderName(rsn) || api.getApiUrl().isEmpty()) return;
+		var resp = api.hello(rsn);
 		helloSent = true;
 		if (resp == null) return;
 		// A clan learned after log in re-tickets the chat relay, or clan lines never reach its clan room.
 		// The site answers membership only to a signed-in caller; signed out mid-greeting, it is unknown.
-		var known = apiClient.needsSignIn() ? null : resp.knownMember;
+		var known = api.needsSignIn() ? null : resp.knownMember;
 		if (!Objects.equals(known, knownMember)) pushSoon();
 		knownMember = known;
 		// The breadcrumb this decision never left. "Tracked as a guest" fired once against a clan the
@@ -2916,7 +2916,7 @@ public class AnvilPlugin extends Plugin {
 		if (Boolean.FALSE.equals(known)) tell(msg("trackedAsGuest", empty(resp.clanName) ? "" : " in " + resp.clanName));
 
 		// The login brief (site lib/chatBrief): where this character stands, in a line or two.
-		var b = apiClient.fetchBrief();
+		var b = api.fetchBrief();
 		if (b != null && b.look != null) adoptLook(b.look);
 		if (b != null && b.lines != null) for (var l : b.lines) if (l != null && l.text != null) tell(Tone.of(l.tone), l.text);
 	}
@@ -4007,7 +4007,7 @@ public class AnvilPlugin extends Plugin {
 			var again = facts;
 			try {
 				warnStartProofBeforeCredit();
-				var reply = apiClient.postFacts(facts, null, coop);
+				var reply = api.postFacts(facts, null, coop);
 				adoptFacts(reply);
 				var c = pluginConfig;
 				if (c != null && c.rushLive()) boardChanged(); // rush kills score with no board to push them
@@ -4069,7 +4069,7 @@ public class AnvilPlugin extends Plugin {
 	JsonArray credit(PendingSubmission p, JsonArray facts) {
 		try {
 			if (p.clan == null) warnStartProofBeforeCredit(); // the active board's starting shot, not another board's
-			var reply = apiClient.postFacts(facts, p.proof, p.coopGroup == null && p.coopPartySize <= 1 ? null : new CoopFingerprint(p.coopGroup, p.coopPartySize));
+			var reply = api.postFacts(facts, p.proof, p.coopGroup == null && p.coopPartySize <= 1 ? null : new CoopFingerprint(p.coopGroup, p.coopPartySize));
 			adoptFacts(reply);
 			if (reply != null && reply.has("proofKey")) {
 				var labels = new ArrayList<String>();
@@ -4292,7 +4292,7 @@ public class AnvilPlugin extends Plugin {
 		// No container is an empty one (everything banked): pushed as [] like any change.
 		var m = new TreeMap<Integer, Integer>();
 		if (c != null) for (var it : c.getItems()) if (it.getId() > 0 && it.getQuantity() > 0) m.merge(it.getId(), it.getQuantity(), Integer::sum);
-		var a = apiClient.pairs(m, "id", "q");
+		var a = api.pairs(m, "id", "q");
 		if (a.equals(itemsSeen.get(kind))) return;
 		itemsSeen.put(kind, a);
 		itemsDirty = true;
@@ -4313,7 +4313,7 @@ public class AnvilPlugin extends Plugin {
 			wiping = true;
 			submit(() -> {
 				try {
-					if (apiClient.deleteItems()) cfgSet("itemsWiped", "");
+					if (api.deleteItems()) cfgSet("itemsWiped", "");
 					else itemsNextAt = now() + 300_000;
 				} catch (Exception e) {
 					itemsNextAt = now() + 300_000;
@@ -4359,7 +4359,7 @@ public class AnvilPlugin extends Plugin {
 		submit(() -> {
 			try {
 				if (!config.shareItems()) return; // turned off while this waited
-				tripArmed = apiClient.postJson("/api/plugin/items", body, "Items push failed", false).contains("\"armed\":true");
+				tripArmed = api.postJson("/api/plugin/items", body, "Items push failed", false).contains("\"armed\":true");
 				if (body.remove("state") != null) stateSent = state;
 				for (var k : SHARED.values()) if (body.has(k)) itemsSent.put(k, body.getAsJsonObject(k).getAsJsonArray("items"));
 				var sp = sidebarPanel;
@@ -4456,7 +4456,7 @@ public class AnvilPlugin extends Plugin {
 	 * all hold, else why not, for the trip card ("held" arg) and the log.
 	 */
 	String shareBlock() {
-		return !siteOn() ? (apiClient.isAccountPaused() ? "paused" : "signed-out") : curRsn() == null ? "no-character" : !config.shareItems() ? "sharing-off" : !siteHas("guides-panel") ? "no-site" : null;
+		return !siteOn() ? (api.isAccountPaused() ? "paused" : "signed-out") : curRsn() == null ? "no-character" : !config.shareItems() ? "sharing-off" : !siteHas("guides-panel") ? "no-site" : null;
 	}
 
 	/** Before a trip check the player asked for (bank close, a click): what is worn and carried now. Blocking. */
@@ -4472,7 +4472,7 @@ public class AnvilPlugin extends Plugin {
 		if (stateSeen != null) body.add("state", stateSeen);
 		body.addProperty("region", region);
 		try {
-			apiClient.postJson("/api/plugin/items", body, "Items push failed", false);
+			api.postJson("/api/plugin/items", body, "Items push failed", false);
 			return "1";
 		} catch (Exception e) {
 			return "failed";
@@ -5087,11 +5087,11 @@ public class AnvilPlugin extends Plugin {
 		var stash = pushStash;
 		var data = new PushStash.Data();
 		rules.peekGains().facts.forEach(data.facts::add);
-		var key = data.isEmpty() ? heldKey : keyFor(curRsn(), apiClient.getAccountHash());
+		var key = data.isEmpty() ? heldKey : keyFor(curRsn(), api.getAccountHash());
 		heldKey = data.isEmpty() ? null : key;
 		if (key == null || stash == null) return;
 		data.savedAt = now();
-		data.account = DiskFiles.fingerprint(apiClient.playerToken);
+		data.account = DiskFiles.fingerprint(api.playerToken);
 		submit(() -> stash.put("h" + key, data));
 	}
 
@@ -5451,8 +5451,8 @@ public class AnvilPlugin extends Plugin {
 				// Copy the shared frame — never mutate the draw manager's buffer — burn the proof banner on, encode.
 				var copy = scaled(image, image.getWidth(), image.getHeight(), VALUE_INTERPOLATION_NEAREST_NEIGHBOR, TYPE_INT_RGB);
 				annotateProofBanner(copy, "STARTING SHOT", detail, capturedRsn);
-				var url = apiClient.uploadImage(png(copy), "start-proof-" + eventId + ".png");
-				apiClient.submitStartProof(eventId, url, keyword, capturedAt, worldX, worldY, loginAt);
+				var url = api.uploadImage(png(copy), "start-proof-" + eventId + ".png");
+				api.submitStartProof(eventId, url, keyword, capturedAt, worldX, worldY, loginAt);
 				startProofFiled = true;
 				startProofFiledAt = now();
 				tell(DONE, msg("startShotSent"));
@@ -5486,7 +5486,7 @@ public class AnvilPlugin extends Plugin {
 		for (var key : new ArrayList<>(pending.keys.keySet())) {
 			var labels = pending.keys.get(key).getAsString();
 			try {
-				apiClient.postProof(key, png, pending.proof);
+				api.postProof(key, png, pending.proof);
 			} catch (PermanentSubmissionException e) {
 				proofLost(labels, e);
 			} catch (IOException e) {
@@ -5570,7 +5570,7 @@ public class AnvilPlugin extends Plugin {
 			// Nothing queued under the old sign-in may go out under the next one.
 			var outbox = notifyOutbox;
 			var stash = pushStash;
-			if (apiClient.needsSignIn()) submit(() -> {
+			if (api.needsSignIn()) submit(() -> {
 				if (outbox != null) outbox.clear();
 				if (stash != null) stash.clearAll();
 			});
@@ -5720,7 +5720,7 @@ public class AnvilPlugin extends Plugin {
 	 * tell whose they are). Any thread: the snapshot is memory only; run the result off the client thread.
 	 */
 	Runnable stashPushes() {
-		var key = keyFor(curRsn(), apiClient.getAccountHash());
+		var key = keyFor(curRsn(), api.getAccountHash());
 		var stash = pushStash;
 		if (key == null || stash == null) return null;
 		var data = new PushStash.Data();
@@ -5744,7 +5744,7 @@ public class AnvilPlugin extends Plugin {
 		rules.flushGains().facts.forEach(data.facts::add);
 		var hk = heldKey;
 		heldKey = null;
-		data.account = DiskFiles.fingerprint(apiClient.playerToken);
+		data.account = DiskFiles.fingerprint(api.playerToken);
 		return data.isEmpty() ? null : () -> {
 			stash.save(key, data);
 			if (hk != null) stash.put("h" + hk, new PushStash.Data());
@@ -5766,7 +5766,7 @@ public class AnvilPlugin extends Plugin {
 		activityPush.restore(data.activity);
 		// Off disk already (take deleted the file), so a client that dies after this send replays nothing.
 		// Only under the sign-in they were queued under.
-		if (DiskFiles.fingerprint(apiClient.playerToken).equals(data.account)) data.facts.forEach(f -> queueFact(f.getAsJsonObject(), false, null));
+		if (DiskFiles.fingerprint(api.playerToken).equals(data.account)) data.facts.forEach(f -> queueFact(f.getAsJsonObject(), false, null));
 		if (sizeOf(data.moments) > 0) {
 			moments.restore(data.moments, t, MAX_AGE_MS); // takes the moments monitor itself
 			pushMomentsSoon();
@@ -5792,7 +5792,7 @@ public class AnvilPlugin extends Plugin {
 			// Refused outright (a malformed page, a site that doesn't take these): dropping the batch is the
 			// only way out of an otherwise permanent 30-second retry loop.
 			if (pushBatch("Collection log pages", clogBackoff, now, () -> {
-				apiClient.submitClogPages(batch, clogSync.syncedPages());
+				api.submitClogPages(batch, clogSync.syncedPages());
 				return batch;
 			}, ms -> clogPushAllowedAt = now() + max(ms, 1_000L), m -> clogSync.onSent(batch), m -> {}) == null) return;
 			clogSync.onSent(batch);
@@ -5807,7 +5807,7 @@ public class AnvilPlugin extends Plugin {
 			var batch = personalBests.nextBatch();
 			// Bests ride the same limiter; a rate-limited batch stays dirty and goes up when it clears.
 			if (pushBatch("Personal bests", pbBackoff, now, () -> {
-				apiClient.submitPersonalBests(batch);
+				api.submitPersonalBests(batch);
 				return batch;
 			}, ms -> pbBackoff.onFailure(now()), m -> personalBests.onSent(batch), m -> {}) == null) return;
 			personalBests.onSent(batch);
@@ -5816,7 +5816,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	void configureApiClient() {
-		apiClient.configure(config.playerToken());
+		api.configure(config.playerToken());
 		// Signing out, or another account signing in: the saved answers were the last account's.
 		var rc = responseCache;
 		var stale = rc == null ? null : rc.switchAccount(config.playerToken());
@@ -5859,7 +5859,7 @@ public class AnvilPlugin extends Plugin {
 		adminProbed = true;
 		lastAdminProbeAt = now();
 		// Repaint the side panel so the admin button appears/disappears.
-		if (isAdmin != (isAdmin = apiClient.fetchIsAdmin(token))) repaintSidebar();
+		if (isAdmin != (isAdmin = api.fetchIsAdmin(token))) repaintSidebar();
 	}
 
 	/**
@@ -5945,7 +5945,7 @@ public class AnvilPlugin extends Plugin {
 			}
 			executor.submit(() -> {
 				try {
-					var r = apiClient.syncClan(config.playerToken(), clanName, members);
+					var r = api.syncClan(config.playerToken(), clanName, members);
 					rosterBackoff.onSuccess();
 					rosterPushAllowedAt = now() + 60_000L /* ROSTER_PUSH_COOLDOWN_MS */;
 					lastSyncSummary = "+" + r.added + " added · " + r.updated + " updated · " + r.markedLeft + " left";
@@ -6242,7 +6242,7 @@ public class AnvilPlugin extends Plugin {
 	void adoptResolvedClan(PluginConfigResponse fresh) {
 		if (fresh == null) return;
 		var slug = fresh.activeClanSlug();
-		if (slug != null) apiClient.setResolvedClan(slug);
+		if (slug != null) api.setResolvedClan(slug);
 		// Drop a pick for a clan the member no longer has a seat in.
 		//
 		// Leaving a clan is the one way a stored choice becomes permanently wrong: the dropdown stops
@@ -6256,7 +6256,7 @@ public class AnvilPlugin extends Plugin {
 		if (!chosen.isEmpty() && !empty(fresh.clans) && fresh.clans.stream().noneMatch(c -> c != null && chosen.equalsIgnoreCase(c.slug))) {
 			log.info("No seat in {}", chosen);
 			cfgSet(CFG_ACTIVE_CLAN, "");
-			apiClient.setChosenClan("");
+			api.setChosenClan("");
 		}
 		forgetAdminAnswerOnClanChange();
 	}
@@ -6270,7 +6270,7 @@ public class AnvilPlugin extends Plugin {
 	 * Clearing it makes the ordinary re-probe ask again, against the clan we are actually addressing.
 	 */
 	void forgetAdminAnswerOnClanChange() {
-		var now = apiClient.getActiveClan();
+		var now = api.getActiveClan();
 		if (now.equals(adminAnswerFor)) return;
 		adminAnswerFor = now;
 		isAdmin = false;
@@ -6289,7 +6289,7 @@ public class AnvilPlugin extends Plugin {
 	void setChosenClan(String slug) {
 		var clean = slug == null ? "" : slug.trim();
 		cfgSet(CFG_ACTIVE_CLAN, clean);
-		apiClient.setChosenClan(clean);
+		api.setChosenClan(clean);
 		// Re-ask immediately rather than waiting out the poll: the member just told us they wanted a
 		// different board, and showing them the old one for another thirty seconds reads as a no-op.
 		//
@@ -6325,7 +6325,7 @@ public class AnvilPlugin extends Plugin {
 	void refreshConfigForSidebar(boolean force) {
 		// The provider smoke test deliberately invokes the sidebar graph on an uninjected plugin;
 		// the source must remain usable in that state just as it was before this freshness hook.
-		if (apiClient == null) return;
+		if (api == null) return;
 		if (!force) {
 			// NEVER WAIT FOR A FETCH TO DRAW. A background paint that finds one in flight (the 30s poll,
 			// the login greet) draws from the config already held and picks up the new one next tick —
@@ -6362,7 +6362,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** Signed in, and no config fetch has finished yet — the sidebar shows "Loading", not "no clans". */
 	boolean awaitingFirstConfig() {
-		return apiClient != null && siteOn() && pluginConfig == null && lastFetchAt == 0;
+		return api != null && siteOn() && pluginConfig == null && lastFetchAt == 0;
 	}
 
 	// Site-served re-wordings of chat lines (see ChatPatterns). The last good answer is saved with the
@@ -6376,11 +6376,11 @@ public class AnvilPlugin extends Plugin {
 	/** Socket deltas and jittered catch-ups (ChatFlairSync); HTTP on OkHttp's pool, never the client thread. */
 	final ChatFlairSync chatFlairSync = new ChatFlairSync(chatFlair, new ChatFlairSync.Source() {
 		public Since since(int v) {
-			return apiClient.fetchChatFlairSince(v);
+			return api.fetchChatFlairSince(v);
 		}
 
 		public Wire full(int v) {
-			return apiClient.fetchChatFlairList(v);
+			return api.fetchChatFlairList(v);
 		}
 	}, (r, ms) -> {
 		var ex = executor;
@@ -7329,12 +7329,12 @@ public class AnvilPlugin extends Plugin {
 		var rc = responseCache;
 		if (!chatPatternsSeeded && rc != null) {
 			chatPatternsSeeded = true;
-			adoptChatPatterns(apiClient.seedFromDisk(rc.load(ResponseDiskCache.CHAT_PATTERNS), OverridesResponse.class));
+			adoptChatPatterns(api.seedFromDisk(rc.load(ResponseDiskCache.CHAT_PATTERNS), OverridesResponse.class));
 		}
 		var at = now();
 		if (at - chatPatternsFetchedAt < (30 * 60_000L) /* CHAT_PATTERNS_EVERY_MS */) return;
 		chatPatternsFetchedAt = at;
-		adoptChatPatterns(apiClient.fetchChatPatterns());
+		adoptChatPatterns(api.fetchChatPatterns());
 	}
 
 	/** Apply a fresh override set. A 304 hands back the same object, which is already live. */
@@ -7404,7 +7404,7 @@ public class AnvilPlugin extends Plugin {
 		// The chat relay (either half on) listens too, on the world it is on: a hop or another character
 		// re-tickets, since the ticket names both (docs/PLUGIN_WIRE.md chat-relay).
 		int world = relayOn() && loggedIn()
-				&& (cfg != null ? cfg.serverSupports("chat-relay") : apiClient.siteAdvertises("chat-relay")) ? client.getWorld() : 0;
+				&& (cfg != null ? cfg.serverSupports("chat-relay") : api.siteAdvertises("chat-relay")) ? client.getWorld() : 0;
 		var rows = eventId > 0 || feed || feedWatching || world > 0;
 		if (p != null) p.scope(rows && siteOn() && siteHas("push-ws")
 				? eventId + ":" + (cfg != null && cfg.team != null ? cfg.team.id : 0) + (feed ? ":f" : "") + (rows ? ":r" : "")
@@ -7605,7 +7605,7 @@ public class AnvilPlugin extends Plugin {
 				if (!flairOn() && !menusFlair() || !siteOn()) return;
 				var rc = responseCache;
 				// One list per site (prod's names never on beta).
-				var file = ResponseDiskCache.CHAT_FLAIR + DiskFiles.fingerprint(apiClient.getApiUrl());
+				var file = ResponseDiskCache.CHAT_FLAIR + DiskFiles.fingerprint(api.getApiUrl());
 				if (!file.equals(chatFlairFile)) {
 					chatFlairFile = file;
 					chatFlairSeeded = false;
@@ -7633,7 +7633,7 @@ public class AnvilPlugin extends Plugin {
 		if (!siteOn()) return;
 		try {
 			var askedAt = now();
-			var fresh = apiClient.fetchConfig();
+			var fresh = api.fetchConfig();
 			if (fresh != null) fresh.asOf = askedAt;
 			siteAnswered = true;
 			forgetSaved();
@@ -7669,7 +7669,7 @@ public class AnvilPlugin extends Plugin {
 			refreshPatterns(fresh);
 			// Also without a board: the rule table carries the rare-drop screenshot gate. A failed fetch
 			// keeps the last table (a blip must not stop tracking); the site rejects any tile it no longer has.
-			var table = fresh != null ? apiClient.fetchRules() : null;
+			var table = fresh != null ? api.fetchRules() : null;
 			if (table != null || fresh == null) rules.set(table);
 
 			// No board in the addressed clan (event: null). Boards elsewhere still ride the tracked lists
@@ -7779,7 +7779,7 @@ public class AnvilPlugin extends Plugin {
 		var now = now();
 		if (now - lastAdminProbeAt < (5 * 60_000L) /* ADMIN_REPROBE_MS */) return;
 		lastAdminProbeAt = now;
-		if (isAdmin = apiClient.fetchIsAdmin(config.playerToken())) log.info("Admin confirmed on retry");
+		if (isAdmin = api.fetchIsAdmin(config.playerToken())) log.info("Admin confirmed on retry");
 	}
 
 	/**
@@ -7791,7 +7791,7 @@ public class AnvilPlugin extends Plugin {
 		if (!siteOn()) return;
 		lastAdminProbeAt = now();
 		adminProbed = true;
-		var admin = apiClient.fetchIsAdmin(config.playerToken());
+		var admin = api.fetchIsAdmin(config.playerToken());
 		if (admin != isAdmin) log.info("Admin now {}", admin);
 		isAdmin = admin;
 	}
@@ -7933,7 +7933,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	boolean statPushAllowed() {
-		return statPushAllowed(pluginConfig, apiClient != null && apiClient.signedInWithoutClan());
+		return statPushAllowed(pluginConfig, api != null && api.signedInWithoutClan());
 	}
 
 	void queueStat(CoalescedPush push, String key, int value, boolean now) {
@@ -8106,7 +8106,7 @@ public class AnvilPlugin extends Plugin {
 				}
 				if (!pvpCounterActive()) return; // event ended between schedule and flush — drop; nothing feeds scoring off this.
 				try {
-					apiClient.submitEventCounters((int) v[1], v[2], (int) v[3], (int) v[4], (int) v[5], (int) v[6]);
+					api.submitEventCounters((int) v[1], v[2], (int) v[3], (int) v[4], (int) v[5], (int) v[6]);
 				} catch (IOException e) {
 					log.warn("Counter push failed, retrying: {}", e.getMessage());
 					scheduleCounterPush();
@@ -8323,7 +8323,7 @@ public class AnvilPlugin extends Plugin {
 		if (batch == null || batch.isEmpty()) return;
 		String reply;
 		try {
-			reply = apiClient.submitMoments(batch);
+			reply = api.submitMoments(batch);
 		} catch (PermanentSubmissionException e) {
 			// The site will never take this batch; drop it rather than resend it forever.
 			log.warn("Moments refused: {}", e.getMessage());
@@ -8393,7 +8393,7 @@ public class AnvilPlugin extends Plugin {
 		if (f == null) tell(WARN, msg("clip.unreadable"));
 		else if (f.length() > 30 << 20) { tell(WARN, msg("clip.413")); return; }
 		for (int i = 0; f != null && i < 2; i++) try {
-			var code = apiClient.postClip(f, token);
+			var code = api.postClip(f, token);
 			if (code == 503 && retry) {
 				tell(WARN, msg("clip.retry"));
 				sharedExecutor.schedule(() -> http(() -> postClip(path, token, false)), 60, SECONDS);
@@ -8443,7 +8443,7 @@ public class AnvilPlugin extends Plugin {
 		// On the upload pool: a slow upload must not hold the executor (a clip's save once waited 40s behind one).
 		http(() -> {
 			try {
-				apiClient.postProof((String) e[1], (byte[]) e[0], new JsonObject());
+				api.postProof((String) e[1], (byte[]) e[0], new JsonObject());
 			} catch (IOException x) {
 			}
 		});
@@ -8722,7 +8722,7 @@ public class AnvilPlugin extends Plugin {
 		// The kills channel. The kill is already attributed to us (damage within the window); the
 		// screenshot + network send are deferred.
 		var killer = ownName();
-		if (me != null && me.pvp) captureFrameAsync(png -> apiClient.postNotification("pvpKills", "**" + (empty(killer) ? "Someone" : killer) + "** just killed **" + name + "**!", null, png, "anvil-pvp-kill.png"));
+		if (me != null && me.pvp) captureFrameAsync(png -> api.postNotification("pvpKills", "**" + (empty(killer) ? "Someone" : killer) + "** just killed **" + name + "**!", null, png, "anvil-pvp-kill.png"));
 	}
 
 	/** True when the current event config carries any PvP-kill tiles. */
@@ -9717,7 +9717,7 @@ public class AnvilPlugin extends Plugin {
 
 	void announce(NotifyFacts f, boolean shot) {
 		if (shot) postShot("milestones", f, "anvil-post.png");
-		else apiClient.postNotification("milestones", null, f, null, null);
+		else api.postNotification("milestones", null, f, null, null);
 	}
 
 	GrandExchangeOfferState[] geSlots = new GrandExchangeOfferState[8];
@@ -9931,7 +9931,7 @@ public class AnvilPlugin extends Plugin {
 	 * references a screenshot that was actually attached).
 	 */
 	void postShot(String channel, NotifyFacts f, String shotName) {
-		captureFrameAsync(png -> apiClient.postNotification(channel, null, f, png, shotName));
+		captureFrameAsync(png -> api.postNotification(channel, null, f, png, shotName));
 	}
 
 	// Gold prefix flags the line as Anvil; white body stays readable on any background (OSRS text
@@ -10079,7 +10079,7 @@ public class AnvilPlugin extends Plugin {
 	volatile List<String> chatboxOff = List.of();
 
 	void refreshLook() {
-		var b = apiClient.fetchBrief();
+		var b = api.fetchBrief();
 		if (b != null && b.look != null) adoptLook(b.look);
 	}
 
@@ -10473,7 +10473,7 @@ public class AnvilPlugin extends Plugin {
 	void fetchChatChans(Runnable then) {
 		try {
 			http(() -> {
-				var r = apiClient.chatChans();
+				var r = api.chatChans();
 				if (r != null && r.has("chans")) {
 					chatChans = r.getAsJsonArray("chans");
 					chatOne = !r.has("one") || r.get("one").getAsBoolean();
@@ -10498,7 +10498,7 @@ public class AnvilPlugin extends Plugin {
 		eventChatInput = chatboxPanelManager.openTextInput("[" + c.get("l").getAsString() + "] " + ownName() + ":").value(value.substring(0, min(80, value.length())))
 				.addCharValidator(ch -> eventChatInput == null || eventChatInput.getValue().length() < 80).onDone((Consumer<String>) t -> {
 					if (t != null && !t.trim().isEmpty()) http(() -> {
-						var err = FeedList.errorOf(apiClient.postUi("chat-send", Map.of("e", c.get("e").getAsString(), "to", c.get("to").getAsString()), Map.of("msg", t.trim())));
+						var err = FeedList.errorOf(api.postUi("chat-send", Map.of("e", c.get("e").getAsString(), "to", c.get("to").getAsString()), Map.of("msg", t.trim())));
 						if (err != null) tell(WARN, err);
 					});
 				}).build();
@@ -10749,7 +10749,7 @@ public class AnvilPlugin extends Plugin {
 		var kc = recentKill ? lastKcValue : null;
 		submit(() -> {
 			try {
-				apiClient.submitClogUnlock(item, kcName, kc);
+				api.submitClogUnlock(item, kcName, kc);
 			} catch (Exception e) {
 				// Not retried: the next log sync still records the slot, just without the live KC.
 			}
@@ -10761,13 +10761,13 @@ public class AnvilPlugin extends Plugin {
 	 * person's, so a solo player syncs them like anyone else.
 	 */
 	boolean siteKnown() {
-		return pluginConfig != null || apiClient.signedInWithoutClan();
+		return pluginConfig != null || api.signedInWithoutClan();
 	}
 
 
 	boolean siteHas(String capability) {
 		var cfg = pluginConfig;
-		return cfg != null ? cfg.serverSupports(capability) : apiClient != null && apiClient.signedInWithoutClan() && apiClient.siteAdvertises(capability);
+		return cfg != null ? cfg.serverSupports(capability) : api != null && api.signedInWithoutClan() && api.siteAdvertises(capability);
 	}
 
 
@@ -10907,7 +10907,7 @@ public class AnvilPlugin extends Plugin {
 		// batch. Refused: the site will keep saying no, so retrying forever is just noise. Failed: kept for
 		// the next attempt; a site that's down mustn't cost them the transmit.
 		var result = pushBatch("Whole-log", clogFullBackoff, now,
-				() -> apiClient.submitClogItems(clogFullSync.snapshot()), ms -> {
+				() -> api.submitClogItems(clogFullSync.snapshot()), ms -> {
 					clogPushAllowedAt = now + max(ms, 1_000L);
 					clogFullSync.onSendFailed(now);
 					if (manual) tell(msg("clogOncePerMinute", secs(ms)));
@@ -10973,7 +10973,7 @@ public class AnvilPlugin extends Plugin {
 		lastGuestChannelAt = now();
 		submit(() -> {
 			try {
-				apiClient.submitGuestChannel(name);
+				api.submitGuestChannel(name);
 			} catch (IOException e) {
 				lastGuestChannelAt = 0; // the next tick tries again
 			}
