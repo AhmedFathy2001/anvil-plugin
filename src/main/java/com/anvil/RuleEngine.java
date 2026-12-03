@@ -33,14 +33,17 @@ class RuleEngine {
 			enc;
 		/** Food, potion and spec limits, checked as they happen to say a run broke one (the site still judges). */
 		List<Limit> lim = new ArrayList<>();
+		/** The drinks that heal, by the start of their name. */
+		List<String> heal = new ArrayList<>();
 	}
 
 	/** One tile's limits: {@code src} the fight (an NPC name, a run's name, "raid:toa"); {@code dl} a run's depth, past which nothing fails it. */
 	static class Limit {
-		int t, mf, md, dl;
-		String label;
-		List<String> src;
-		boolean f, p, s;
+		int t, mf, md, dl, mh, pn;
+		String label, po;
+		List<String> src, sp;
+		List<Integer> sx;
+		boolean f, p, s, hl, nd;
 	}
 
 	static class Rule {

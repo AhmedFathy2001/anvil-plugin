@@ -2401,7 +2401,9 @@ public class AnvilPlugin extends Plugin {
 		if (toaLevel > 0) lastToaRaidLevel = toaLevel;
 		// ToA: scoped by a non-zero raid level, occupied party slots. CoX: the client exposes the party
 		// size directly while inside the dungeon. ToB: scoped by an active party status, occupied slots.
-		lastRaidPartySize = toaLevel > 0 ? occupied(TOA_PARTY_SLOTS) : varbit(RAIDS_CLIENT_INDUNGEON) == 1 ? varbit(RAIDS_CLIENT_PARTYSIZE) : varbit(TOB_CLIENT_PARTYSTATUS) > 0 ? occupied(TOB_PARTY_SLOTS) : 0;
+		int partyNow = toaInRaid ? occupied(TOA_PARTY_SLOTS) : varbit(RAIDS_CLIENT_INDUNGEON) == 1 ? varbit(RAIDS_CLIENT_PARTYSIZE) : varbit(TOB_CLIENT_PARTYSTATUS) > 0 ? occupied(TOB_PARTY_SLOTS) : 0;
+		// The party seen, or a new size: a tile's party size broken is said straight away.
+		if (partyNow != lastRaidPartySize && (lastRaidPartySize = partyNow) > 0) limCheck();
 		// Baseline CA points once after login (before any completion) so we can tell first
 		// completions (points rise) from recompletions (points unchanged).
 		if (!caPointsInitialized && loggedIn()) {
@@ -4899,10 +4901,28 @@ public class AnvilPlugin extends Plugin {
 			for (var s : l.src) {
 				if (s.startsWith("raid:") ? raid != null && raid.startsWith(s.substring(5)) : s.equals(runName) || enc.npcs.stream().anyMatch(s::equalsIgnoreCase)) here = true;
 			}
-			int bites = enc.ate.size(), sips = enc.drank.size();
-			var why = !here ? null : l.f && bites > 0 ? "you ate " + itemManager.getItemComposition(enc.ate.get(0)).getName()
+			if (!here) continue;
+			int bites = enc.on ? enc.ate.size() : 0, sips = enc.on ? enc.drank.size() : 0, heals = bites, party = lastRaidPartySize;
+			String healSip = null, spell = null;
+			if (l.hl || l.mh > 0) for (int id : enc.drank) {
+				var n = itemManager.getItemComposition(id).getName().toLowerCase();
+				if (t.heal.stream().anyMatch(n::startsWith)) {
+					heals++;
+					if (healSip == null) healSip = n;
+				}
+			}
+			if (l.sp != null && enc.on) for (var c : enc.casts) {
+				var m = c.startsWith("autocast ") ? l.sx != null && l.sx.contains(Integer.parseInt(c.substring(9))) : l.sp.contains(c.toLowerCase());
+				if (m || l.sp.contains("*")) spell = c;
+			}
+			var why = l.f && bites > 0 ? "you ate " + itemManager.getItemComposition(enc.ate.get(0)).getName()
 				: l.p && sips > 0 ? "you drank " + itemManager.getItemComposition(enc.drank.get(0)).getName()
-				: l.s && enc.specs > 0 ? "you used a special attack"
+				: l.hl && bites > 0 ? "you ate (no healing)" : l.hl && healSip != null ? "you drank " + healSip + " (no healing)"
+				: l.mh > 0 && heals > l.mh ? heals + " heals, the most is " + l.mh
+				: l.s && enc.on && enc.specs > 0 ? "you used a special attack"
+				: spell != null ? "you cast " + spell.replace("autocast ", "an autocast spell ")
+				: l.nd && instanceDeaths > 0 ? "someone in the party died"
+				: l.po != null && party > 0 && !("eq".equals(l.po) ? party == l.pn : "gte".equals(l.po) ? party >= l.pn : party <= l.pn) ? "the party is " + party
 				: l.mf > 0 && bites > l.mf ? bites + " bites, the most is " + l.mf
 				: l.md > 0 && sips > l.md ? sips + " doses, the most is " + l.md : null;
 			if (why == null) continue;
@@ -4954,10 +4974,11 @@ public class AnvilPlugin extends Plugin {
 		var target = e.getMenuTarget();
 		int t = tick();
 		enc.used(opt, e.getItemId() > 0 ? itemManager.canonicalize(e.getItemId()) : -1);
-		if (enc.on && ("Eat".equalsIgnoreCase(opt) || "Drink".equalsIgnoreCase(opt))) limCheck();
 		// Spells for "no X spells" rules: a clicked spell by name ("Shadow Barrage -> Leviathan"), an attack while autocasting by the setting.
 		if ("Cast".equalsIgnoreCase(opt) && target != null) enc.cast(removeTags(target).split(" -> ")[0].trim());
 		else if ("Attack".equalsIgnoreCase(opt) && varbit(VarbitID.AUTOCAST_SPELL) > 0) enc.cast("autocast " + varbit(VarbitID.AUTOCAST_SPELL));
+		// Eating, drinking or a spell: a tile's limit broken is said straight away.
+		if (enc.on && ("Eat".equalsIgnoreCase(opt) || "Drink".equalsIgnoreCase(opt) || "Cast".equalsIgnoreCase(opt) || "Attack".equalsIgnoreCase(opt))) limCheck();
 		if ("Take".equalsIgnoreCase(opt)) lastGroundTakeTick = t;
 		else if (isStorageMove(opt)) lastMoveTick = t;
 		else if ("Cast".equalsIgnoreCase(opt) && target != null && target.contains("Telekinetic Grab")) lastTelegrabTick = t;
@@ -8571,7 +8592,10 @@ public class AnvilPlugin extends Plugin {
 
 		// Deathless raids: any player dying while we're inside an instance counts against the
 		// current run (raid instances are private, so any player here is a party member).
-		if (actor instanceof Player && wasInInstance) instanceDeaths++;
+		if (actor instanceof Player && wasInInstance) {
+			instanceDeaths++;
+			limCheck();
+		}
 
 		// Our own death → deaths channel.
 		if (actor == player()) {
