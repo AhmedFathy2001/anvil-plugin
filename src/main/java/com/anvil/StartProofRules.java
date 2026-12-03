@@ -46,11 +46,9 @@ class StartProofRules {
 		if (proof == null) return null;
 
 		if (proof.maxSessionMinutes > 0) {
-			if (sessionLoginAtMs == UNKNOWN_LOGIN) {
-				// The plugin was switched on (or the client reconnected) mid-session, so we can't
-				// vouch for the logout that flushed the hiscores. One relog settles it.
-				return AnvilPlugin.msg("relogFirst");
-			}
+			// The plugin was switched on (or the client reconnected) mid-session, so we can't
+			// vouch for the logout that flushed the hiscores. One relog settles it.
+			if (sessionLoginAtMs == UNKNOWN_LOGIN) return AnvilPlugin.msg("relogFirst");
 			var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
 			if (minutes > proof.maxSessionMinutes) return AnvilPlugin.msg("relogTooLong", describeMinutes(minutes), proof.maxSessionMinutes);
 		}
@@ -95,10 +93,8 @@ class StartProofRules {
 		if (proof == null || proof.maxSessionMinutes <= 0) return null;
 		if (sessionLoginAtMs == UNKNOWN_LOGIN) return new Check(Check.State.BAD, "Log out and back in (then under " + proof.maxSessionMinutes + " min)");
 		var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
-		if (minutes > proof.maxSessionMinutes) {
-			return new Check(Check.State.BAD, "Session " + describeMinutes(minutes) + ": relog (under "
-				+ proof.maxSessionMinutes + " min)");
-		}
+		if (minutes > proof.maxSessionMinutes) return new Check(Check.State.BAD, "Session " + describeMinutes(minutes) + ": relog (under "
+			+ proof.maxSessionMinutes + " min)");
 		return new Check(Check.State.OK, "Fresh session: " + describeMinutes(minutes) + " of " + proof.maxSessionMinutes + " min");
 	}
 
