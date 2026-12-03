@@ -266,7 +266,7 @@ class BannerSoundService {
 				.setIsOpen()
 				.setAcceptsFiles()
 				.setMultiSelectionEnabled(true)
-				.setDialogTitle(kind == Kind.MISSION ? "Add mission sounds" : "Add banner sounds")
+				.setDialogTitle("Add " + (kind == Kind.MISSION ? "mission" : "banner") + " sounds")
 				.addExtensionFilter("WAV audio", "wav")
 				.showDialog((java.awt.Component) null);
 			if (chosen == null || chosen.isEmpty()) return;
