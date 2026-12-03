@@ -93,7 +93,8 @@ class UiView extends JPanel {
 	/** Toggle faces and section choices outlive a redraw (and the card), like the old virtual-levels switch. */
 	static final Map<String, Boolean> FLIPS = BingoApiClient.capped(200, true);
 	static final Map<String, String> TABS = BingoApiClient.capped(200, true);
-	static final int WRAP_PT = 170;
+	/** CLICK_SETTLE_MS: how long after a click a background refresh waits before redrawing. */
+	static final int WRAP_PT = 170, CLICK_SETTLE_MS = 400;
 	static final String OFFLINE = "Couldn't reach Anvil — try again in a moment.";
 	static final Color DONE_DOT = new Color(0x6fdc6f), RAISED = new Color(0x3a3a3a), INK = new Color(0x1e1e1e), RAISED_HOVER = new Color(0x474747);
 
@@ -112,8 +113,7 @@ class UiView extends JPanel {
 	/** When each warmed load (view and args) was last fetched ahead, so a redraw doesn't ask again. The 64 most recent. */
 	Map<String, Long> warmed = BingoApiClient.capped(64, true);
 	/** A clickable part's marker, so the row around it leaves its clicks to it. */
-	/** How long after a click a background refresh waits before redrawing. */
-	static final int CLICK_SETTLE_MS = 400;
+
 	boolean pressing;
 	long pressedAt;
 

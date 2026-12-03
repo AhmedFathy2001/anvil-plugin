@@ -127,7 +127,7 @@ class HeaderButton {
 			hideParts();
 		}
 
-		int h = anchor.getOriginalHeight() > 0 ? anchor.getOriginalHeight() : 20 /* FALLBACK_HEIGHT */, y = anchor.getOriginalY(), yMode = anchor.getYPositionMode(), span = WIDTH - (CORNER * 2), c = CORNER, r = x + WIDTH - c, b = y + h - c;
+		int h = anchor.getOriginalHeight() > 0 ? anchor.getOriginalHeight() : 20 /* FALLBACK_HEIGHT */, y = anchor.getOriginalY(), yMode = anchor.getYPositionMode(), span = WIDTH - CORNER * 2, c = CORNER, r = x + WIDTH - c, b = y + h - c;
 		var made = new Widget[PARTS];
 
 		// Background first so every edge draws over it, then the corners, then the edges between.
@@ -195,8 +195,8 @@ class HeaderButton {
 		if (nearOffset >= rightOffset) return rightOffset;
 		var children = parent.getDynamicChildren();
 		if (children != null) for (var child : children) {
-			if (child == null || NAME.equals(child.getName())) continue; // ours, from a previous render we are about to replace
-			if (child.getXPositionMode() != WidgetPositionMode.ABSOLUTE_RIGHT) continue;
+			// A null or named-Anvil child is ours, from a previous render we are about to replace.
+			if (child == null || NAME.equals(child.getName()) || child.getXPositionMode() != WidgetPositionMode.ABSOLUTE_RIGHT) continue;
 			int childX = child.getOriginalX();
 			if (childX >= nearOffset && childX < rightOffset) return rightOffset; // somebody is in the near slot; take the one beyond it
 		}

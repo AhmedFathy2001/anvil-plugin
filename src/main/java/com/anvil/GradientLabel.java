@@ -84,8 +84,8 @@ class GradientLabel extends JLabel {
 	String baseKey;
 
 	/** Paint the icon with the gradient too (the supporter star), not only the text. */
-	void setTintIcon(boolean tintIcon) {
-		this.tintIcon = tintIcon;
+	void setTintIcon(boolean on) {
+		tintIcon = on;
 		baseKey = null;
 		repaint();
 	}
