@@ -122,8 +122,8 @@ class RuleEngine {
 			gains = new HashMap<>();
 		/** Drop tiles this event moved, as they stood, for the in-game "tile progress" popup. */
 		List<Rule> toasts = new ArrayList<>();
-		/** A kill in a row: the boss, watched until the player leaves it. */
-		String streak;
+		/** A kill in a row: the boss, watched until the player leaves it, and the tile's name. */
+		String streak, streakLabel;
 		/** Item hunt popups: the banner's three lines. */
 		List<String[]> banners = new ArrayList<>();
 		/** The hunt targets behind them, by item id: each gets its screenshot (the hunt shot in AnvilPlugin.emit). */
@@ -195,7 +195,10 @@ class RuleEngine {
 		var byRule = new IdentityHashMap<KillRule, Integer>();
 		for (var e : moved.entrySet()) for (var r : t.kills.getOrDefault(e.getKey().toLowerCase(Locale.ROOT), List.of())) {
 			byRule.merge(r, e.getValue(), Math::max);
-			if (r.st && r.have < r.of) out.streak = e.getKey();
+			if (r.st && r.have < r.of) {
+				out.streak = e.getKey();
+				out.streakLabel = r.label;
+			}
 		}
 		var any = false;
 		for (var e : byRule.entrySet()) {

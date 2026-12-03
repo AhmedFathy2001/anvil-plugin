@@ -3873,13 +3873,14 @@ public class AnvilPlugin extends Plugin {
 			var me = client.getLocalPlayer();
 			var top = client.getTopLevelWorldView();
 			streakBoss = o.streak;
+			streakLabel = o.streakLabel;
 			streakAt = me == null ? null : me.getWorldLocation();
 			streakInst = top != null && top.isInstance();
 		});
 	}
 
 	/** The boss of the last kill in a row, where it was, and whether in an instance: leaving it breaks the streak. */
-	String streakBoss;
+	String streakBoss, streakLabel;
 	WorldPoint streakAt;
 	boolean streakInst;
 
@@ -3898,7 +3899,7 @@ public class AnvilPlugin extends Plugin {
 		var o = new RuleEngine.Out();
 		o.facts.add(f);
 		emit(o);
-		tell(WARN, "You left " + streakBoss + ": kills in a row there start again.");
+		tell(WARN, streakLabel + ": streak lost, you left the area. Back to 0.");
 		streakBoss = null;
 	}
 
