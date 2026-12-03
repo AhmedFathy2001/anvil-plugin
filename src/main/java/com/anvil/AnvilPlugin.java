@@ -2134,7 +2134,10 @@ public class AnvilPlugin extends Plugin {
 	@Subscribe void onVarbitChanged(VarbitChanged e) {
 		// Special attack energy dropping mid-fight: a special attack used.
 		if (e.getVarpId() == VarPlayerID.SA_ENERGY) {
-			if (e.getValue() < specEnergy) enc.specs += enc.on ? 1 : 0;
+			if (e.getValue() < specEnergy && enc.on) {
+				enc.specs++;
+				limCheck();
+			}
 			specEnergy = e.getValue();
 		}
 		// TEMPORARY (developer mode only): the ToA party's invocation varps as they change, to read invocations without the board.
@@ -2381,6 +2384,7 @@ public class AnvilPlugin extends Plugin {
 			for (var p : client.getPlayers()) noteInstancePlayer(p);
 			if (encWanted()) {
 				enc.start(now());
+				limFailed.clear();
 				encDirty = true;
 			}
 		}
@@ -3149,11 +3153,12 @@ public class AnvilPlugin extends Plugin {
 			if (actor instanceof NPC && encWanted()) {
 				if (!enc.on) {
 					enc.start(now());
+					limFailed.clear();
 					encDirty = true;
 				}
 				enc.lastHit = now();
 				encFoe = (NPC) actor;
-				if (enc.npcs.size() < 40 && !empty(actor.getName())) enc.npcs.add(actor.getName());
+				if (enc.npcs.size() < 40 && !empty(actor.getName()) && enc.npcs.add(actor.getName())) limCheck();
 			}
 			if (actor != null && actor != self) {
 				var tname = actor.getName();
@@ -4876,8 +4881,39 @@ public class AnvilPlugin extends Plugin {
 		runLvl = lvl;
 	}
 
+	/** Tiles whose limits this fight already broke (said once each). */
+	final Set<Integer> limFailed = new HashSet<>();
+
+	/**
+	 * A tile's food, potion or spec limit just broken in the fight it names: said once, the moment it
+	 * happens. Only says so; the site judges the run as always. Client thread.
+	 */
+	void limCheck() {
+		var t = rules.table;
+		if (t == null || t.lim.isEmpty()) return;
+		var raid = raidHere();
+		if (raid != null && raid.startsWith("toa") && !toaInRaid) raid = null;
+		for (var l : t.lim) {
+			if (limFailed.contains(l.t) || l.dl > 0 && runLvl >= l.dl || l.src == null) continue;
+			boolean here = false;
+			for (var s : l.src) {
+				if (s.startsWith("raid:") ? raid != null && raid.startsWith(s.substring(5)) : s.equals(runName) || enc.npcs.stream().anyMatch(s::equalsIgnoreCase)) here = true;
+			}
+			int bites = enc.ate.size(), sips = enc.drank.size();
+			var why = !here ? null : l.f && bites > 0 ? "you ate " + itemManager.getItemComposition(enc.ate.get(0)).getName()
+				: l.p && sips > 0 ? "you drank " + itemManager.getItemComposition(enc.drank.get(0)).getName()
+				: l.s && enc.specs > 0 ? "you used a special attack"
+				: l.mf > 0 && bites > l.mf ? bites + " bites, the most is " + l.mf
+				: l.md > 0 && sips > l.md ? sips + " doses, the most is " + l.md : null;
+			if (why == null) continue;
+			limFailed.add(l.t);
+			tell(WARN, l.label + ": failed this run, " + why + ".");
+		}
+	}
+
 	/** The run is over (left, died, or a new one began): one fact for the site's run tiles. */
 	void runEnd() {
+		limFailed.clear();
 		var name = runName;
 		var key = runLvl > 0 && live() && name != null ? rules.raidKey(k -> k.contains(name)) : null;
 		if (key != null) {
@@ -4918,6 +4954,7 @@ public class AnvilPlugin extends Plugin {
 		var target = e.getMenuTarget();
 		int t = tick();
 		enc.used(opt, e.getItemId() > 0 ? itemManager.canonicalize(e.getItemId()) : -1);
+		if (enc.on && ("Eat".equalsIgnoreCase(opt) || "Drink".equalsIgnoreCase(opt))) limCheck();
 		// Spells for "no X spells" rules: a clicked spell by name ("Shadow Barrage -> Leviathan"), an attack while autocasting by the setting.
 		if ("Cast".equalsIgnoreCase(opt) && target != null) enc.cast(removeTags(target).split(" -> ")[0].trim());
 		else if ("Attack".equalsIgnoreCase(opt) && varbit(VarbitID.AUTOCAST_SPELL) > 0) enc.cast("autocast " + varbit(VarbitID.AUTOCAST_SPELL));
