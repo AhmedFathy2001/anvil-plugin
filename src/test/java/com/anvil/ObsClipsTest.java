@@ -7,6 +7,7 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import net.runelite.client.util.Filepath;
 import okhttp3.WebSocket;
 import org.junit.Test;
 
@@ -20,7 +21,7 @@ public class ObsClipsTest
 	}
 
 	@Test
-	public void clipIsOnlyReadFromLoopbackAndOnlyVideo() throws Exception
+	public void clipIsOnlyReadFromLoopbackAndOnlyVideoInOurFolder() throws Exception
 	{
 		File dir = Files.createTempDirectory("obs").toFile();
 		File mp4 = new File(dir, "Replay 2026-11-29.MP4");
@@ -29,18 +30,27 @@ public class ObsClipsTest
 		empty.createNewFile();
 		File txt = new File(dir, "notes.txt");
 		Files.write(txt.toPath(), new byte[]{1});
+		File outside = Files.createTempFile("elsewhere", ".mp4").toFile();
+		Files.write(outside.toPath(), new byte[]{1, 2, 3});
 
-		assertEquals(mp4, ObsClips.clip("localhost", mp4.getPath()));
-		assertEquals(mp4, ObsClips.clip("127.0.0.1", mp4.getPath()));
-		assertEquals(mp4, ObsClips.clip("[::1]", mp4.getPath()));
-		assertNull(ObsClips.clip("192.168.1.20", mp4.getPath()));
-		assertNull(ObsClips.clip("localhost", empty.getPath()));
-		assertNull(ObsClips.clip("localhost", txt.getPath()));
-		assertNull(ObsClips.clip("localhost", dir.getPath()));
-		assertNull(ObsClips.clip("localhost", new File(dir, "gone.mp4").getPath()));
+		ObsClips obs = new ObsClips(null, (p, t) -> {});
+		obs.dir = dir.getPath();
+		obs.root = Filepath.Unchecked.getRooted(dir.toPath());
+		assertEquals("Replay 2026-11-29.MP4", obs.clip("localhost", mp4.getPath()).getFileName());
+		assertNotNull(obs.clip("127.0.0.1", mp4.getPath()));
+		assertNotNull(obs.clip("[::1]", mp4.getPath()));
+		assertNull(obs.clip("192.168.1.20", mp4.getPath()));
+		assertNull(obs.clip("localhost", empty.getPath()));
+		assertNull(obs.clip("localhost", txt.getPath()));
+		assertNull(obs.clip("localhost", dir.getPath()));
+		assertNull(obs.clip("localhost", new File(dir, "gone.mp4").getPath()));
+		assertNull("only our clips folder", obs.clip("localhost", outside.getPath()));
+		assertNull("no way out through ..", obs.clip("localhost", dir.getPath() + File.separator + ".." + File.separator + outside.getName()));
+		assertNull("a sibling folder sharing the prefix", obs.clip("localhost", dir.getPath() + "x" + File.separator + "a.mp4"));
 		mp4.setLastModified(System.currentTimeMillis() - 600_000);
-		assertNull(ObsClips.clip("localhost", mp4.getPath()));
+		assertNull(obs.clip("localhost", mp4.getPath()));
 	}
+
 
 	@Test
 	public void savesDueTogetherShareOneFile()
@@ -121,7 +131,7 @@ public class ObsClipsTest
 		assertTrue(f, f.contains("CreateSourceFilter") && f.contains("\"sourceName\":\"RL\"") && f.contains("source_record_filter") && f.contains("\"replay_buffer\":true"));
 		obs.onMessage(obs.ws, res("CreateSourceFilter", "a", false, "{}").replace("605", "601"));
 		assertFalse("already there is fine", obs.noSR);
-		obs.dir = "/clips";
+		obs.dir = "/clips"; obs.root = Filepath.Unchecked.getRooted(java.nio.file.Paths.get("/clips"));
 		obs.save("t");
 		String v = sent.get(sent.size() - 1);
 		assertTrue(v, v.contains("CallVendorRequest") && v.contains("\"vendorName\":\"source-record\"") && v.contains("\"requestType\":\"replay_buffer_save\"") && v.contains("{\"source\":\"RL\",\"filter\":\"Anvil clips\"}"));
@@ -206,7 +216,7 @@ public class ObsClipsTest
 			});
 		obs.perWin = true;
 		obs.name = "Bob Two";
-		obs.dir = "/home/x/.runelite/anvil/clips";
+		obs.dir = "/home/x/.runelite/anvil/clips"; obs.root = Filepath.Unchecked.getRooted(java.nio.file.Paths.get("/home/x/.runelite/anvil/clips"));
 		obs.mk = made::add;
 		obs.filter(obs.ws, "RL");
 		assertEquals(List.of("Bob Two"), made);

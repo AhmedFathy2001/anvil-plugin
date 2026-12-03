@@ -1248,6 +1248,7 @@ public class AnvilPlugin extends Plugin {
 					}
 				};
 				obs.dir = cd.toString();
+				obs.root = cd;
 				try (var s = cd.walk(2)) {
 					for (var f : (Iterable<Filepath>) s::iterator)
 						if (f.isFile() && now() - f.getLastModifiedTime().toMillis() > 7 * 86_400_000L) f.deleteIfExists();
@@ -8398,11 +8399,19 @@ public class AnvilPlugin extends Plugin {
 
 	/** The file always stays on disk; too big is just not sent, and busy is tried once more a minute later. */
 	void postClip(String path, String token, boolean retry) {
-		var f = ObsClips.clip(config.obsHost(), path);
-		if (f == null) warn(msg("clip.unreadable"));
-		else if (f.length() > 30 << 20) { warn(msg("clip.413")); return; }
-		for (int i = 0; f != null && i < 2; i++) try {
-			var code = api.postClip(f, token);
+		var f = obs.clip(config.obsHost(), path);
+		long size;
+		try {
+			size = f == null ? -1 : f.size();
+		} catch (IOException e) {
+			size = -1;
+		}
+		// Too big is checked before reading: nothing over 30 MB is ever loaded.
+		if (size > 30 << 20) { warn(msg("clip.413")); return; }
+		var bytes = size < 0 ? null : DiskFiles.read(f);
+		if (bytes == null) { warn(msg("clip.unreadable")); return; }
+		for (int i = 0; i < 2; i++) try {
+			var code = api.postClip(f.getFileName(), bytes, token);
 			if (code == 503 && retry) {
 				warn(msg("clip.retry"));
 				sharedExecutor.schedule(() -> http(() -> postClip(path, token, false)), 60, SECONDS);

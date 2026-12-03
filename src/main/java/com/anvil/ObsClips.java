@@ -3,7 +3,6 @@ package com.anvil;
 import static com.anvil.AnvilPlugin.msg;
 import static com.anvil.AnvilPlugin.now;
 import com.google.gson.*;
-import java.io.*;
 import java.net.*;
 import java.nio.charset.*;
 import java.security.*;
@@ -12,6 +11,7 @@ import java.util.function.*;
 import java.util.regex.*;
 import lombok.*;
 import lombok.extern.slf4j.*;
+import net.runelite.client.util.Filepath;
 import net.runelite.client.util.OSType;
 import okhttp3.*;
 
@@ -50,6 +50,8 @@ class ObsClips extends WebSocketListener {
 	boolean perWin, noSR, up, vend, other;
 	/** Our clips folder on this machine (the filter saves there; only files in it are taken). Inputs left to check. */
 	volatile String dir;
+	/** The same folder through RuneLite's file API: a clip is only ever read through it. */
+	volatile Filepath root;
 	/** Makes the character's folder inside it (the plugin's file API). */
 	volatile Consumer<String> mk;
 	/** A chat line for the player (why a clip didn't happen). */
@@ -128,7 +130,7 @@ class ObsClips extends WebSocketListener {
 		var who = name == null ? null : name.replace('\u00a0', ' ');
 		if (dir != null && who != null && mk != null) {
 			mk.accept(who);
-			set.addProperty("path", dir + File.separator + who);
+			set.addProperty("path", dir + (dir.contains("\\") ? "\\" : "/") + who);
 		}
 		ask(w, "CreateSourceFilter", "a", "sourceName", s, "filterName", F, "filterKind", "source_record_filter", "filterSettings", set);
 		ask(w, "SetSourceFilterSettings", "a", "sourceName", s, "filterName", F, "filterSettings", set);
@@ -144,12 +146,22 @@ class ObsClips extends WebSocketListener {
 			"inputSettings", obj("window", "RuneLite - " + name + ":SunAwtFrame:", "priority", 1));
 	}
 
-	/** A file in our clips folder (no way out of it through .. or a link). */
+	/** A file in our clips folder. */
 	boolean ours(String p) {
+		return under(p) != null;
+	}
+
+	/** OBS's path for a file in our clips folder, as RuneLite's file API sees it; null for anywhere else (no way out through ..). */
+	Filepath under(String p) {
+		var d = dir;
+		var r = root;
+		if (d == null || r == null || p == null || p.length() <= d.length() + 1 || !p.startsWith(d) || "/\\".indexOf(p.charAt(d.length())) < 0) return null;
+		var segs = p.substring(d.length() + 1).split("[/\\\\]+");
+		for (var g : segs) if (g.isEmpty() || g.equals(".") || g.equals("..")) return null;
 		try {
-			return dir != null && p != null && new File(p).getCanonicalPath().startsWith(new File(dir).getCanonicalPath() + File.separator);
-		} catch (IOException e) {
-			return false;
+			return r.join(segs[0], Arrays.copyOfRange(segs, 1, segs.length));
+		} catch (Exception e) {
+			return null;
 		}
 	}
 
@@ -282,25 +294,22 @@ class ObsClips extends WebSocketListener {
 	}
 
 	/**
-	 * The saved clip, only when RuneLite may read it: OBS on this computer (loopback), a video file of a sane size,
-	 * written in the last two minutes and not a symlink -- so a peer posing as OBS can't name some older file.
+	 * The saved clip, only when RuneLite may read it: OBS on this computer (loopback), a video file of a sane size
+	 * in our own clips folder, written in the last two minutes -- so a peer posing as OBS can't name some other file.
 	 */
-	static File clip(String host, String path) {
+	Filepath clip(String host, String path) {
 		try {
 			// OBS on this computer: localhost, or one of its own network addresses.
 			var a = InetAddress.getByName(host.replaceAll("[\\[\\]]", ""));
 			if (!a.isLoopbackAddress() && NetworkInterface.getByInetAddress(a) == null) return null;
+			var f = under(path);
+			if (f == null || !f.isFile() || now() - f.getLastModifiedTime().toMillis() > 120_000) return null;
+			return TYPES.containsKey(ext(path)) && f.size() > 0 && f.size() < 4L << 30 ? f : null;
 		} catch (Exception e) {
 			return null;
 		}
-		var f = new File(path);
-		try {
-			if (!f.isFile() || java.nio.file.Files.isSymbolicLink(f.toPath()) || now() - f.lastModified() > 120_000) return null;
-		} catch (Exception e) {
-			return null;
-		}
-		return TYPES.containsKey(ext(path)) && f.length() > 0 && f.length() < 4L << 30 ? f : null;
 	}
+
 
 	static String ext(String path) {
 		return path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
