@@ -244,9 +244,8 @@ class BannerSoundService {
 			// (unattenuated); lower volumes attenuate logarithmically; 0 → effectively silent. AudioPlayer
 			// clamps to the line's supported range.
 			int vol = Math.max(0, Math.min(100, config.bannerSoundVolume()));
-			var gain = vol <= 0 ? -80f : (float) (20.0 * Math.log10(vol / 100.0));
 			// AudioPlayer takes a Filepath directly as of 1.12.39, so the clip never leaves the sandbox.
-			audioPlayer.play(files.get(ThreadLocalRandom.current().nextInt(files.size())), gain);
+			audioPlayer.play(files.get(ThreadLocalRandom.current().nextInt(files.size())), vol <= 0 ? -80f : (float) (20.0 * Math.log10(vol / 100.0)));
 		} catch (Exception e) {
 		}
 	}
