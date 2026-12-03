@@ -745,7 +745,7 @@ public class AnvilPlugin extends Plugin {
 	// and staff see a "check" badge. Every unconfirmed game-value counter carries it.
 
 	// No trailing "(...)" in any counter name: the kill index drops a trailing parenthetical as a wiki
-	// qualifier (DropSource.inGameNpcName).
+	// qualifier (inGameNpcName).
 
 	// KILL_DEDUP_MS = 6000, inlined at its one use.
 
@@ -762,7 +762,7 @@ public class AnvilPlugin extends Plugin {
 	// same tick: "Biggie OG has a funny feeling like he's being followed: Dom at 519 levels from Doom
 	// of Mokhaiotl." Also the duplicate ("would have been followed") and backpack variants, and the
 	// Unsired's ("feels like she's acquired something special: Abyssal orphan"). Only the
-	// name is taken: where it came from is the pet catalogue's to answer (DropSource.resolvePetSource).
+	// name is taken: where it came from is the pet catalogue's to answer (resolvePetSource).
 	// Package-private for the pattern test.
 	static final Pattern CLAN_PET_BROADCAST_PATTERN = compile("^(.{1,20}?) (?:has a funny feeling like (?:he's|she's|they're|he|she|they) (?:being|would have been) followed|feels something weird sneaking into (?:his|her|their) backpack|feels like (?:he's|she's|they've|he has|she has|they have) acquired something special): (.+?)(?: at ([\\d,]+) (?:completions|killcount|kill count)\\b.*| at [\\d,]+ .*)?\\.?$");
 
@@ -2006,7 +2006,7 @@ public class AnvilPlugin extends Plugin {
 	void stampWorld() {
 		var worlds = worldService.getWorlds();
 		var w = worlds == null ? null : worlds.findWorld(client.getWorld());
-		api.setWorld(types(client.getWorldType()), WorldInfo.activity(w == null ? null : w.getActivity()));
+		api.setWorld(types(client.getWorldType()), activity(w == null ? null : w.getActivity()));
 	}
 
 	// --- Whole-log collection sync ---------------------------------------------------------------
@@ -6604,7 +6604,7 @@ public class AnvilPlugin extends Plugin {
 			}
 			// Our own lines naming someone ("Tile complete: … — by Bob!"): a player can't write a non-sender
 			// "[Anvil]" line, so its names are painted, and move, like a sender's.
-			var ours = painted == null && !sender && ANVIL_LINE.matcher(ChatFlair.shown(text).text).lookingAt(); // a line Anvil wrote itself, after any timestamp
+			var ours = painted == null && !sender && ANVIL_LINE.matcher(shown(text).text).lookingAt(); // a line Anvil wrote itself, after any timestamp
 			if (ours) painted = flair.paintNames(text, opaque, shift);
 			if (painted != null) {
 				w.setText(painted);
@@ -6639,7 +6639,7 @@ public class AnvilPlugin extends Plugin {
 			var o = lines[j];
 			if (j == at || o == null || o.isHidden() || o.getOriginalY() != s.getOriginalY()
 					|| o.getOriginalX() <= s.getOriginalX() || alreadyRoomed(o.getOriginalX(), slots[j].room, plain, slots[j].roomFor)) continue;
-			int by = ChatFlair.shift(d, need, o.getOriginalX() - s.getOriginalX());
+			int by = shift(d, need, o.getOriginalX() - s.getOriginalX());
 			o.setOriginalX(o.getOriginalX() + by);
 			int w = max(1, o.getOriginalWidth() - by);
 			// Narrower can wrap onto an extra line, but the game laid the rows out for its own wrap: grow
@@ -6757,7 +6757,7 @@ public class AnvilPlugin extends Plugin {
 					splitPmSeen.clear();
 					pmPainted.clear();
 				}
-				var column = ChatFlair.column(text);
+				var column = column(text);
 				var sender = column ? beside(i, n, pmAx, pmAy, pmShown, false) : !beside(i, n, pmAx, pmAy, pmShown, true);
 				var painted = sender ? flair.paintPmLine(text, chatStar(), false, shift) : null;
 				if (painted != null) {
@@ -6807,7 +6807,7 @@ public class AnvilPlugin extends Plugin {
 		ToIntFunction<String> text = t -> 0;
 		var tip = flairTip;
 		IntUnaryOperator icon = tip != null ? tip::iconWidth : k -> 13;
-		return new int[]{measure(painted, text, icon) - measure(plain, text, icon), ChatFlair.need(painted, font, icon)};
+		return new int[]{measure(painted, text, icon) - measure(plain, text, icon), need(painted, font, icon)};
 	}
 
 	/** Client thread: the opaque chatbox (fixed mode, or resizable with transparency off) is light parchment. */
@@ -7884,7 +7884,7 @@ public class AnvilPlugin extends Plugin {
 
 	/**
 	 * The newest count this client has for a tile: the held config's, or its own unconfirmed one when
-	 * higher; -1 when it tracks no such tile. What the panel's live counts move to (UiView.tickLive).
+	 * higher; -1 when it tracks no such tile. What the panel's live counts move to (tickLive).
 	 */
 	long tileCount(int tileId) {
 		indexNotes(pluginConfig);
@@ -9157,7 +9157,7 @@ public class AnvilPlugin extends Plugin {
 		String name;
 		/**
 		 * Where it really came from, and the count there — resolvable only once the name is known
-		 * (see DropSource.resolvePetSource). Null until then, and null afterwards for a pet nothing
+		 * (see resolvePetSource). Null until then, and null afterwards for a pet nothing
 		 * can place, which is what makes the post fall back to {@link #source}.
 		 */
 		String resolvedSource;
@@ -10075,7 +10075,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	/** The site's chat look: line colours, the [Anvil] tag's colour, and boards kept out of the chatbox. */
 	void adoptLook(Look l) {
-		chatPalette = ChatPalette.from(l.palette, l.colors);
+		chatPalette = from(l.palette, l.colors);
 		chatTag = l.tag != null && HEX.matcher(l.tag).matches() ? l.tag : null;
 		chatboxOff = l.off != null ? l.off : List.of();
 	}
@@ -10663,7 +10663,7 @@ public class AnvilPlugin extends Plugin {
 			// The tag's colour is the site's (Settings > In-game chat), else Anvil gold; plain text white.
 			var own = opaque ? "000000" : "ffffff";
 			var prefix = chatTag != null ? chatTag : opaque ? "7a5600" : "ffd700";
-			// Every colour in the line, whoever chose it, readable on this chatbox (ChatPalette.readable).
+			// Every colour in the line, whoever chose it, readable on this chatbox (readable).
 			var line = readable("<col=" + prefix + ">[" + clean(tag) + "]</col> " + (lead != null ? lead + " " : "") + "<col=" + chatPalette.text(tone, own, opaque) + ">" + safe + "</col>" + (tail != null ? tail : ""), opaque);
 			// addChatMessage posts to every plugin's ChatMessage subscriber. During startup/logout
 			// RuneLite has neither a local player nor its varbit array yet, and a surprising number
