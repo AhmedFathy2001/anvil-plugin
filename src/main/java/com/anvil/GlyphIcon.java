@@ -21,8 +21,7 @@ import javax.swing.*;
 @RequiredArgsConstructor
 class GlyphIcon implements Icon {
 	enum Shape {
-		CHEVRON_LEFT, CHEVRON_RIGHT, CHEVRON_DOWN, EXTERNAL, CHECK, CLOSE, ELLIPSIS, GEAR, STAR, UP, DOWN, QUILL, QUILL_STAR, LOCK, UNLOCK
-	}
+		CHEVRON_LEFT, CHEVRON_RIGHT, CHEVRON_DOWN, EXTERNAL, CHECK, CLOSE, ELLIPSIS, GEAR, STAR, UP, DOWN, QUILL, QUILL_STAR, LOCK, UNLOCK }
 
 	final Shape shape;
 	final int size;

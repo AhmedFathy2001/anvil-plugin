@@ -175,8 +175,7 @@ class GradientLabel extends JLabel {
 		var textR = new Rectangle();
 		var iconR = new Rectangle();
 		SwingUtilities.layoutCompoundLabel(this, getFontMetrics(getFont()), getText(), getIcon(),
-			getVerticalAlignment(), getHorizontalAlignment(), getVerticalTextPosition(), getHorizontalTextPosition(),
-			view, iconR, textR, getIconTextGap());
+			getVerticalAlignment(), getHorizontalAlignment(), getVerticalTextPosition(), getHorizontalTextPosition(), view, iconR, textR, getIconTextGap());
 		fillR.setBounds(tintIcon && getIcon() != null && !iconR.isEmpty() ? textR.union(iconR) : textR);
 	}
 }

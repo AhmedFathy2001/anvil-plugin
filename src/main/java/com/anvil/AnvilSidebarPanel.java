@@ -162,8 +162,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	@Inject
-	AnvilSidebarPanel(AnvilSidebarDataSource dataSource, BingoApiClient apiClient,
-		ConfigManager configManager, ScheduledExecutorService executor,
+	AnvilSidebarPanel(AnvilSidebarDataSource dataSource, BingoApiClient apiClient, ConfigManager configManager, ScheduledExecutorService executor,
 		ItemManager itemManager, SpriteManager spriteManager, SkillIconManager skillIconManager) {
 		super(true); // wrap in RuneLite's scroll pane so a long nearest-tiles list scrolls
 		data = dataSource;
@@ -191,8 +190,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		});
 		onEdit(lookupSearch, () -> lookupClear.setVisible(!lookupSearch.getText().isEmpty()));
 		// Players only: clan names aren't in any list the game keeps.
-		lookupCompleter = new LookupSuggestions(lookupSearch, () -> !lookupClans,
-			() -> new ArrayList<>(recentLookups), data::myRsn, data::lookupNames);
+		lookupCompleter = new LookupSuggestions(lookupSearch, () -> !lookupClans, () -> new ArrayList<>(recentLookups), data::myRsn, data::lookupNames);
 		lookupSearch.addKeyListener(lookupCompleter);
 		lookupClear.setVisible(false);
 		lookupClear.setToolTipText("Clear");
@@ -335,8 +333,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		for (var e : tabLabels.entrySet()) {
 			var on = tabsOn && e.getKey() == tab;
 			e.getValue().setForeground(on ? WHITE : tabsOn ? MUTED : MEDIUM_GRAY_COLOR);
-			e.getValue().setBorder(createCompoundBorder(
-				createMatteBorder(0, 0, on ? 2 : 1, 0, on ? BRAND_ORANGE : MEDIUM_GRAY_COLOR),
+			e.getValue().setBorder(createCompoundBorder(createMatteBorder(0, 0, on ? 2 : 1, 0, on ? BRAND_ORANGE : MEDIUM_GRAY_COLOR),
 				createEmptyBorder(4, 0, on ? 3 : 4, 0)));
 		}
 	}
@@ -345,9 +342,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	static final String LOOKUP_HINT = msg("lookupHint");
 
 	void setBoxLine(Color c) {
-		lookupBox.setBorder(createCompoundBorder(
-			createMatteBorder(0, 0, 1, 0, c),
-			createEmptyBorder(6, 8, 6, 8)));
+		lookupBox.setBorder(createCompoundBorder(createMatteBorder(0, 0, 1, 0, c), createEmptyBorder(6, 8, 6, 8)));
 	}
 
 	/**
@@ -388,8 +383,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		feedRead();
 		plug(p -> p.feedOnScreen(onScreen && next == FEED));
 		tabBody.removeAll();
-		tabBody.add(next == CLAN ? content : next == FEED ? feedView : next == YOU ? youView : next == LOOKUP ? lookupPanel : settingsPanel,
-			NORTH);
+		tabBody.add(next == CLAN ? content : next == FEED ? feedView : next == YOU ? youView : next == LOOKUP ? lookupPanel : settingsPanel, NORTH);
 		tabBody.revalidate();
 		styleTabs();
 		applyPicker();
@@ -698,8 +692,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		if (shown.equals(lookupModesShown)) return;
 		lookupModesShown = shown;
 		lookupModes.removeAll();
-		lookupModes.add(UiView.segments(guides ? List.of("Players", "Clans", "Guides") : List.of("Players", "Clans"), mode,
-			this::setLookupMode));
+		lookupModes.add(UiView.segments(guides ? List.of("Players", "Clans", "Guides") : List.of("Players", "Clans"), mode, this::setLookupMode));
 		redraw(lookupModes);
 	}
 
@@ -733,21 +726,16 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		}
 
 		// Two buttons on one line, equal halves.
-		bannerCard.add(buttons(new GridLayout(1, 2, 4, 0),
-			flatButton("Add clip", msg("addClipTip"), WHITE,
-				() -> data.importSounds(BANNER)),
-			flatButton("Copy folder", msg("copyFolderTip"),
-				WHITE, data::copyBannerSoundsPath)));
+		bannerCard.add(buttons(new GridLayout(1, 2, 4, 0), flatButton("Add clip", msg("addClipTip"), WHITE, () -> data.importSounds(BANNER)),
+			flatButton("Copy folder", msg("copyFolderTip"), WHITE, data::copyBannerSoundsPath)));
 
 		// MISSIONS, stated rather than configured. A mission dropping should not sound like a tile
 		// being finished, and what it sounds like is decided by whether this folder has anything in
 		// it — so the panel says which of the two is happening, and the button is how you change it.
 		var missions = data.sounds(MISSION).size();
-		addAll(bannerCard, gap(8), small(missions == 0
-			? "Missions: a game sound (no clip added)"
+		addAll(bannerCard, gap(8), small(missions == 0 ? "Missions: a game sound (no clip added)"
 			: "Missions: " + missions + (missions == 1 ? " clip" : " clips"), MUTED), gap(4), fullWidth(flatButton(missions == 0 ? "Add mission clip" : "Add mission clips",
-			msg("addMissionClipTip"),
-			WHITE, () -> data.importSounds(MISSION))));
+			msg("addMissionClipTip"), WHITE, () -> data.importSounds(MISSION))));
 		addCard(bannerCard);
 		addAll(settingsPanel, bold("On the Anvil website"), gap(6));
 		for (var path : List.of("/settings/announcements", "/settings", "/guide", "/whats-new")) siteRow(msg("site" + path), msg("siteSub" + path), path);
@@ -845,9 +833,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		setSignInStatus("Starting…");
 
 		signIn = new DeviceSignIn(api, executor);
-		signIn.run(
-			line -> invokeLater(() -> setSignInStatus(line)),
-			result -> invokeLater(() -> {
+		signIn.run(line -> invokeLater(() -> setSignInStatus(line)), result -> invokeLater(() -> {
 				signInInFlight = false;
 				signInButton.setEnabled(true);
 				if (result.outcome == DeviceSignIn.Outcome.SIGNED_IN) {
@@ -885,8 +871,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// Masked: the token signs in as the member, and a stream or a screenshot must not show it.
 		var field = new JPasswordField();
 		field.addHierarchyListener(e -> invokeLater(field::requestFocusInWindow));
-		if (showConfirmDialog(this, new Object[]{msg("pasteTokenAsk"), field},
-			"Anvil", OK_CANCEL_OPTION, PLAIN_MESSAGE) != OK_OPTION) return;
+		if (showConfirmDialog(this, new Object[]{msg("pasteTokenAsk"), field}, "Anvil", OK_CANCEL_OPTION, PLAIN_MESSAGE) != OK_OPTION) return;
 		var token = new String(field.getPassword()).trim();
 		if (token.isEmpty()) return;
 		setToken(token);
@@ -936,8 +921,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	void signOut() {
-		if (showConfirmDialog(this, msg("signOutAsk"),
-			"Anvil", OK_CANCEL_OPTION, PLAIN_MESSAGE) != OK_OPTION) return;
+		if (showConfirmDialog(this, msg("signOutAsk"), "Anvil", OK_CANCEL_OPTION, PLAIN_MESSAGE) != OK_OPTION) return;
 		if (api != null) api.revokeToken();
 		// Clearing the token fires onConfigChanged, which drops the session state (configureApiClient).
 		setToken("");
@@ -957,8 +941,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	void refreshAccountRow() {
 		seasonalChanged();
 		var row = from(AnvilPlugin::accountRow, null);
-		var changed = shownAccountRow == null || row == null
-			|| shownAccountRow.state != row.state || !shownAccountRow.rsn.equals(row.rsn);
+		var changed = shownAccountRow == null || row == null || shownAccountRow.state != row.state || !shownAccountRow.rsn.equals(row.rsn);
 		shownAccountRow = row;
 		// Shown whenever this computer is signed in — it is also where Sign out lives.
 		accountRowPanel.setVisible(!api.needsSignIn());
@@ -1338,9 +1321,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			if (c.live == null || empty(c.live.eventName)) return tag + (tag.isEmpty() ? "Nothing live" : "nothing live");
 			// A competition has a leaderboard rather than a board to fill, so "0/0" would be a lie
 			// dressed as progress. The name is the whole answer there.
-			var head = c.live.isWeekly() || c.live.tilesTotal <= 0
-				? c.live.eventName
-				: c.live.eventName + "  " + c.live.tilesComplete + "/" + c.live.tilesTotal;
+			var head = c.live.isWeekly() || c.live.tilesTotal <= 0 ? c.live.eventName : c.live.eventName + "  " + c.live.tilesComplete + "/" + c.live.tilesTotal;
 			// One line names ONE of them. Say how many were not named rather than letting an arbitrary
 			// pick stand in for the whole clan — the number is why you would open the clan at all.
 			int more = c.liveCount - 1;
@@ -1469,8 +1450,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var swatch = new JPanel();
 		sizeTo(swatch, new Dimension(8, 8));
 		bg(swatch, on ? PROGRESS_COMPLETE_COLOR : DARK_GRAY_COLOR);
-		swatch.setBorder(createLineBorder(on
-			? PROGRESS_COMPLETE_COLOR : WIDGET_BORDER));
+		swatch.setBorder(createLineBorder(on ? PROGRESS_COMPLETE_COLOR : WIDGET_BORDER));
 		// Centre the 8px square against the text line rather than stretching it down the row.
 		var swatchBox = bare(new JPanel(new GridBagLayout()));
 		swatchBox.setPreferredSize(new Dimension(CLIP_TEXT_INSET - 6, 12));
@@ -1504,9 +1484,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 */
 	JPanel buildStartProofCard(PluginConfigResponse.StartProof proof) {
 		var card = block();
-		card.setBorder(createCompoundBorder(
-			createLineBorder(BRAND_ORANGE),
-			createEmptyBorder(6, 8, 8, 8)));
+		card.setBorder(createCompoundBorder(createLineBorder(BRAND_ORANGE), createEmptyBorder(6, 8, 8, 8)));
 		card.add(small("Starting shot needed", BRAND_ORANGE));
 
 		if (!empty(proof.location)) {
@@ -1564,8 +1542,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		addAll(card, gap(6), take);
 
 		if (proof.spot != null) {
-			addAll(card, gap(4), fullWidthButton("Route me there", msg("routeTip"),
-				() -> plug(AnvilPlugin::routeToStartSpot)));
+			addAll(card, gap(4), fullWidthButton("Route me there", msg("routeTip"), () -> plug(AnvilPlugin::routeToStartSpot)));
 		}
 
 		return card;
@@ -1684,8 +1661,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		combo.setBorder(createLineBorder(WIDGET_BORDER));
 		combo.setUI(new BasicComboBoxUI() {
 			protected JButton createArrowButton() {
-				var arrow = new BasicArrowButton(
-					JLabel.SOUTH, WIDGET_BG, WIDGET_BG, BRAND_ORANGE, WIDGET_BG);
+				var arrow = new BasicArrowButton(JLabel.SOUTH, WIDGET_BG, WIDGET_BG, BRAND_ORANGE, WIDGET_BG);
 				arrow.setBorder(createEmptyBorder());
 				return arrow;
 			}

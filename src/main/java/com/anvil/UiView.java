@@ -602,8 +602,7 @@ class UiView extends JPanel {
 	static JPanel surface(JsonObject n, LayoutManager layout, boolean card) {
 		var bg = str(n, "bg");
 		var edge = color(str(n, "edge"), null);
-		var fill = card || "card".equals(bg) ? DARKER_GRAY_COLOR
-			: "raised".equals(bg) ? RAISED : "panel".equals(bg) ? DARK_GRAY_COLOR : teamColor(bg, null);
+		var fill = card || "card".equals(bg) ? DARKER_GRAY_COLOR : "raised".equals(bg) ? RAISED : "panel".equals(bg) ? DARK_GRAY_COLOR : teamColor(bg, null);
 		if (fill == null && edge == null && !n.has("on")) return bare(new JPanel(layout));
 		return new Round(layout, card ? num(n, "rad", 6) : 4, fill, edge,
 			"raised".equals(bg) ? RAISED_HOVER : fill == DARKER_GRAY_COLOR ? new Color(0x262626) : null);
@@ -645,8 +644,7 @@ class UiView extends JPanel {
 		var ink = color(str(n, "color"), Color.WHITE);
 		var chip = color(str(n, "chip"), null);
 		var grad = arr(n, "grad");
-		JLabel l = grad != null ? gradient(grad, ink, bool(n, "move"))
-			: chip != null ? new ClipLabel() {
+		JLabel l = grad != null ? gradient(grad, ink, bool(n, "move")) : chip != null ? new ClipLabel() {
 				protected void paintComponent(Graphics g) {
 					var g2 = smooth(g);
 					g2.setColor(chip);
@@ -1108,8 +1106,7 @@ class UiView extends JPanel {
 		head.add(chevron, EAST);
 		var body = node(n.getAsJsonObject("c"));
 		var chev = bool(n, "chev");
-		Runnable paint = () -> chevron.setIcon(chev
-			? new GlyphIcon(body.isVisible() ? CHEVRON_DOWN : CHEVRON_RIGHT, 11, LIGHT_GRAY_COLOR) : null);
+		Runnable paint = () -> chevron.setIcon(chev ? new GlyphIcon(body.isVisible() ? CHEVRON_DOWN : CHEVRON_RIGHT, 11, LIGHT_GRAY_COLOR) : null);
 		body.setVisible(bool(n, "open"));
 		paint.run();
 		clickable(capH(head), () -> {

@@ -47,15 +47,12 @@ class HeaderButton {
 
 	/** The stone button as it sits: raised, on the light backing. */
 	static final int[] SPRITES_IDLE = {
-		SpriteID.TRADEBACKING, A_TOP_LEFT, A_TOP_RIGHT, A_BOTTOM_LEFT, A_BOTTOM_RIGHT,
-		A_MAP_EDGE_LEFT, A_MAP_EDGE_TOP, A_MAP_EDGE_RIGHT, A_MAP_EDGE_BOTTOM
-	};
+		SpriteID.TRADEBACKING, A_TOP_LEFT, A_TOP_RIGHT, A_BOTTOM_LEFT, A_BOTTOM_RIGHT, A_MAP_EDGE_LEFT, A_MAP_EDGE_TOP, A_MAP_EDGE_RIGHT, A_MAP_EDGE_BOTTOM };
 
 	/** The same button pressed in, on the dark backing — the game's own hover state for it. */
 	static final int[] SPRITES_HOVERED = {
 		SpriteID.TRADEBACKING_DARK, V2StoneButtonIn.A_TOP_LEFT, V2StoneButtonIn.A_TOP_RIGHT, V2StoneButtonIn.A_BOTTOM_LEFT, V2StoneButtonIn.A_BOTTOM_RIGHT,
-		V2StoneButtonIn.A_LEFT, V2StoneButtonIn.A_TOP, V2StoneButtonIn.A_RIGHT, V2StoneButtonIn.A_BOTTOM
-	};
+		V2StoneButtonIn.A_LEFT, V2StoneButtonIn.A_TOP, V2StoneButtonIn.A_RIGHT, V2StoneButtonIn.A_BOTTOM };
 
 	/** The frame's nine pieces, then the text on top. */
 	static final int PARTS = 10, TEXT = 9;
@@ -99,8 +96,7 @@ class HeaderButton {
 	/** The slot those parts were drawn in, so a change of neighbours can be noticed and acted on. */
 	int drawnAt = Integer.MIN_VALUE;
 
-	HeaderButton(Client client, int parentId, int anchorId, int rightOffset, String label, String action,
-			BooleanSupplier enabled, Runnable onClick) {
+	HeaderButton(Client client, int parentId, int anchorId, int rightOffset, String label, String action, BooleanSupplier enabled, Runnable onClick) {
 		this(client, parentId, anchorId, rightOffset, rightOffset, label, action, enabled, onClick);
 	}
 

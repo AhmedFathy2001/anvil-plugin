@@ -158,9 +158,7 @@ public class BingoClogBannerOverlay extends Overlay {
 				g2.clipRect(x, y, iw, ih);
 				if (wrapped == null) {
 					int maxTextW = BASE_W - 2 * 12 /* TEXT_MARGIN_X */;
-					wrapped = Arrays.asList(
-						wrap(active[0], g2.getFontMetrics(headerFont), maxTextW, 1),
-						wrap(active[1], g2.getFontMetrics(bodyFont), maxTextW, 1),
+					wrapped = Arrays.asList(wrap(active[0], g2.getFontMetrics(headerFont), maxTextW, 1), wrap(active[1], g2.getFontMetrics(bodyFont), maxTextW, 1),
 						wrap(active[2], g2.getFontMetrics(bodyFont), maxTextW, 2 /* BOTTOM_MAX_LINES */));
 				}
 				drawLines(g2, wrapped.get(0), headerFont, ORANGE, 11 /* TOP_Y */);

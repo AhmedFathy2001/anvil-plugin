@@ -99,8 +99,7 @@ public class AnvilSidebarDataSource {
 	 */
 	boolean canTrackTiles(int eventId, boolean preStart) {
 		var cfg = config.get();
-		return eventId > 0 && (preStart || cfg != null && cfg.live(eventId))
-			&& fromPlugin(p -> p.supportsTileTracker() && p.inGame(), false);
+		return eventId > 0 && (preStart || cfg != null && cfg.live(eventId)) && fromPlugin(p -> p.supportsTileTracker() && p.inGame(), false);
 	}
 
 	/** The live board's event id, or 0 with none. */
@@ -189,20 +188,14 @@ public class AnvilSidebarDataSource {
 	/** One line about the logged-in character. */
 	@RequiredArgsConstructor
 	static class AccountRow {
-		enum State {
-			/** Linked to (or linking to) the signed-in Anvil account. Offers Not my account. */
-			TRACKING,
-			/** Marked Not my account on this computer; nothing is sent. Offers Track it again. */
-			PAUSED,
-			/** Claimed by another Anvil account; nothing tracks for this token. Offers It's mine. */
-			OTHER,
-		}
+		/**
+		 * TRACKING: linked to (or linking to) the signed-in Anvil account. Offers Not my account.
+		 * PAUSED: marked Not my account on this computer; nothing is sent. Offers Track it again.
+		 * OTHER: claimed by another Anvil account; nothing tracks for this token. Offers It's mine.
+		 */
+		enum State { TRACKING, PAUSED, OTHER }
 
-		enum Action {
-			NOT_MINE,
-			TRACK_AGAIN,
-			DISPUTE,
-		}
+		enum Action { NOT_MINE, TRACK_AGAIN, DISPUTE }
 
 		final String rsn;
 		final State state;

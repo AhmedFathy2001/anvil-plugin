@@ -35,8 +35,7 @@ class ChatFlairTooltip extends Overlay {
 		if (lines == null) return null;
 		for (var w : lines) if (w != null && !w.isHidden() && w.getBounds().contains(mouse.getX(), mouse.getY())) {
 			var label = flair.tierOfSender(w.getText());
-			if (label == null && w.getFont() != null && w.getCanvasLocation() != null
-				&& mouse.getY() - w.getCanvasLocation().getY() < LINE_H) {
+			if (label == null && w.getFont() != null && w.getCanvasLocation() != null && mouse.getY() - w.getCanvasLocation().getY() < LINE_H) {
 				// A name inside the line (an Anvil line naming its player): only over the name itself, and
 				// only on the first line of a wrapped one, where the measured position holds.
 				var font = w.getFont();

@@ -65,10 +65,8 @@ class Ui {
 	 * The site writes proper typography, so it is folded to the plain ASCII the font does have.
 	 */
 	static String fontSafe(String s) {
-		return s == null ? null : s.replace('\u2019', '\'').replace('\u2018', '\'')
-			.replace('\u201C', '"').replace('\u201D', '"')
-			.replace('\u2013', '-').replace('\u2014', '-')
-			.replace("\u2026", "...");
+		return s == null ? null : s.replace('\u2019', '\'').replace('\u2018', '\'').replace('\u201C', '"').replace('\u201D', '"')
+			.replace('\u2013', '-').replace('\u2014', '-').replace("\u2026", "...");
 	}
 
 	/** Escape markup characters for text placed inside HTML we build ourselves. */
@@ -341,8 +339,7 @@ class Ui {
 	static long utcMillis(String ts) {
 		var s = ts == null ? "" : ts.trim().replace(' ', 'T');
 		try {
-			return s.length() == 10
-				? LocalDate.parse(s).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+			return s.length() == 10 ? LocalDate.parse(s).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 				: Instant.parse(s.endsWith("Z") ? s : s + "Z").toEpochMilli();
 		} catch (RuntimeException e) {
 			return -1;

@@ -72,8 +72,7 @@ class FeedList extends JPanel {
 			if (!who.isEmpty()) return wrapHtml(esc(fontSafe(who)), 200);
 			var title = str(r, "title");
 			var tag = str(r, "tag");
-			var line = title.isEmpty() ? (str(r, "who") + " " + str(r, "text")).trim()
-				: title + " — " + str(r, "who") + (tag.isEmpty() ? "" : " · " + tag);
+			var line = title.isEmpty() ? (str(r, "who") + " " + str(r, "text")).trim() : title + " — " + str(r, "who") + (tag.isEmpty() ? "" : " · " + tag);
 			var value = str(r, "value");
 			return line.isEmpty() ? null : wrapHtml(esc(fontSafe(line + (value.isEmpty() ? "" : " · " + value))), 200);
 		}

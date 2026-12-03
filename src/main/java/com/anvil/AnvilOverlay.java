@@ -66,8 +66,7 @@ public class AnvilOverlay extends OverlayPanel {
 		// uniquely identifying for a submission. The previous codeword was redundant
 		// since we never validated it server-side, and the aggregate "Drops: 1/3"
 		// line was misleading when multiple tiles are progressing in parallel.
-		team = cfg.team == null || cfg.team.name == null || cfg.team.name.isEmpty() ? null
-				: LineComponent.builder().left("Team:").right(cfg.team.name)
+		team = cfg.team == null || cfg.team.name == null || cfg.team.name.isEmpty() ? null : LineComponent.builder().left("Team:").right(cfg.team.name)
 						.rightColor(Ui.teamColor(cfg.team.color, Color.WHITE)).build();
 	}
 
@@ -92,8 +91,7 @@ public class AnvilOverlay extends OverlayPanel {
 		if (event == null || event.forceEndedAt != null) return null;
 		try {
 			return new Instant[] {
-				event.startDate == null ? Instant.MIN : Instant.parse(event.startDate),
-				event.endDate == null ? Instant.MAX : Instant.parse(event.endDate)};
+				event.startDate == null ? Instant.MIN : Instant.parse(event.startDate), event.endDate == null ? Instant.MAX : Instant.parse(event.endDate)};
 		} catch (Exception e) {
 			log.warn("Bad event dates: {}", e.getMessage());
 			return null;

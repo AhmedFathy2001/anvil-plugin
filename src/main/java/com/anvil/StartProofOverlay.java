@@ -31,15 +31,13 @@ class StartProofOverlay extends OverlayPanel {
 			title("Starting shot needed", ORANGE);
 			if (proof.location != null) line("Go to", proof.location, Color.WHITE);
 			for (var c : plugin.startProofChecks(proof)) {
-				panelComponent.getChildren().add(LineComponent.builder().left(c.text).leftColor(
-					c.state == StartProofRules.Check.State.OK ? Color.GREEN
+				panelComponent.getChildren().add(LineComponent.builder().left(c.text).leftColor(c.state == StartProofRules.Check.State.OK ? Color.GREEN
 						: c.state == StartProofRules.Check.State.BAD ? Color.RED : Color.LIGHT_GRAY).build());
 			}
 			if (plugin.startProofSending()) {
 				line("Checking tracking", "sending…", Color.YELLOW);
 			} else {
-				line(proof.auto() ? "Taken automatically once all green" : "Press Take starting shot in the Anvil panel",
-					"", Color.LIGHT_GRAY);
+				line(proof.auto() ? "Taken automatically once all green" : "Press Take starting shot in the Anvil panel", "", Color.LIGHT_GRAY);
 			}
 			return super.render(graphics);
 		}
