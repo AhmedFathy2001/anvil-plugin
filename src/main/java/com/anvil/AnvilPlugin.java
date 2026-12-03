@@ -3166,6 +3166,9 @@ public class AnvilPlugin extends Plugin {
 				}
 				enc.lastHit = now();
 				encFoe = (NPC) actor;
+				// Autocasting is one Attack click, often before the fight starts: a hit while it's set is a spell.
+				int ac = varbit(VarbitID.AUTOCAST_SPELL);
+				if (ac > 0 && !enc.casts.contains("autocast " + ac)) enc.cast("autocast " + ac);
 				if (enc.npcs.size() < 40 && !empty(actor.getName()) && enc.npcs.add(actor.getName())) limCheck();
 			}
 			if (actor != null && actor != self) {
@@ -4968,7 +4971,9 @@ public class AnvilPlugin extends Plugin {
 			if (limFailed.contains(l.t) || l.dl > 0 && runLvl >= l.dl || l.src == null) continue;
 			boolean here = false;
 			for (var s : l.src) {
-				if (s.startsWith("raid:") ? raid != null && raid.startsWith(s.substring(5)) : s.equals(runName) || enc.npcs.stream().anyMatch(s::equalsIgnoreCase)) here = true;
+				// "Leviathan" on a tile is "The Leviathan" in the game.
+				var k = s.replaceFirst("^the ", "");
+				if (s.startsWith("raid:") ? raid != null && raid.startsWith(s.substring(5)) : s.equals(runName) || enc.npcs.stream().anyMatch(n -> n.toLowerCase().replaceFirst("^the ", "").equals(k))) here = true;
 			}
 			if (!here) continue;
 			int bites = enc.on ? enc.ate.size() : 0, sips = enc.on ? enc.drank.size() : 0, heals = bites, party = lastRaidPartySize;

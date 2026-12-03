@@ -21,7 +21,9 @@ final class Encounter {
 	List<String> casts = new ArrayList<>();
 	int specs;
 	boolean on, any;
-	long lastHit, endedAt, startedAt;
+	long lastHit, endedAt, startedAt, castAt;
+	/** The last spell clicked, kept when no fight is on: the cast that starts one lands a moment later. */
+	String lastCast;
 
 	void start(long now) {
 		gear.clear();
@@ -34,6 +36,7 @@ final class Encounter {
 		specs = 0;
 		on = any = true;
 		lastHit = startedAt = now;
+		if (lastCast != null && now - castAt < 10_000) casts.add(lastCast);
 	}
 
 	void end(long now) {
@@ -52,6 +55,8 @@ final class Encounter {
 	}
 
 	void cast(String spell) {
+		lastCast = spell;
+		castAt = System.currentTimeMillis();
 		if (on && spell != null && casts.size() < 300) casts.add(spell);
 	}
 
