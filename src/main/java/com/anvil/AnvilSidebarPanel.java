@@ -72,87 +72,68 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	// and the Clan tab says it can't reach the site, with the sound lists under it (renderEmpty).
 	enum Tab { CLAN, FEED, YOU, LOOKUP, SETTINGS }
 	Tab tab = CLAN;
-	/** Whether the strip is showing, i.e. signed in to a site that serves player cards. */
-	boolean tabsOn;
-	// Holds ONLY the selected tab's panel. A CardLayout sized every tab to the tallest one — usually
+	// tabBody holds ONLY the selected tab's panel. A CardLayout sized every tab to the tallest one — usually
 	// Clan mid-event — and BoxLayout spread that extra height through the You card: log bars drifted
 	// apart and the grids were squeezed until their last row clipped.
-	JPanel tabBody = new JPanel(new BorderLayout()), tabStrip = new JPanel(new GridBagLayout());
+	// lookupModes: Players | Clans, redrawn when the mode changes (styleLookupModes).
+	// settingsPanel (⚙): syncing and this client's own settings — profile sync, roster sync for admins, sounds.
+	// accountLine: "Tracking" + the tracked name in its Supporter colours (ChatFlair), swapped as the look changes.
+	// seasonRow: on a seasonal world, whether its progress is shared with the clan, and a switch for it.
+	JPanel tabBody = new JPanel(new BorderLayout()), tabStrip = new JPanel(new GridBagLayout()), lookupPanel = column(),
+		lookupModes = column(), settingsPanel = column(), lookupRecentRow = column(), lookupBox = new JPanel(new BorderLayout(6, 0)),
+		signInRow = new JPanel(new BorderLayout(0, 2)), accountLine = new JPanel(), accountRowPanel = new JPanel(new BorderLayout(4, 2)),
+		seasonRow = new JPanel(new BorderLayout(6, 0)), content = column();
 	Map<Tab, JLabel> tabLabels = new EnumMap<>(Tab.class);
-	JPanel lookupPanel = column();
-	/** Lookup is for a player or a clan; this says which the search box means. */
-	boolean lookupClans, lookupGuides;
-	/** Players | Clans, redrawn when the mode changes (styleLookupModes). */
-	JPanel lookupModes = column();
-	String lookupModesShown;
+	/**
+	 * tabsOn: whether the strip is showing, i.e. signed in to a site that serves player cards.
+	 * lookupClans/lookupGuides: Lookup is for a player or a clan; this says which the search box means.
+	 * clanShown: the Clan tab has asked for its view since it was last reset (sign-in, a clan switch).
+	 * pickerWanted: the clan dropdown is wanted by the clan logic AND only shown on the Clan tab.
+	 * onScreen: between {@link #onActivate} and {@link #onDeactivate}. Off screen, a refresh is skipped outright:
+	 * XP bumps, config changes and logins all ask for one, and drawing a panel nobody can see is EDT
+	 * time for nothing — opening it refreshes anyway.
+	 * rebuildingPicker: guards against ActionEvents fired while we rebuild the combo model.
+	 */
+	boolean tabsOn, lookupClans, lookupGuides, clanShown, pickerWanted, onScreen, signInInFlight, accountActionInFlight, rebuildingPicker;
+	/** youRsn: whose card You holds. */
+	String lookupModesShown, youRsn;
 	/** The site-built views: the Clan tab, the You tab, and what Lookup found. */
 	/** feedView: the Feed tab: the clan's and the board's live lists, and the board's chat (view 'feed'). */
 	UiView clanView, youView, lookupView, feedView;
 	UiView[] views;
-	/** Whose card You holds. */
-	String youRsn;
-	/** The Clan tab has asked for its view since it was last reset (sign-in, a clan switch). */
-	boolean clanShown;
 	/** When the Clan tab last asked the site, so a burst of repaints asks once. */
 	long clanAskedAt;
-	/** ⚙: syncing and this client's own settings — profile sync, roster sync for admins, sounds. */
-	JPanel settingsPanel = column(), lookupRecentRow = column();
 	JTextField lookupSearch = new JTextField();
 	/** Fills in names as you type in {@link #lookupSearch}; built with the tab bodies. */
 	LookupSuggestions lookupCompleter;
-	JLabel lookupClear = new JLabel(new GlyphIcon(CLOSE, 10, MUTED));
-	JPanel lookupBox = new JPanel(new BorderLayout(6, 0));
+	// The token isn't in RuneLite's settings (AnvilConfig.playerToken is hidden), so the panel carries
+	// both ends: a manual paste for when the browser sign-in can't work, and Sign out.
+	// accountMenuLink opens the account menu: Not my account / Sign out.
+	// The logged-in character's row (AnvilSidebarDataSource.AccountRow) — one quiet line, because almost
+	// everyone reading it is the owner: "Tracking X · Not you? ×", "Not tracking X here · Track again",
+	// or "X is someone else's · It's mine?". The way out for a sibling or a visitor; × hides the
+	// tracking line for that character for good.
+	JLabel lookupClear = new JLabel(new GlyphIcon(CLOSE, 10, MUTED)), signInStatus = small("", MUTED), pasteTokenLink = new ClipLabel("Paste a token instead"),
+		accountMenuLink = new JLabel(new GlyphIcon(ELLIPSIS, 14)), accountLabel = small("", MUTED), accountName, accountLink = small("", BRAND_ORANGE),
+		accountStatus = small("", MUTED), seasonLabel = small("Sharing season progress", MUTED), seasonLink = new JLabel("Turn off");
 	/** Newest first, at most five, this session only. */
 	LinkedList<String> recentLookups = new LinkedList<>();
-	/** The clan dropdown is wanted by the clan logic AND only shown on the Clan tab. */
-	boolean pickerWanted;
 
 	// Header controls (persistent across state changes).
 	// Which clan the plugin is pointed at. One Anvil serves every clan and a person can hold seats in
 	// several, so this is a real choice rather than a filter over data we already have: picking here
 	// re-addresses everything the plugin does — board, stat pushes, submissions, notifications.
 	JComboBox<ClanChoice> clanPicker = new JComboBox<>();
-	JButton refreshButton = flatButton("Refresh", null, WHITE, () -> refresh(true));
-
 	// Device sign-in (home-native, DeviceSignIn): shown whenever there is no Account Token yet — the
 	// main way in, so nobody has to copy a token out of the site.
+	JButton refreshButton = flatButton("Refresh", null, WHITE, () -> refresh(true)),
+		signInButton = flatButton("Sign in with Discord", null, BRAND_ORANGE, this::startSignIn);
 	BingoApiClient api;
 	ConfigManager configManager;
 	/** RuneLite's shared client-lifetime scheduler — paces the sign-in flow's approval polls. */
 	ScheduledExecutorService executor;
-	JButton signInButton = flatButton("Sign in with Discord", null, BRAND_ORANGE, this::startSignIn);
-	JLabel signInStatus = small("", MUTED);
-	JPanel signInRow = new JPanel(new BorderLayout(0, 2));
-	// The token isn't in RuneLite's settings (AnvilConfig.playerToken is hidden), so the panel carries
-	// both ends: a manual paste for when the browser sign-in can't work, and Sign out.
-	JLabel pasteTokenLink = new ClipLabel("Paste a token instead");
-	/** Opens the account menu: Not my account / Sign out. */
-	JLabel accountMenuLink = new JLabel(new GlyphIcon(ELLIPSIS, 14));
-	/**
-	 * Between {@link #onActivate} and {@link #onDeactivate}. Off screen, a refresh is skipped outright:
-	 * XP bumps, config changes and logins all ask for one, and drawing a panel nobody can see is EDT
-	 * time for nothing — opening it refreshes anyway.
-	 */
-	boolean onScreen, signInInFlight;
 	volatile DeviceSignIn signIn;
-
-	// The logged-in character's row (AnvilSidebarDataSource.AccountRow) — one quiet line, because almost
-	// everyone reading it is the owner: "Tracking X · Not you? ×", "Not tracking X here · Track again",
-	// or "X is someone else's · It's mine?". The way out for a sibling or a visitor; × hides the
-	// tracking line for that character for good.
-	JLabel accountLabel = small("", MUTED);
-	/** "Tracking" + the tracked name in its Supporter colours (ChatFlair), swapped as the look changes. */
-	JPanel accountLine = new JPanel();
-	JLabel accountName;
-	JLabel accountLink = small("", BRAND_ORANGE), accountStatus = small("", MUTED);
-	JPanel accountRowPanel = new JPanel(new BorderLayout(4, 2));
-	/** On a seasonal world: whether its progress is shared with the clan, and a switch for it. */
-	JPanel seasonRow = new JPanel(new BorderLayout(6, 0));
-	JLabel seasonLabel = small("Sharing season progress", MUTED), seasonLink = new JLabel("Turn off");
 	AccountRow shownAccountRow;
-	boolean accountActionInFlight;
-
-	JPanel content = column();
 
 	// Only re-renders while the panel is visible; started on activate, stopped on deactivate.
 	Timer autoRefresh;
@@ -162,9 +143,6 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	Timer startProofTimer = new Timer(1000, e -> {
 		if (startProofTick != null) startProofTick.run();
 	});
-
-	// Guards against ActionEvents fired while we rebuild the combo model.
-	boolean rebuildingPicker;
 
 	/**
 	 * The executor for fetches somebody clicked and is now watching a spinner for — off RuneLite's
