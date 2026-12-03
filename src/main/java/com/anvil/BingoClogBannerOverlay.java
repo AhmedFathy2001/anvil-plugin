@@ -23,7 +23,8 @@ import java.util.concurrent.atomic.*;
  */
 public class BingoClogBannerOverlay extends Overlay {
 	// Design space (matches Skeldoor's .collection-log-panel). 1.0 = original asset size.
-	static final int BASE_W = 178, BASE_H = 100;
+	// LINE_H: design-px height of the thin opening line.
+	static final int BASE_W = 178, BASE_H = 100, LINE_H = 1;
 
 	// The bottom label wraps onto a second line at full size when it's too wide — the RS font is a
 
@@ -31,11 +32,9 @@ public class BingoClogBannerOverlay extends Overlay {
 
 	// Animation (matches the reference gif): a thin line grows to full WIDTH, then the whole
 	// background unsquishes to full HEIGHT; close reverses it. Linear motion, no fade.
-	static final long H_EXPAND_MS = 800,    // line grows to full width
-		V_EXPAND_MS = 800,    // unsquish to full height
-		V_COLLAPSE_MS = 650,  // squish back down to the line
-		H_COLLAPSE_MS = 650;  // line shrinks to nothing
-	static final int LINE_H = 1;            // design-px height of the thin opening line
+	// H_EXPAND: line grows to full width; V_EXPAND: unsquish to full height; V_COLLAPSE: squish back down
+	// to the line; H_COLLAPSE: line shrinks to nothing.
+	static final long H_EXPAND_MS = 800, V_EXPAND_MS = 800, V_COLLAPSE_MS = 650, H_COLLAPSE_MS = 650;
 
 	static final Color ORANGE = new Color(255, 152, 31);
 

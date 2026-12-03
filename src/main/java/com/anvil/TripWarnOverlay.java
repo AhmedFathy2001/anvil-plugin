@@ -36,16 +36,17 @@ class TripWarnOverlay extends OverlayPanel {
 
 	public Dimension render(Graphics2D g) {
 		var w = warn;
+		var kids = panelComponent.getChildren();
 		if (w == null || AnvilPlugin.now() > until) {
 			// Otherwise ObsClips' standing warning, if any.
 			if (ObsClips.warn == null || AnvilPlugin.capturing) return null;
-			panelComponent.getChildren().add(LineComponent.builder().left(ObsClips.warn).leftColor(StartProofOverlay.ORANGE).build());
+			kids.add(LineComponent.builder().left(ObsClips.warn).leftColor(StartProofOverlay.ORANGE).build());
 			return super.render(g);
 		}
 		var ok = UiView.str(w, "ok");
-		panelComponent.getChildren().add(TitleComponent.builder().text(UiView.str(w, "title")).color("true".equals(ok) ? Color.GREEN : "?".equals(ok) ? Color.WHITE : Color.RED).build());
+		kids.add(TitleComponent.builder().text(UiView.str(w, "title")).color("true".equals(ok) ? Color.GREEN : "?".equals(ok) ? Color.WHITE : Color.RED).build());
 		var lines = UiView.arr(w, "lines");
-		if (lines != null) for (var l : lines) panelComponent.getChildren().add(LineComponent.builder().left(l.isJsonPrimitive() ? l.getAsString() : "").leftColor("true".equals(ok) ? Color.WHITE : StartProofOverlay.ORANGE).build());
+		if (lines != null) for (var l : lines) kids.add(LineComponent.builder().left(l.isJsonPrimitive() ? l.getAsString() : "").leftColor("true".equals(ok) ? Color.WHITE : StartProofOverlay.ORANGE).build());
 		return super.render(g);
 	}
 }

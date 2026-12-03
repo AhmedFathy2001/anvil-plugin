@@ -30,8 +30,7 @@ public class AnvilOverlay extends OverlayPanel {
 	PluginConfigResponse builtFor;
 	/** The event's [start, end], or null when it can't be live (force-ended, an unparseable date). */
 	Instant[] window;
-	LineComponent team;
-	LineComponent date = LineComponent.builder().left("Date:").build();
+	LineComponent team, date = LineComponent.builder().left("Date:").build();
 	long dateMinute = -1;
 
 	static final TitleComponent TITLE = TitleComponent.builder().text("Anvil").color(new Color(255, 215, 0)).build();
@@ -39,9 +38,9 @@ public class AnvilOverlay extends OverlayPanel {
 	public Dimension render(Graphics2D graphics) {
 		if (!config.showOverlay() || AnvilPlugin.capturing) return null;
 
-		var pluginConfig = plugin.getPluginConfig();
-		if (pluginConfig == null || pluginConfig.event == null || pluginConfig.quiet) return null;
-		if (pluginConfig != builtFor) build(pluginConfig);
+		var cfg = plugin.getPluginConfig();
+		if (cfg == null || cfg.event == null || cfg.quiet) return null;
+		if (cfg != builtFor) build(cfg);
 
 		// Don't show overlay if event isn't active
 		var now = AnvilPlugin.now();
@@ -67,7 +66,7 @@ public class AnvilOverlay extends OverlayPanel {
 		// since we never validated it server-side, and the aggregate "Drops: 1/3"
 		// line was misleading when multiple tiles are progressing in parallel.
 		team = cfg.team == null || cfg.team.name == null || cfg.team.name.isEmpty() ? null : LineComponent.builder().left("Team:").right(cfg.team.name)
-						.rightColor(Ui.teamColor(cfg.team.color, Color.WHITE)).build();
+			.rightColor(Ui.teamColor(cfg.team.color, Color.WHITE)).build();
 	}
 
 	/** The last event asked about and its window: asked every frame, parsed (and a bad date logged) once. */
