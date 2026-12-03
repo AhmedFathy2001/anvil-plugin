@@ -8,6 +8,7 @@ import static net.runelite.client.ui.ColorScheme.*;
 import static com.anvil.UiView.*;
 import lombok.*;
 import static com.anvil.Ui.*;
+import static com.anvil.GlyphIcon.Shape.*;
 
 import com.google.gson.*;
 import java.awt.*;
@@ -79,7 +80,7 @@ class FeedList extends JPanel {
 		}
 	};
 	JScrollPane scroll;
-	JLabel empty, newPill = new ClipLabel("", SwingConstants.CENTER), error = small("", PROGRESS_ERROR_COLOR), lockLine = new ClipLabel(), lockSub = small("", MUTED);
+	JLabel empty, newPill = new ClipLabel("", JLabel.CENTER), error = small("", PROGRESS_ERROR_COLOR), lockLine = new ClipLabel(), lockSub = small("", MUTED);
 	/** lockBox: in place of the message box while locked: the reason, coral when it's the viewer's own timeout. */
 	JPanel lockBox = clear(2), boxPanel;
 	/** Chat: the channel switch over the list (My team | All teams | Announcements). */
@@ -93,10 +94,10 @@ class FeedList extends JPanel {
 	 */
 	boolean chat, following = true, sending;
 	/** Chat: every name the viewer's own lines carry (the site's `mine`: their characters and host name), per person. */
-	Set<String> mineNames = new HashSet<>();
+	Set<String> mineNames = new HashSet<>(), pendingDel = new HashSet<>();
 	/** Arrived since the last flush, oldest first. */
 	List<JsonObject> pending = new ArrayList<>();
-	Set<String> pendingDel = new HashSet<>();
+
 	/** Rows whose reaction chip this viewer just pressed: their pushes wait (see {@link #reaction}). */
 	Map<String, Held> held = new HashMap<>();
 	/** slide: repaints only the visible rows with a sliding name, ~25 times a second, and only while there are any. */
@@ -134,7 +135,7 @@ class FeedList extends JPanel {
 			var probe = BingoApiClient.obj("id", "probe", "title", "Probe", "who", "Probe", "value", "1m", "glyph", "check", "gz", BingoApiClient.obj("n", 1));
 			list.setFixedCellHeight(renderer.getListCellRendererComponent(list, probe, 0, false, false).getPreferredSize().height);
 		}
-		list.setBackground(DARKER_GRAY_COLOR);
+		bg(list, DARKER_GRAY_COLOR);
 		list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		list.setFocusable(false);
 		ToolTipManager.sharedInstance().registerComponent(list);
@@ -171,7 +172,7 @@ class FeedList extends JPanel {
 			}
 		});
 
-		scroll = new JScrollPane(list, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+		scroll = new JScrollPane(list, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 		scroll.setBorder(createEmptyBorder());
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
 		scroll.getViewport().addChangeListener(e -> {
@@ -727,7 +728,7 @@ class FeedList extends JPanel {
 		}
 		if (r.has("glyph")) {
 			var g = str(r, "glyph");
-			var shape = "star".equals(g) ? GlyphIcon.Shape.STAR : "chevron-right".equals(g) ? GlyphIcon.Shape.CHEVRON_RIGHT : GlyphIcon.Shape.CHECK;
+			var shape = "star".equals(g) ? STAR : "chevron-right".equals(g) ? CHEVRON_RIGHT : CHECK;
 			return new GlyphIcon(shape, 12, color(str(r, "glyphColor"), MUTED));
 		}
 		return null;
@@ -1063,14 +1064,14 @@ class FeedList extends JPanel {
 		RowRenderer() {
 			super(new BorderLayout(6, 0));
 			setBorder(createCompoundBorder(createMatteBorder(0, 0, 1, 0, DARK_GRAY_COLOR), createEmptyBorder(4, 6, 4, 6)));
-			icon.setVerticalAlignment(SwingConstants.TOP);
+			icon.setVerticalAlignment(JLabel.TOP);
 			icon.setPreferredSize(new Dimension(ICON_W, ICON_H));
 			line1.setFont(REGULAR);
 			value.setFont(SMALL);
-			value.setHorizontalAlignment(SwingConstants.RIGHT);
+			value.setHorizontalAlignment(JLabel.RIGHT);
 			gz.setFont(SMALL);
 			gz.setForeground(MUTED);
-			gz.setHorizontalAlignment(SwingConstants.RIGHT);
+			gz.setHorizontalAlignment(JLabel.RIGHT);
 			var middle = put(row(0), line1, NORTH, line2, SOUTH);
 			// The second line: reaction pills when the row has them, else the plain gz/time text.
 			var right = put(row(0), value, NORTH, put(row(0), gz, CENTER, chips, EAST), SOUTH);

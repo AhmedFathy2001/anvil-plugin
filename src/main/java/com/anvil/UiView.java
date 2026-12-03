@@ -187,9 +187,8 @@ class UiView extends JPanel {
 	 */
 	boolean refresh(boolean whole) {
 		lastLoads.keySet().removeIf(k -> {
-			if ("null".equals(k)) return false;
 			var s = slots.get(k);
-			return s == null || !SwingUtilities.isDescendingFrom(s.holder, this);
+			return !"null".equals(k) && (s == null || !SwingUtilities.isDescendingFrom(s.holder, this));
 		});
 		var loads = new LinkedHashMap<>(lastLoads);
 		var root = loads.remove("null");
@@ -1197,7 +1196,7 @@ class UiView extends JPanel {
 
 	/** {@code view} in a box {@code h} px tall that scrolls inside, with the feed's slim bar. */
 	static JScrollPane scrollBox(JComponent view, int h) {
-		var sp = new JScrollPane(view, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+		var sp = new JScrollPane(view, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 		sp.setBorder(createEmptyBorder());
 		bare(sp);
 		sp.getViewport().setOpaque(false);
