@@ -1,5 +1,6 @@
 package com.anvil;
 
+import lombok.*;
 import java.util.*;
 
 /**
@@ -16,14 +17,11 @@ import java.util.*;
  * be withheld too. RuneLite-free and immutable so it is unit-testable; the plugin persists
  * {@link #serialize()} in its own config.
  */
+@RequiredArgsConstructor
 class AccountOptOut {
 	static final AccountOptOut EMPTY = new AccountOptOut(Collections.emptySet());
 
 	final Set<String> digests;
-
-	AccountOptOut(Set<String> digests) {
-		this.digests = Collections.unmodifiableSet(digests);
-	}
 
 	static AccountOptOut parse(String raw) {
 		var out = new LinkedHashSet<String>();
