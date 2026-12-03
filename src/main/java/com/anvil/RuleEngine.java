@@ -62,7 +62,8 @@ class RuleEngine {
 
 	static class KillRule extends Rule {
 		String unit;
-		boolean quiet, coop;
+		/** {@code st}: kills in a row, broken by leaving the boss. */
+		boolean quiet, coop, st;
 	}
 
 	static class ValueRule extends Rule {
@@ -121,6 +122,8 @@ class RuleEngine {
 			gains = new HashMap<>();
 		/** Drop tiles this event moved, as they stood, for the in-game "tile progress" popup. */
 		List<Rule> toasts = new ArrayList<>();
+		/** A kill in a row: the boss, watched until the player leaves it. */
+		String streak;
 		/** Item hunt popups: the banner's three lines. */
 		List<String[]> banners = new ArrayList<>();
 		/** The hunt targets behind them, by item id: each gets its screenshot (the hunt shot in AnvilPlugin.emit). */
@@ -190,7 +193,10 @@ class RuleEngine {
 		var t = table;
 		if (t == null) return out;
 		var byRule = new IdentityHashMap<KillRule, Integer>();
-		for (var e : moved.entrySet()) for (var r : t.kills.getOrDefault(e.getKey().toLowerCase(Locale.ROOT), List.of())) byRule.merge(r, e.getValue(), Math::max);
+		for (var e : moved.entrySet()) for (var r : t.kills.getOrDefault(e.getKey().toLowerCase(Locale.ROOT), List.of())) {
+			byRule.merge(r, e.getValue(), Math::max);
+			if (r.st && r.have < r.of) out.streak = e.getKey();
+		}
 		var any = false;
 		for (var e : byRule.entrySet()) {
 			var r = e.getKey();

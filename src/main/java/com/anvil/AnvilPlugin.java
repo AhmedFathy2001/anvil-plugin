@@ -2223,6 +2223,7 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	@Subscribe void onGameTick(GameTick ev) {
+		streakTick();
 		// Joined, left or changed friends chat: the relay's friends chat room follows (a new ticket).
 		if (!fcSeen.equals(fcOwner())) {
 			fcSeen = fcOwner();
@@ -3865,6 +3866,37 @@ public class AnvilPlugin extends Plugin {
 	/** One event's outcome: print now, move the panel rows, and hand the fact on (with a screenshot or not). */
 	void emit(RuleEngine.Out o) {
 		emit(o, o.coop ? coopFingerprint() : null);
+		if (o.streak != null) clientThread.invoke(() -> {
+			var me = client.getLocalPlayer();
+			var top = client.getTopLevelWorldView();
+			streakBoss = o.streak;
+			streakAt = me == null ? null : me.getWorldLocation();
+			streakInst = top != null && top.isInstance();
+		});
+	}
+
+	/** The boss of the last kill in a row, where it was, and whether in an instance: leaving it breaks the streak. */
+	String streakBoss;
+	WorldPoint streakAt;
+	boolean streakInst;
+
+	/**
+	 * Each tick: left the boss of a kill in a row (out of its instance, or 40+ tiles from the last kill:
+	 * a teleport, a walk to the bank)? The site breaks that boss's streaks, as on a death.
+	 */
+	void streakTick() {
+		var me = client.getLocalPlayer();
+		var top = client.getTopLevelWorldView();
+		if (streakBoss == null || me == null || top == null) return;
+		boolean inst = top.isInstance();
+		if (inst == streakInst && (inst || streakAt == null || me.getWorldLocation().distanceTo2D(streakAt) <= 40)) return;
+		var f = RuleEngine.fact("left");
+		f.addProperty("src", streakBoss);
+		var o = new RuleEngine.Out();
+		o.facts.add(f);
+		emit(o);
+		tell(WARN, "You left " + streakBoss + ": kills in a row there start again.");
+		streakBoss = null;
 	}
 
 	/** ...with who was there, read when it happened ({@code coop}). */
@@ -8637,6 +8669,7 @@ public class AnvilPlugin extends Plugin {
 		// Our own death → deaths channel.
 		if (actor == player()) {
 			runEnd();
+			streakBoss = null; // the death breaks it already
 			// A fight we died in: how long we lasted, for survival tiles (and what we used), judged on the site.
 			if (enc.on && encFoe != null && !empty(encFoe.getName()) && encWanted() && live()) {
 				var o = new RuleEngine.Out();
