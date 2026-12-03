@@ -2369,7 +2369,7 @@ public class AnvilPlugin extends Plugin {
 		var inInstance = topView != null && topView.isInstance();
 		if (!inInstance) raidLineOpen = false;
 		int toaLevel = varbit(TOA_CLIENT_RAID_LEVEL);
-		toaInvoTick(toaLevel);
+		toaInvoTick(toaLevel, inInstance);
 		if (inInstance && !wasInInstance) {
 			instanceDeaths = 0;
 			instancePlayers.clear();
@@ -4702,7 +4702,7 @@ public class AnvilPlugin extends Plugin {
 	JsonArray toaInvos;
 	int toaInvoLvl, toaEntryLvl;
 	long toaInvoAt, toaNudgeAt, toaEntryAt;
-	boolean toaSent;
+	boolean toaSent, toaLobbyParty, toaInRaid;
 	net.runelite.client.ui.overlay.infobox.InfoBox toaBox;
 
 	/** The invocations warning as an infobox (hover for why), or none; chat says it once as it appears. */
@@ -4738,7 +4738,12 @@ public class AnvilPlugin extends Plugin {
 	 * 24 (sprites 8731-8749 on, 8750+ off). Checked against the level the raid is entered at, so a set
 	 * changed after the last look comes out unconfirmed rather than wrong. Lobby and entry only: nothing in a fight.
 	 */
-	void toaInvoTick(int level) {
+	void toaInvoTick(int level, boolean inst) {
+		// The level varbit keeps the last raid's level after leaving (even out of the party), so "inside"
+		// is an instance entered straight from a ToA party in the lobby, until that instance is left.
+		if (!inst) toaInRaid = false;
+		else if (!toaInRaid && toaLobbyParty && !wasInInstance) toaInRaid = true;
+		if (!toaInRaid) level = 0;
 		var w = client.getWidget(InterfaceID.ToaPartydetails.INVOCATIONS_CONTENT);
 		var kids = w == null || w.isHidden() ? null : w.getDynamicChildren();
 		if (kids != null && kids.length > 2) {
@@ -4779,6 +4784,7 @@ public class AnvilPlugin extends Plugin {
 			return;
 		}
 		toaEntryLvl = 0;
+		toaLobbyParty = !inst && varbit(TOA_CLIENT_PARTYSTATUS) > 0;
 		if (varbit(TOA_CLIENT_PARTYSTATUS) <= 0) {
 			toaInvos = null; // no party: the next one's set is its own
 			toaNudgeAt = 0;
