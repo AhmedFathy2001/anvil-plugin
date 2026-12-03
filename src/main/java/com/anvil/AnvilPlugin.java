@@ -3009,6 +3009,12 @@ public class AnvilPlugin extends Plugin {
 		// "any Nightmare unique" tile and posted a 94m rare drop. Nothing worn a tick ago is loot.
 		// Same for a searched bird nest: a Lightbearer taken off as the nest opened posted as a 3m drop.
 		List<ItemStack> items = new ArrayList<>(e.getItems());
+		// Loot reaches the bag later (a walk to the drop, a chest's interface): not gathered when it lands. 500 ticks = 5 minutes.
+		if (type != LootRecordType.PICKPOCKET) for (var it : items) {
+			var o = lootOwed.computeIfAbsent(it.getId(), k -> new int[2]);
+			o[0] += it.getQuantity();
+			o[1] = tick() + 500;
+		}
 		if (isInventoryDiffLoot(source, type)) {
 			var worn = new HashSet<>(lastWornItemIds);
 			worn.addAll(wornItemIds());
@@ -4590,10 +4596,15 @@ public class AnvilPlugin extends Plugin {
 		// record only.
 		int tick = tick();
 		// Bought isn't gathered: a shop would otherwise sell a "catch 100 karambwan" tile.
-		if (previous == null || !rules.has("gain") || !live() || rules.blackout() || client.getWidget(SHOPMAIN, 0) != null
+		if (previous == null || !rules.has("gain") || !live() || rules.blackout()) return;
+		if (client.getWidget(SHOPMAIN, 0) != null
 				|| Arrays.stream(MOVE_INTERFACES).anyMatch(id -> client.getWidget(id, 0) != null)
 				|| tick - lastGroundTakeTick <= 2 || tick - lastTelegrabTick <= 8 /* TELEGRAB_GUARD_TICKS */
-				|| tick - lastCloseTick <= 2 || tick - lastMoveTick <= 2) return;
+				|| tick - lastCloseTick <= 2 || tick - lastMoveTick <= 2) {
+			// Not counted, but loot that landed now is settled (it can't hold back a later real gain).
+			for (var e : counts.entrySet()) owed(e.getKey(), e.getValue() - previous.getOrDefault(e.getKey(), 0));
+			return;
+		}
 
 		var lost = new HashMap<String, Integer>();
 		for (var e : previous.entrySet()) {
@@ -4610,6 +4621,8 @@ public class AnvilPlugin extends Plugin {
 				delta -= n;
 				lost.merge(k, -n, Integer::sum);
 			}
+			// A drop or a chest's loot reaching the bag (picked up after a walk, taken from a raid chest) is no gain.
+			delta -= owed(e.getKey(), delta);
 			// Every tile tracking this item credits, mirroring drops/kills; held for its tile's batch.
 			if (delta <= 0) continue;
 			var o = rules.event("gain", named(id), delta, null, null);
@@ -4618,6 +4631,22 @@ public class AnvilPlugin extends Plugin {
 				if (gainsFlush == null) gainsFlush = later(this::flushHeldGains, GAIN_COALESCE_MS);
 			}
 		}
+	}
+
+	/** Loot seen (drops, chests, keys; not pickpocketing) by item: how many, and until which tick it can still arrive. */
+	final Map<Integer, int[]> lootOwed = new HashMap<>();
+
+	/** Of {@code delta} new {@code id}, how many were loot on their way in (and are now settled). */
+	int owed(int id, int delta) {
+		var o = lootOwed.get(id);
+		if (o == null || delta <= 0) return 0;
+		if (o[1] < tick()) {
+			lootOwed.remove(id);
+			return 0;
+		}
+		int n = min(delta, o[0]);
+		if ((o[0] -= n) <= 0) lootOwed.remove(id);
+		return n;
 	}
 
 	Set<Integer> wornItemIds() {
