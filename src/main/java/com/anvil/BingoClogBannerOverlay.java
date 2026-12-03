@@ -39,8 +39,8 @@ public class BingoClogBannerOverlay extends Overlay {
 	static final Color ORANGE = new Color(255, 152, 31);
 
 	ConcurrentLinkedQueue<String[]> queue = new ConcurrentLinkedQueue<>();
-	final BufferedImage background;
-	final Font headerFont, bodyFont;
+	BufferedImage background;
+	Font headerFont, bodyFont;
 	String[] active; // {top, middle, bottom}
 	/** {@link #active} wrapped to the panel, once per banner rather than every frame; null until first drawn. */
 	List<List<String>> wrapped;

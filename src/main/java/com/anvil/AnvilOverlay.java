@@ -14,8 +14,8 @@ import java.time.format.*;
 public class AnvilOverlay extends OverlayPanel {
 	static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'");
 
-	final AnvilPlugin plugin;
-	final AnvilConfig config;
+	AnvilPlugin plugin;
+	AnvilConfig config;
 
 	@Inject
 	AnvilOverlay(AnvilPlugin plugin, AnvilConfig config) {

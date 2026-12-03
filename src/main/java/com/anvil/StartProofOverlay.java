@@ -13,7 +13,7 @@ import net.runelite.client.ui.overlay.components.*;
 class StartProofOverlay extends OverlayPanel {
 	static final Color ORANGE = new Color(255, 152, 31);
 
-	final AnvilPlugin plugin;
+	AnvilPlugin plugin;
 
 	@Inject
 	StartProofOverlay(AnvilPlugin plugin) {
