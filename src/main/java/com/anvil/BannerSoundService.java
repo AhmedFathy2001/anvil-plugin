@@ -134,7 +134,7 @@ public class BannerSoundService {
 		List<String> cached;
 		boolean stale;
 		synchronized (this) {
-			cached = listed.getOrDefault(kind, Collections.emptyList());
+			cached = listed.getOrDefault(kind, List.of());
 			var at = listedAt.get(kind);
 			stale = at == null || AnvilPlugin.now() - at >= 10_000L /* LISTING_TTL_MS */;
 		}
@@ -154,8 +154,8 @@ public class BannerSoundService {
 
 	/** Blocking (disk) — the audio thread only. */
 	void relistNow(Kind kind) {
-		var names = Collections.unmodifiableList(wavFiles(kind).stream()
-			.map(Filepath::getFileName).sorted(String.CASE_INSENSITIVE_ORDER).collect(Collectors.toList()));
+		var names = wavFiles(kind).stream()
+			.map(Filepath::getFileName).sorted(String.CASE_INSENSITIVE_ORDER).collect(Collectors.toUnmodifiableList());
 		List<String> before;
 		synchronized (this) {
 			relisting.remove(kind);
@@ -295,18 +295,12 @@ public class BannerSoundService {
 
 	/** Copies the user sounds folder's path — see Clipboards for why it can't be opened directly. */
 	void copyFolderPath() {
-		var dir = root;
-		if (dir == null) return;
 		// The PARENT, not one kind's folder: both `banner/` and `mission/` are inside it, so one
 		// paste lands somewhere the player can see the whole arrangement and drag files between them.
-		try {
-			if (!dir.exists()) dir.createDirectories();
-		} catch (IOException e) {
-			return;
-		}
+		var dir = DiskFiles.ensureDir(root);
 		// LinkBrowser::open is restricted for hub releases, so the path goes on the clipboard and the
 		// player pastes it wherever they were going to open it.
-		Clipboards.copy(dir.toString());
+		if (dir != null) Clipboards.copy(dir.toString());
 	}
 
 	synchronized void shutdown() {
