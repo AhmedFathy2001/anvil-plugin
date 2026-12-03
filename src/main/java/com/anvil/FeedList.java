@@ -846,7 +846,7 @@ class FeedList extends JPanel {
 				var team = !role && !tag.isEmpty();
 				var grad = stops(r);
 				var whoColor = str(r, "whoColor");
-				var supporter = grad != null || (!whoColor.isEmpty() && !"white".equals(whoColor));
+				var supporter = grad != null || !whoColor.isEmpty() && !"white".equals(whoColor);
 				if (supporter && team) {
 					g.setColor(color(str(r, "tagColor"), MUTED));
 					g.fillOval(x, base - 7, 6, 6);
@@ -869,7 +869,7 @@ class FeedList extends JPanel {
 					// player turned "Animated names" off.
 					var shift = phase(r) * max(1, nameW);
 					g.setPaint(new LinearGradientPaint(x - shift, 0, x - shift + max(1, nameW), 0, at, grad, MultipleGradientPaint.CycleMethod.REFLECT));
-				} else g.setColor(supporter || !team ? color(whoColor, Color.WHITE) : color(str(r, "tagColor"), Color.WHITE));
+				} else g.setColor(color(supporter || !team ? whoColor : str(r, "tagColor"), Color.WHITE));
 				g.drawString(who, x, base);
 				x += nameW + 6;
 				g.setFont(SMALL);
