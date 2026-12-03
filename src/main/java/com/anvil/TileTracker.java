@@ -30,7 +30,7 @@ import java.time.*;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
-public class TileTracker {
+class TileTracker {
 	static final int MAX_PINS = 3;
 	static final String CFG_PINS = "trackedTiles", G = "osrsbingo";
 	static final Color GOLD = new Color(255, 215, 0);

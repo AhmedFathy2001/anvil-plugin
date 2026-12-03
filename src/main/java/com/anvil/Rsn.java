@@ -34,7 +34,7 @@ import java.util.regex.*;
  * lower-cases 'I' to 'ı', so "IRON MIKE" would fold to something the server has never seen and that
  * player would silently stop matching their own roster row.</p>
  */
-public class Rsn {
+class Rsn {
 	/** Whitespace-or-underscore runs. U+00A0 is named explicitly — Java's {@code \s} omits it. */
 	static final Pattern FOLD = Pattern.compile("[\\s\\u00a0_]+");
 

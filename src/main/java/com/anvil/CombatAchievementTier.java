@@ -11,7 +11,7 @@ import static net.runelite.api.gameval.VarbitID.*;
  * total points across a threshold).
  */
 @RequiredArgsConstructor
-public enum CombatAchievementTier {
+enum CombatAchievementTier {
 	EASY(CA_THRESHOLD_EASY),
 	MEDIUM(CA_THRESHOLD_MEDIUM),
 	HARD(CA_THRESHOLD_HARD),

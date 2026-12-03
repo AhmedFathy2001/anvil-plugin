@@ -8,7 +8,7 @@ import lombok.*;
  * {@link #LEGACY_CLAN} is the fixed 99s-and-high-totals set the highlight feed keeps.
  */
 @AllArgsConstructor
-public class LevelRules {
+class LevelRules {
 	boolean ninetyNines;
 	int skillStep, skillFrom, totalStep, totalFrom;
 	boolean maxTotal;

@@ -2,7 +2,7 @@ package com.anvil;
 
 import java.util.*;
 
-public class PluginConfigResponse {
+class PluginConfigResponse {
 	/** When this config was asked for (client clock): what it says about completions is as of then. Not on the wire. */
 	transient long asOf;
 	/**

@@ -25,7 +25,7 @@ import net.runelite.client.util.*;
  */
 @RequiredArgsConstructor
 @Slf4j
-public class DeviceSignIn {
+class DeviceSignIn {
 
 
 	enum Outcome {

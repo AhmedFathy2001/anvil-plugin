@@ -13,7 +13,7 @@ import java.util.*;
 
 @Slf4j
 @Singleton
-public class PendingSubmissionStore {
+class PendingSubmissionStore {
 	// Garbage-collect pending submissions older than this. Prevents unbounded disk growth
 	// when retries keep failing (e.g. site URL permanently wrong) and the user never clears.
 	static final long MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000; // 7 days

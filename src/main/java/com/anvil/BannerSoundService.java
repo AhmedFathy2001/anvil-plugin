@@ -27,7 +27,7 @@ import java.util.stream.*;
 @Slf4j
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
-public class BannerSoundService {
+class BannerSoundService {
 	/**
 	 * The plugin's own `sounds/` folder, handed over by AnvilPlugin at startUp.
 	 *
