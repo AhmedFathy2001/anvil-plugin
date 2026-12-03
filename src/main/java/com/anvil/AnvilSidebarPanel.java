@@ -704,12 +704,12 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var clips = data.sounds(BANNER);
 		var bannerCard = addAll(column(), cardTitle("Banner sounds"));
 
-		if (clips.isEmpty()) addAll(bannerCard, note(msg("noBannerClips"), 165), gap(4));
+		if (clips.isEmpty()) bannerCard.add(note(msg("noBannerClips"), 165));
 		else {
 			for (var clip : clips.subList(0, Math.min(clips.size(), BANNER_CLIPS_SHOWN))) addAll(bannerCard, buildClipRow(clip, data.bannerSoundOn(clip)), gap(2));
 			if (clips.size() > BANNER_CLIPS_SHOWN) bannerCard.add(pad(small("+" + (clips.size() - BANNER_CLIPS_SHOWN) + " more in the folder", MUTED), 2, CLIP_TEXT_INSET, 0, 0));
-			bannerCard.add(gap(4));
 		}
+		bannerCard.add(gap(4));
 
 		// Two buttons on one line, equal halves.
 		bannerCard.add(buttons(new GridLayout(1, 2, 4, 0), flatButton("Add clip", msg("addClipTip"), WHITE, () -> data.importSounds(BANNER)),
@@ -1354,9 +1354,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		renderSettings();
 		// One alignment for both: the error panel centres itself (0.5) and the cards sit left (0), and a
 		// column of mixed alignments pushed the cards half off the right edge.
-		empty.setAlignmentX(0f);
-		settingsPanel.setAlignmentX(0f);
-		setContent(addAll(bare(column()), empty, settingsPanel));
+		setContent(addAll(bare(column()), left(empty), left(settingsPanel)));
 	}
 
 
