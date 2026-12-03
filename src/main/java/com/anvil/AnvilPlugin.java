@@ -160,7 +160,7 @@ public class AnvilPlugin extends Plugin {
 	PushSocket pushSocket;
 	// Every table a config reads (tiles, teams, events, seats, submissions, completions) pushes on
 	// change, and a (re)connect sends the team's view at once — so this is only a long safety net.
-	static final long PUSH_FALLBACK_MS = 600_000L, DEDUP_WINDOW_MS = 3_000, CLOG_LOOT_DEDUP_MS = 5 * 60_000, PVP_KILL_ATTRIBUTION_MS = 6_000, PVP_MINLOOT_LOOT_WINDOW_MS = 20_000, RARE_DEDUP_WINDOW_MS = 5_000,
+	static final long PUSH_FALLBACK_MS = 600_000L, DEDUP_WINDOW_MS = 3_000, CLOG_LOOT_DEDUP_MS = 5 * 60_000, PVP_KILL_MS = 6_000, PVP_MINLOOT_LOOT_WINDOW_MS = 20_000, RARE_DEDUP_WINDOW_MS = 5_000,
 	// KC ticks per kill; wait out a streak before pushing. Even a long window beats hiscores' ~1h.
 	KC_PUSH_COALESCE_MS = 15_000,
 	/** Long enough for a kill's two loot events (and a pet's chat lines) to settle into one entry. */
@@ -172,7 +172,7 @@ public class AnvilPlugin extends Plugin {
 	// The duration line and the activity-identifying line are separate, adjacent chat messages,
 	// and the order varies (Inferno prints "Duration:" first; most others print the kill/completion
 	// count first). We buffer recent lines + a pending duration so either order resolves.
-	TIMED_CORRELATION_MS = 8_000,
+	TIMED_PAIR_MS = 8_000,
 	// Where our title-bar buttons sit, measured from each bar's RIGHT edge. The collection log's
 	// close button ends at 28 and WikiSync's button takes 33..104, so we start after it; the clan
 	// window has only its close button, so we sit straight beside that.
@@ -279,17 +279,17 @@ public class AnvilPlugin extends Plugin {
 	lmsInGame,
 	// STARTING SHOT (site lib/startProof). `startProofFiled` latches the moment one is accepted by
 	// the server so the button/nudge go away immediately instead of waiting on the next config poll;
-	// `startProofInFlight` keeps an impatient double-click from filing two. Both reset on logout,
+	// `shotInFlight` keeps an impatient double-click from filing two. Both reset on logout,
 	// since the next login may be a different account with a different obligation.
-	startProofFiled, startProofInFlight,
+	startProofFiled, shotInFlight,
 	/** One nudge per login — a reminder that repeats every poll is just noise. */
 	startProofNudged,
 	/** One "this credit is being held" line per login — see {@link #warnNoStartShot()}. */
 	startShotWarned,
 	/** Guard against a second automatic push overlapping the first. */
-	autoRosterSyncRunning,
+	autoRosterBusy,
 	/** Same, for the sidebar button — a double click should be one push, not two. */
-	panelRosterSyncRunning,
+	panelRosterBusy,
 	/**
 	 * Has an automatic sync already reported itself this login?
 	 *
@@ -692,9 +692,9 @@ public class AnvilPlugin extends Plugin {
 	/** How many times a never-configured install has been told where to sign in. See SetupNudge. */
 	CFG_FIRST_RUN_NUDGES = "firstRunNudges",
 	/** Characters marked "Not my account" on this install (AccountOptOut digests). */
-	CFG_OPTED_OUT_ACCOUNTS = "optedOut",
+	CFG_OPTED_OUT = "optedOut",
 	/** Characters this install has already said "tracking X for your Anvil account" about, once. */
-	CFG_ANNOUNCED_ACCOUNTS = "announcedAccounts",
+	CFG_ANNOUNCED = "announcedAccounts",
 	// ── Profile sync (collection log + personal bests) ──────────────────────────────────────
 	// Both are per-ACCOUNT facts, so their state keys carry the RSN the same way vestige rolls do —
 	// an alt's log must never be filed as the main's. What's stored is only what the server has
@@ -942,7 +942,7 @@ public class AnvilPlugin extends Plugin {
 	// Item ids (by lowercased name) and the source from the last loot event, so a collection-log
 	// unlock line — which carries only text — can still draw the right sprite and name where it came
 	// from. Expired against CLOG_LOOT_DEDUP_MS; guarded by its own monitor.
-	Map<String, RecentItem> recentLootIds = new HashMap<>();
+	Map<String, RecentItem> recentLoot = new HashMap<>();
 	// ── Highlight feed (AnvilMoments). Pets, uniques, big hauls and deaths, queued as they happen and
 	// pushed in small batches; the SITE decides which competition week or board each one belongs to
 	// and throws away the rest. Cosmetic only — never scoring. Recorded at the event and never inside
@@ -1001,7 +1001,7 @@ public class AnvilPlugin extends Plugin {
 	// Captured on the client thread (onGameTick) so the party-size tile gates — which can run off the
 	// client thread — read it safely. 0 = not in a recognised raid (gates then fall back to the scene
 	// count, which still covers instanced content without a party varbit).
-	lastRaidPartySize, lmsSurvivors, lmsKills, lmsEndedTick = -100,
+	raidParty, lmsSurvivors, lmsKills, lmsEndedTick = -100,
 	// Ground "Take" guard: picking your own drop back up looks like a gain. Skip crediting
 	// gains that land within a couple of ticks of a Take click.
 	lastGroundTakeTick = -10,
@@ -1275,8 +1275,8 @@ public class AnvilPlugin extends Plugin {
 
 		siteAnswered = false;
 		configureApiClient();
-		optedOut = AccountOptOut.parse(cfgGet(CFG_OPTED_OUT_ACCOUNTS));
-		announcedAccounts = AccountOptOut.parse(cfgGet(CFG_ANNOUNCED_ACCOUNTS));
+		optedOut = AccountOptOut.parse(cfgGet(CFG_OPTED_OUT));
+		announcedAccounts = AccountOptOut.parse(cfgGet(CFG_ANNOUNCED));
 		// Off the Jagex Launcher, the character about to log in is known before Play: requests made at
 		// the login screen carry it as a read-only hint, so the panel loads that character's board
 		// instead of nothing. Fixed for the life of the client — the launcher starts one character.
@@ -1293,7 +1293,7 @@ public class AnvilPlugin extends Plugin {
 		freshLoginPending = client.getGameState() == LOGIN_SCREEN;
 		if (!loggedIn()) unsettleStats();
 		sessionLoginAtMs = UNKNOWN_LOGIN;
-		autoStartProofTried = false;
+		autoShotTried = false;
 
 		// Last session's config + board first (disk, so on the executor): the panel draws them now,
 		// and the fetches below go out as If-None-Match. Queued ahead of them on the one thread.
@@ -1635,8 +1635,8 @@ public class AnvilPlugin extends Plugin {
 		}
 		// shutdownNow drops these without cancelling them: left as they were, isDone() stayed false and
 		// neither scheduled again for the rest of the session.
-		synchronized (chatFlairSync) {
-			chatFlairSave = cancel(chatFlairSave);
+		synchronized (flairSync) {
+			flairSave = cancel(flairSave);
 		}
 		var outbox = notifyOutbox;
 		if (outbox != null) outbox.stop();
@@ -1834,7 +1834,7 @@ public class AnvilPlugin extends Plugin {
 		return delegate;
 	}
 
-	static final Set<String> INTERNAL_STATE_KEYS = Set.of(CFG_DEFAULTS_VERSION, CFG_FIRST_RUN_NUDGES, CFG_ANNOUNCED_ACCOUNTS, "settingsMovedNoted", "itemsWiped");
+	static final Set<String> INTERNAL_STATE_KEYS = Set.of(CFG_DEFAULTS_VERSION, CFG_FIRST_RUN_NUDGES, CFG_ANNOUNCED, "settingsMovedNoted", "itemsWiped");
 	static final List<String> CTR_KEYS = List.of("recapCounterEventId", "recapCounterDeaths", "recapCounterLootGp", "recapCounterPvpKills", "recapCounterBiggestHit", "recapCounterMinutes", "recapCounterCaTasks"),
 	// Per-RSN state keys are stored as "<prefix>:<rsn>".
 	INTERNAL_STATE_PREFIXES = List.of(CFG_VESTIGE_ROLLS + ":", CFG_CLOG_STATE + ":", CFG_PB_STATE + ":", CFG_CLOG_FINGERPRINT + ":", CFG_PB_IMPORTED + ":");
@@ -2418,7 +2418,7 @@ public class AnvilPlugin extends Plugin {
 		// size directly while inside the dungeon. ToB: scoped by an active party status, occupied slots.
 		int partyNow = toaInRaid ? occupied(TOA_PARTY_SLOTS) : varbit(RAIDS_CLIENT_INDUNGEON) == 1 ? varbit(RAIDS_CLIENT_PARTYSIZE) : varbit(TOB_CLIENT_PARTYSTATUS) > 0 ? occupied(TOB_PARTY_SLOTS) : 0;
 		// The party seen, or a new size: a tile's party size broken is said straight away.
-		if (partyNow != lastRaidPartySize && (lastRaidPartySize = partyNow) > 0) limCheck();
+		if (partyNow != raidParty && (raidParty = partyNow) > 0) limCheck();
 		// Baseline CA points once after login (before any completion) so we can tell first
 		// completions (points rise) from recompletions (points unchanged).
 		if (!caPointsInitialized && loggedIn()) {
@@ -2610,7 +2610,7 @@ public class AnvilPlugin extends Plugin {
 			// and agreed with the site" line back. A game of LMS cut short by a logout is over: without
 			// this the next login's first tick read "left the final duel without dying" and filed a win
 			// for a game nobody finished. Setup + linking are re-evaluated for the next account.
-			helloSent = stampPending = clogOpen = clanRosterReadable = autoStartProofTried = adminProbed
+			helloSent = stampPending = clogOpen = clanRosterReadable = autoShotTried = adminProbed
 					= startProofFiled = startProofNudged = startShotWarned = clogSyncRequested = rosterReported
 					= clogReported = lmsInGame = caRepeatNudgeSent = lootNotifyNudgeSent = clogNotifyNudgeSent = setupWarned = false;
 			lastClogFingerprint = gameClanRetryAt = noClanChecks = rosterMissingTicks = stampRetries = 0;
@@ -2769,7 +2769,7 @@ public class AnvilPlugin extends Plugin {
 		// Older site, or the refresh failed — nothing reliable to say yet; try at the next login.
 		if (standing == null) return;
 		announcedAccounts = announcedAccounts.with(accountHash, rsn);
-		cfgSet(CFG_ANNOUNCED_ACCOUNTS, announcedAccounts.serialize());
+		cfgSet(CFG_ANNOUNCED, announcedAccounts.serialize());
 		if ("other".equals(standing)) warn(msg("accountOther", rsn));
 		else if (!"ignored".equals(standing)) tell(msg("accountTracking", rsn));
 	}
@@ -2822,7 +2822,7 @@ public class AnvilPlugin extends Plugin {
 			case NOT_MINE: {
 				// Local first: whatever the site says, this computer stops sending for it now.
 				optedOut = optedOut.with(hash, rsn);
-				cfgSet(CFG_OPTED_OUT_ACCOUNTS, optedOut.serialize());
+				cfgSet(CFG_OPTED_OUT, optedOut.serialize());
 				var r = api.postAccountAction("release");
 				api.setAccountPaused(true);
 				dropPausedConfig();
@@ -2839,7 +2839,7 @@ public class AnvilPlugin extends Plugin {
 			}
 			case TRACK_AGAIN: {
 				optedOut = optedOut.without(hash, rsn);
-				cfgSet(CFG_OPTED_OUT_ACCOUNTS, optedOut.serialize());
+				cfgSet(CFG_OPTED_OUT, optedOut.serialize());
 				api.setAccountPaused(false);
 				var r = api.postAccountAction("resume");
 				// The normal login round-trip re-links it (the site's auto-link, now that it's no
@@ -3204,7 +3204,7 @@ public class AnvilPlugin extends Plugin {
 		synchronized (lastHitPlayerAt) {
 			var now = now();
 			// Pruned here too: a session of hits with no kill would otherwise only ever grow it.
-			lastHitPlayerAt.values().removeIf(t -> now - t > PVP_KILL_ATTRIBUTION_MS);
+			lastHitPlayerAt.values().removeIf(t -> now - t > PVP_KILL_MS);
 			lastHitPlayerAt.put(name.toLowerCase(), now);
 		}
 	}
@@ -3824,7 +3824,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** The last loot source, if it landed at or after {@code since}. */
 	String lootSourceSince(long since) {
-		synchronized (recentLootIds) {
+		synchronized (recentLoot) {
 			return lastLootSource != null && lastLootSourceAt >= since ? lastLootSource : null;
 		}
 	}
@@ -4155,7 +4155,7 @@ public class AnvilPlugin extends Plugin {
 			if (!"clog".equals(kind)) synchronized (lootIdsAt) { lootIdsAt.put(item.getId(), now()); }
 			pairs.add(new int[]{item.getId(), max(1, item.getQuantity())});
 		}
-		var raid = wasInInstance && lastRaidPartySize > 0;
+		var raid = wasInInstance && raidParty > 0;
 		emit(rules.loot(source, kind, pairs, wasInInstance ? partySize() : null, inferringFlag, now(),
 				"lvl", raid && raidLevelNow() > 0 ? raidLevelNow() : null, "deaths", raid ? instanceDeaths : null));
 	}
@@ -4989,7 +4989,7 @@ public class AnvilPlugin extends Plugin {
 				if (s.startsWith("raid:") ? raid != null && raid.startsWith(s.substring(5)) : s.equals(runName) || enc.npcs.stream().anyMatch(n -> n.toLowerCase().replaceFirst("^the ", "").equals(k))) here = true;
 			}
 			if (!here) continue;
-			int bites = enc.on ? enc.ate.size() : 0, sips = enc.on ? enc.drank.size() : 0, heals = bites, party = lastRaidPartySize;
+			int bites = enc.on ? enc.ate.size() : 0, sips = enc.on ? enc.drank.size() : 0, heals = bites, party = raidParty;
 			String healSip = null, spell = null;
 			if (l.hl || l.mh > 0) for (int id : enc.drank) {
 				var n = itemDef(id).getName().toLowerCase();
@@ -5049,7 +5049,7 @@ public class AnvilPlugin extends Plugin {
 		if (j != null && coxRooms != null && "raid".equals(k) && f.get("key").getAsString().toLowerCase().contains("chambers")) j.add("r", coxRooms);
 
 		if (j != null) f.add("enc", j);
-		if (!("kill".equals(k) && lastRaidPartySize > 0)) enc.end(now());
+		if (!("kill".equals(k) && raidParty > 0)) enc.end(now());
 	}
 
 	/**
@@ -5135,7 +5135,7 @@ public class AnvilPlugin extends Plugin {
 	/* ----------------------------- Timed-clear tiles ----------------------------- */
 	/** Raid party size from the varbits, else the distinct players seen in this instance. */
 	int partySize() {
-		return lastRaidPartySize > 0 ? lastRaidPartySize : instancePlayers.size();
+		return raidParty > 0 ? raidParty : instancePlayers.size();
 	}
 
 	/** The ToA raid level as it stands now (0 outside ToA). Client thread. */
@@ -5183,7 +5183,7 @@ public class AnvilPlugin extends Plugin {
 
 		// Maintain the recent-line buffer (prune by age, cap size).
 		timedLines.addLast(new TimedMsg(lower, now));
-		while (!timedLines.isEmpty() && now - timedLines.peekFirst().ts > TIMED_CORRELATION_MS) timedLines.removeFirst();
+		while (!timedLines.isEmpty() && now - timedLines.peekFirst().ts > TIMED_PAIR_MS) timedLines.removeFirst();
 		while (timedLines.size() > 12) timedLines.removeFirst();
 
 		var seconds = parseDurationSeconds(lower);
@@ -5191,13 +5191,13 @@ public class AnvilPlugin extends Plugin {
 			// Duration line. The identifying line may already be in the buffer (count-first
 			// content) or may still be coming (Inferno prints the duration first).
 			var submitted = false;
-			for (var m : timedLines) if (now - m.ts <= TIMED_CORRELATION_MS) submitted |= creditTimed(m.lower, seconds, now) | creditDeathless(m.lower, now) | creditRaid(m.lower, seconds, now);
+			for (var m : timedLines) if (now - m.ts <= TIMED_PAIR_MS) submitted |= creditTimed(m.lower, seconds, now) | creditDeathless(m.lower, now) | creditRaid(m.lower, seconds, now);
 			// Table-free fallback: attribute to the boss we just killed.
-			submitted |= lastNpcDeathName != null && now - lastNpcDeathAt <= TIMED_CORRELATION_MS
+			submitted |= lastNpcDeathName != null && now - lastNpcDeathAt <= TIMED_PAIR_MS
 					&& creditTimed(lastNpcDeathName.toLowerCase(), seconds, now);
 			timedSeconds = submitted ? null : seconds;
 			if (!submitted) pendingTimedAt = now;
-		} else if (timedSeconds != null && now - pendingTimedAt <= TIMED_CORRELATION_MS) {
+		} else if (timedSeconds != null && now - pendingTimedAt <= TIMED_PAIR_MS) {
 			// No duration here, but a duration is waiting — does THIS line identify the activity?
 			if (creditTimed(lower, timedSeconds, now) | creditDeathless(lower, now) | creditRaid(lower, timedSeconds, now)) timedSeconds = null;
 		}
@@ -5431,7 +5431,7 @@ public class AnvilPlugin extends Plugin {
 			return;
 		}
 		if (drawManager == null || !execLive()) return;
-		if (startProofInFlight) {
+		if (shotInFlight) {
 			tell(msg("startShotBusy"));
 			return;
 		}
@@ -5451,7 +5451,7 @@ public class AnvilPlugin extends Plugin {
 			return;
 		}
 
-		startProofInFlight = true;
+		shotInFlight = true;
 
 		int eventId = cfg.event.id;
 		var location = cfg.startProof.location;
@@ -5476,9 +5476,9 @@ public class AnvilPlugin extends Plugin {
 				log.error("Starting shot failed: {}", e.getMessage());
 				warn(msg("startShotFailed", forPlayer(e)));
 			} finally {
-				startProofInFlight = false;
+				shotInFlight = false;
 			}
-		}, () -> startProofInFlight = false);
+		}, () -> shotInFlight = false);
 	}
 
 	/**
@@ -5661,23 +5661,23 @@ public class AnvilPlugin extends Plugin {
 	int startProofStillTicks;
 	// One automatic attempt per login: a failure says so in chat and leaves the button, rather than
 	// retrying a broken upload every tick. Reset with the session clock.
-	boolean autoStartProofTried;
+	boolean autoShotTried;
 
 	/** Client thread, every tick: take the starting shot unprompted once every check is green. */
 	void autoStartShot(WorldPoint here) {
 		var cfg = site;
 		var proof = cfg == null ? null : cfg.startProof;
 		// The event's own switch (site-set; on where the site predates it).
-		if (here == null || autoStartProofTried || startProofInFlight || proof == null || !proof.auto()) return;
+		if (here == null || autoShotTried || shotInFlight || proof == null || !proof.auto()) return;
 		if (!autoReady(proof, sessionLoginAtMs, now(), here.getX(), here.getY(), startProofStillTicks)) return;
-		autoStartProofTried = true;
+		autoShotTried = true;
 		tell(msg("startShotAuto", proof.location != null ? proof.location : "the start spot"));
 		captureStartShot();
 	}
 
 	/** Whether a starting shot is being taken and sent right now. */
 	boolean startProofSending() {
-		return startProofInFlight;
+		return shotInFlight;
 	}
 
 	/** When this session's starting shot was filed (epoch ms), or 0. */
@@ -6385,9 +6385,9 @@ public class AnvilPlugin extends Plugin {
 	OverridesResponse chatPatternsApplied;
 
 	ChatFlair flair = new ChatFlair();
-	long chatFlairFetchedAt;
+	long flairFetchedAt;
 	/** Socket deltas and jittered catch-ups (ChatFlairSync); HTTP on OkHttp's pool, never the client thread. */
-	final ChatFlairSync chatFlairSync = new ChatFlairSync(flair, new ChatFlairSync.Source() {
+	final ChatFlairSync flairSync = new ChatFlairSync(flair, new ChatFlairSync.Source() {
 		public Since since(int v) {
 			return api.fetchChatFlairSince(v);
 		}
@@ -6399,9 +6399,9 @@ public class AnvilPlugin extends Plugin {
 		var ex = executor;
 		if (ex != null) ex.schedule(() -> http(() -> safely("chat flair", r)), ms, MILLISECONDS);
 	}, () -> ThreadLocalRandom.current().nextLong(20_000 /* JITTER_MS */), this::chatFlairChanged);
-	volatile boolean chatFlairSeeded;
-	volatile String chatFlairFile;
-	ScheduledFuture<?> chatFlairSave;
+	volatile boolean flairSeeded;
+	volatile String flairFile;
+	ScheduledFuture<?> flairSave;
 	// Broadcasts whose text starts with a player's name ("Nisbro HCM has completed a quest: …").
 	// LOGINLOGOUTNOTIFICATION: "Drenvox has logged in." — a friend coming on or going off.
 	static final Set<ChatMessageType> FLAIR_BROADCASTS = EnumSet.of(CLAN_CHAT, CLAN_MESSAGE, CLAN_GIM_CHAT, CLAN_GIM_MESSAGE, CLAN_GUEST_CHAT, CLAN_GUEST_MESSAGE,
@@ -6416,10 +6416,10 @@ public class AnvilPlugin extends Plugin {
 		repaintFlair();
 		var ex = executor;
 		var rc = responseCache;
-		var file = chatFlairFile;
+		var file = flairFile;
 		if (ex == null || rc == null || file == null) return;
-		synchronized (chatFlairSync) {
-			if (chatFlairSave == null || chatFlairSave.isDone()) chatFlairSave = ex.schedule(() -> http(() -> rc.storeShared(file, flair.toWire())), 5, SECONDS);
+		synchronized (flairSync) {
+			if (flairSave == null || flairSave.isDone()) flairSave = ex.schedule(() -> http(() -> rc.storeShared(file, flair.toWire())), 5, SECONDS);
 		}
 	}
 
@@ -6814,11 +6814,11 @@ public class AnvilPlugin extends Plugin {
 
 	/** Client thread: the opaque chatbox (fixed mode, or resizable with transparency off) is light parchment. */
 	boolean opaqueChatbox() {
-		return lastChatboxOpaque = !client.isResized() || varbit(CHATBOX_TRANSPARENCY) == 0;
+		return chatboxOpaque = !client.isResized() || varbit(CHATBOX_TRANSPARENCY) == 0;
 	}
 
 	/** The chat surface as last read on the client thread, for code running off it (push feed lines). */
-	volatile boolean lastChatboxOpaque;
+	volatile boolean chatboxOpaque;
 
 	/**
 	 * Client thread, after the game redraws the chat input line ("Name: *" — every keystroke): our own
@@ -7479,8 +7479,8 @@ public class AnvilPlugin extends Plugin {
 			// The Supporter list: a delta, or (on connecting: one may have been missed) a version check.
 			case "flair":
 				if ((flairOn() || menusFlair()) && siteOn()) {
-					if ("hello".equals(kind)) chatFlairSync.soon();
-					else chatFlairSync.pushed(gson.fromJson(m, Wire.class));
+					if ("hello".equals(kind)) flairSync.soon();
+					else flairSync.pushed(gson.fromJson(m, Wire.class));
 				}
 				return;
 		}
@@ -7616,21 +7616,21 @@ public class AnvilPlugin extends Plugin {
 				var rc = responseCache;
 				// One list per site (prod's names never on beta).
 				var file = ResponseDiskCache.CHAT_FLAIR + DiskFiles.fingerprint(api.getApiUrl());
-				if (!file.equals(chatFlairFile)) {
-					chatFlairFile = file;
-					chatFlairSeeded = false;
-					chatFlairFetchedAt = 0;
+				if (!file.equals(flairFile)) {
+					flairFile = file;
+					flairSeeded = false;
+					flairFetchedAt = 0;
 					flair.held = new ChatFlair().held;
 				}
-				if (!chatFlairSeeded && rc != null) {
-					chatFlairSeeded = true;
+				if (!flairSeeded && rc != null) {
+					flairSeeded = true;
 					if (flair.adopt(rc.loadShared(file, Wire.class))) repaintFlair();
 				}
 				var at = now();
 				// Holding nothing (a new site, or a fetch that failed mid-deploy): ask again within a minute, not ten.
-				if (at - chatFlairFetchedAt < (flair.isEmpty() ? 60_000L : 10 * 60_000L) /* CHAT_FLAIR_EVERY_MS */) return;
-				chatFlairFetchedAt = at;
-				chatFlairSync.sync();
+				if (at - flairFetchedAt < (flair.isEmpty() ? 60_000L : 10 * 60_000L) /* CHAT_FLAIR_EVERY_MS */) return;
+				flairFetchedAt = at;
+				flairSync.sync();
 				if (flair.isEmpty()) log.warn("Anvil Supporter list still empty (v{})", flair.version());
 			});
 		} finally {
@@ -8214,7 +8214,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** {source, kind} of the last loot event when it is within the clog window of {@code now}, else {null, null}. */
 	String[] lootSourceAt(long now) {
-		synchronized (recentLootIds) {
+		synchronized (recentLoot) {
 			return lastLootSource != null && now - lastLootSourceAt <= CLOG_LOOT_DEDUP_MS ? new String[]{lastLootSource, lastLootSourceKind} : new String[2];
 		}
 	}
@@ -8715,10 +8715,10 @@ public class AnvilPlugin extends Plugin {
 		var now = now();
 		Long last;
 		synchronized (lastHitPlayerAt) {
-			lastHitPlayerAt.values().removeIf(t -> (now - t) > PVP_KILL_ATTRIBUTION_MS);
+			lastHitPlayerAt.values().removeIf(t -> (now - t) > PVP_KILL_MS);
 			last = lastHitPlayerAt.remove(name.toLowerCase());
 		}
-		if (last == null || now - last > PVP_KILL_ATTRIBUTION_MS) return;
+		if (last == null || now - last > PVP_KILL_MS) return;
 		// Recap counter first: ANY dangerous-PvP kill feeds the PKer superlative,
 		// pvp tiles on the board or not. Tile credit + notify keep their own gates.
 		if (inDangerousPvp()) bumpEventCounter(() -> ctr[3]++);
@@ -8977,9 +8977,9 @@ public class AnvilPlugin extends Plugin {
 	Integer resolveItemIdByName(String name) {
 		var key = name.toLowerCase(ROOT);
 		var now = now();
-		synchronized (recentLootIds) {
+		synchronized (recentLoot) {
 			pruneLoot(now);
-			var hit = recentLootIds.get(key);
+			var hit = recentLoot.get(key);
 			if (hit != null) return hit.itemId;
 		}
 		return findTradeableItemId(name);
@@ -9000,9 +9000,9 @@ public class AnvilPlugin extends Plugin {
 	String sourceForLootedItem(String itemName) {
 		if (empty(itemName)) return null;
 		var now = now();
-		synchronized (recentLootIds) {
+		synchronized (recentLoot) {
 			pruneLoot(now);
-			return sourceOf(recentLootIds, itemName, now, CLOG_LOOT_DEDUP_MS);
+			return sourceOf(recentLoot, itemName, now, CLOG_LOOT_DEDUP_MS);
 		}
 	}
 
@@ -9020,11 +9020,11 @@ public class AnvilPlugin extends Plugin {
 	void rememberLootForClog(String source, String kind, Collection<ItemStack> items) {
 		if (empty(items)) return;
 		var now = now();
-		synchronized (recentLootIds) {
+		synchronized (recentLoot) {
 			pruneLoot(now);
 			for (var it : items) {
 				var name = it == null || it.getId() <= 0 ? null : itemName(it.getId());
-				if (!empty(name)) recentLootIds.put(name.toLowerCase(ROOT), new RecentItem(it.getId(), now, source));
+				if (!empty(name)) recentLoot.put(name.toLowerCase(ROOT), new RecentItem(it.getId(), now, source));
 			}
 			if (!empty(source)) {
 				lastLootSource = source;
@@ -9034,9 +9034,9 @@ public class AnvilPlugin extends Plugin {
 		}
 	}
 
-	/** Under the recentLootIds lock: forget loot older than the clog window. */
+	/** Under the recentLoot lock: forget loot older than the clog window. */
 	void pruneLoot(long now) {
-		recentLootIds.values().removeIf(e -> now - e.at > CLOG_LOOT_DEDUP_MS);
+		recentLoot.values().removeIf(e -> now - e.at > CLOG_LOOT_DEDUP_MS);
 	}
 
 	/** An item id seen in a recent loot event, with the time it landed and what it fell out of. */
@@ -10092,8 +10092,8 @@ public class AnvilPlugin extends Plugin {
 
 	/** Manual panel Refresh: bypass the ten-minute cadence so changed public name styles appear now. */
 	void refreshChatFlairNow() {
-		chatFlairFetchedAt = now();
-		chatFlairSync.sync();
+		flairFetchedAt = now();
+		flairSync.sync();
 	}
 
 	ArrayDeque<Long> feedShownAt = new ArrayDeque<>();
@@ -10468,10 +10468,10 @@ public class AnvilPlugin extends Plugin {
 
 	/** "<anvil>[Tag · All] <badge><icon>Name: message": the icon first (Anvil's line), the tag in Anvil orange, the words by channel. */
 	String eventText(String[] p) {
-		var c = EVENT_COLS[lastChatboxOpaque ? 0 : 1];
+		var c = EVENT_COLS[chatboxOpaque ? 0 : 1];
 		// The name as in game chat: the Supporter badge and colours (ChatFlair, as on player lines), then
 		// the account-type icon before the name.
-		var d = flairOn() ? flair.decorateReadable(p[1], chatStar(), 0, lastChatboxOpaque) : null;
+		var d = flairOn() ? flair.decorateReadable(p[1], chatStar(), 0, chatboxOpaque) : null;
 		var who = d == null ? p[4] + p[1] : d.replaceFirst("^(<img=\\d+>)?", "$1" + p[4]);
 		return relayIcon() + "<col=" + c[0] + ">[" + p[0] + "]</col> " + who + ": <col=" + c["team".equals(p[3]) ? 1 : "all".equals(p[3]) ? 2 : 3] + ">" + p[2] + "</col>";
 	}
@@ -10631,14 +10631,14 @@ public class AnvilPlugin extends Plugin {
 		}
 		// The dataset's look for this surface (own dark/light look, else adapted) wins over the push's
 		// raw colours, so a feed line's name matches the same name in chat.
-		var own = who.isEmpty() || !flairOn() ? null : flair.paintNameFor(w, lastChatboxOpaque);
+		var own = who.isEmpty() || !flairOn() ? null : flair.paintNameFor(w, chatboxOpaque);
 		var name = own != null ? own : grad != null ? grad : whoColor != null ? "<col=" + whoColor + ">" + w + "</col>" : w;
 		var fe = own == null ? null : flair.entry(w);
 		var tone = Tone.of(m.has("tone") ? m.get("tone").getAsString() : null);
 		// The icons on the client thread: a push arrives on the executor, and their caches and the
 		// client's icon list are the chat repaint's too.
 		onClientLater(() -> sendChatLine(tag.isEmpty() ? "Anvil" : "Anvil \u00B7 " + tag, text, tone,
-				who.isEmpty() ? null : (fe != null && fe.t != null ? tenureIcon(fe, lastChatboxOpaque, -1, 0) : star ? chatStar() : "") + name, null));
+				who.isEmpty() ? null : (fe != null && fe.t != null ? tenureIcon(fe, chatboxOpaque, -1, 0) : star ? chatStar() : "") + name, null));
 	}
 
 	synchronized void flushFeedHeld() {
@@ -10692,12 +10692,12 @@ public class AnvilPlugin extends Plugin {
 	void syncClanRosterFromPanel() {
 		// clanRosterReadable is cached, because this is called from the side panel on the EDT — reading the
 		// clan channel from there is the same thread violation that swallowed the profile button's message.
-		var no = !isAdmin ? msg("rosterAdminsOnly") : !clanRosterReadable ? msg("joinClanFirst") : panelRosterSyncRunning ? msg("rosterBusy") : null;
+		var no = !isAdmin ? msg("rosterAdminsOnly") : !clanRosterReadable ? msg("joinClanFirst") : panelRosterBusy ? msg("rosterBusy") : null;
 		tell(no != null ? no : "Syncing the clan roster...");
 		if (no != null) return;
-		panelRosterSyncRunning = true;
+		panelRosterBusy = true;
 		syncClanRoster((ok, msg) -> {
-			panelRosterSyncRunning = false;
+			panelRosterBusy = false;
 			repaint(); // the callback lands on the executor or client thread, never the EDT
 		});
 	}
@@ -11000,14 +11000,14 @@ public class AnvilPlugin extends Plugin {
 	 * within the last half hour.
 	 */
 	void autoSyncClanRoster() {
-		if (autoRosterSyncRunning || !isAdmin || empty(config.playerToken()) || !siteOn()) return;
+		if (autoRosterBusy || !isAdmin || empty(config.playerToken()) || !siteOn()) return;
 		var now = now();
 		if (lastRosterSyncAt != 0 && now - lastRosterSyncAt < (30 * 60 * 1000) /* AUTO_ROSTER_MIN_GAP_MS */) return;
-		autoRosterSyncRunning = true;
+		autoRosterBusy = true;
 		lastRosterSyncAt = now;
 		rosterAnnounce = true;
 		syncClanRoster((ok, msg) -> {
-			autoRosterSyncRunning = false;
+			autoRosterBusy = false;
 			if (!ok) lastRosterSyncAt = 0; // most likely "roster not loaded yet": the next channel change tries again
 		});
 	}
