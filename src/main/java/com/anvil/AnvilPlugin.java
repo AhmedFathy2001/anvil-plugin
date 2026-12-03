@@ -2373,6 +2373,8 @@ public class AnvilPlugin extends Plugin {
 		if (!inInstance) raidLineOpen = false;
 		int toaLevel = varbit(TOA_CLIENT_RAID_LEVEL);
 		toaInvoTick(toaLevel, inInstance);
+		// The varbit keeps the last raid's level after leaving: it only counts inside a ToA raid.
+		if (!toaInRaid) toaLevel = 0;
 		if (inInstance && !wasInInstance) {
 			instanceDeaths = 0;
 			instancePlayers.clear();
@@ -5052,7 +5054,7 @@ public class AnvilPlugin extends Plugin {
 
 	/** The ToA raid level as it stands now (0 outside ToA). Client thread. */
 	int raidLevelNow() {
-		int level = varbit(TOA_CLIENT_RAID_LEVEL);
+		int level = toaInRaid ? varbit(TOA_CLIENT_RAID_LEVEL) : 0;
 		return level > 0 ? level : lastToaRaidLevel;
 	}
 
@@ -8171,7 +8173,7 @@ public class AnvilPlugin extends Plugin {
 		var top = client.getTopLevelWorldView();
 		if (top == null || !top.isInstance()) return null;
 		// In a ToA party (a level 0 run reads no raid level at all): the level only says which mode.
-		int toa = varbit(TOA_CLIENT_RAID_LEVEL);
+		int toa = toaInRaid ? varbit(TOA_CLIENT_RAID_LEVEL) : 0;
 		if (varbit(TOA_CLIENT_PARTYSTATUS) > 0 || toa > 0) return toa < 150 /* TOA_ENTRY_BELOW */ ? "toa-entry" : "toa";
 		return varbit(RAIDS_CLIENT_INDUNGEON) == 1 ? "cox" : varbit(TOB_CLIENT_PARTYSTATUS) <= 0 ? null : "entry".equals(tobMode) ? "tob-entry" : "tob";
 	}
