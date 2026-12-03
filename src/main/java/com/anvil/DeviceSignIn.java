@@ -126,8 +126,7 @@ public class DeviceSignIn {
 					case "slow_down":
 						nextIntervalMs = Math.max(intervalMs, Math.max(1, poll.interval) * 1000L);
 						break;
-					default: // pending (a null/blank poll is a transient blip — keep polling until the deadline)
-						break;
+					// default: pending (a null/blank poll is a transient blip — keep polling until the deadline)
 				}
 			}
 			poll(deviceCode, nextIntervalMs, deadline);
