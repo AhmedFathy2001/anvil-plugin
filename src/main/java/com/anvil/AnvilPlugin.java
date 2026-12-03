@@ -692,7 +692,7 @@ public class AnvilPlugin extends Plugin {
 	/** How many times a never-configured install has been told where to sign in. See SetupNudge. */
 	CFG_FIRST_RUN_NUDGES = "firstRunNudges",
 	/** Characters marked "Not my account" on this install (AccountOptOut digests). */
-	CFG_OPTED_OUT_ACCOUNTS = "optedOutAccounts",
+	CFG_OPTED_OUT_ACCOUNTS = "optedOut",
 	/** Characters this install has already said "tracking X for your Anvil account" about, once. */
 	CFG_ANNOUNCED_ACCOUNTS = "announcedAccounts",
 	// ── Profile sync (collection log + personal bests) ──────────────────────────────────────
@@ -972,7 +972,7 @@ public class AnvilPlugin extends Plugin {
 
 	// The Account Token names whoever set this RuneLite up, not whoever is playing. Every character
 	// links by default; these two are the way out for a sibling or a visitor (see AccountOptOut).
-	volatile AccountOptOut optedOutAccounts = AccountOptOut.EMPTY, announcedAccounts = AccountOptOut.EMPTY;
+	volatile AccountOptOut optedOut = AccountOptOut.EMPTY, announcedAccounts = AccountOptOut.EMPTY;
 
 
 	/** Large teams are recorded as a RANGE, not a count — the buckets the raid chat itself prints. */
@@ -995,7 +995,7 @@ public class AnvilPlugin extends Plugin {
 	proofBackoff = new SyncBackoff(30_000L, 300_000L);
 	ClogSync clogSync = new ClogSync();
 	/** Whole-log sync: the accumulator for a server transmit (see ClogFullSync). */
-	ClogFullSync clogFullSync = new ClogFullSync();
+	ClogFullSync fullSync = new ClogFullSync();
 	/** Game tick the transmit was asked for — the guard is held relative to this. */
 	volatile int clogTransmitTick,
 	// Captured on the client thread (onGameTick) so the party-size tile gates — which can run off the
@@ -1017,7 +1017,7 @@ public class AnvilPlugin extends Plugin {
 	// "Fill" moves them back, counting it would let the same fish complete a tile forever. Only items
 	// straight from the source count; anything out of storage is a move.
 	lastMoveTick = -10;
-	PersonalBests personalBests = new PersonalBests();
+	PersonalBests pbs = new PersonalBests();
 	// The server allowlist lowercased, rebuilt with the drop index.
 	volatile Set<String> alwaysNotifyLower = emptySet(),
 	// ---- Real-time activity push (clue tiers, Colosseum glory, collection-log slots) ------------
@@ -1275,16 +1275,16 @@ public class AnvilPlugin extends Plugin {
 
 		siteAnswered = false;
 		configureApiClient();
-		optedOutAccounts = AccountOptOut.parse(cfgGet(CFG_OPTED_OUT_ACCOUNTS));
+		optedOut = AccountOptOut.parse(cfgGet(CFG_OPTED_OUT_ACCOUNTS));
 		announcedAccounts = AccountOptOut.parse(cfgGet(CFG_ANNOUNCED_ACCOUNTS));
 		// Off the Jagex Launcher, the character about to log in is known before Play: requests made at
 		// the login screen carry it as a read-only hint, so the panel loads that character's board
 		// instead of nothing. Fixed for the life of the client — the launcher starts one character.
 		// Withheld for a character marked Not my account: nothing about it goes to Anvil.
 		var launcherName = client.getLauncherDisplayName();
-		api.setRsnHint(optedOutAccounts.containsName(launcherName) ? null : launcherName);
+		api.setRsnHint(optedOut.containsName(launcherName) ? null : launcherName);
 		// Undecided until the first stamp (see the logout reset): closed if anything is opted out.
-		api.setAccountPaused(!optedOutAccounts.isEmpty());
+		api.setAccountPaused(!optedOut.isEmpty());
 
 		// Session clock for the starting shot: starting up AT the login screen means the next
 		// LOGGED_IN is a real login we can vouch for — the ordinary "launched the client" case.
@@ -2059,16 +2059,16 @@ public class AnvilPlugin extends Plugin {
 		// Viewing someone else's log through a POH adventure log fires the same script with THEIR
 		// items. Storing those would overwrite this account's log with a stranger's.
 		if (varbit(COLLECTION_POH_HOST_BOOK_OPEN) == 1) {
-			clogFullSync.reset();
+			fullSync.reset();
 			return;
 		}
 		var args = ev.getScriptEvent().getArguments();
 		if (args == null || args.length < 3) return;
 		try {
-			clogFullSync.onItem((int) args[1], (int) args[2], now());
+			fullSync.onItem((int) args[1], (int) args[2], now());
 		} catch (ClassCastException e) {
 			// A game update changed the script's shape — stop rather than file nonsense as a log.
-			clogFullSync.reset();
+			fullSync.reset();
 		}
 	}
 
@@ -2101,7 +2101,7 @@ public class AnvilPlugin extends Plugin {
 		clogSending = true;
 		lastClogTransmitAt = now;
 		clogTransmitTick = tick();
-		clogFullSync.begin(clogSyncRequested);
+		fullSync.begin(clogSyncRequested);
 		clogSyncRequested = false;
 		client.menuAction(-1, InterfaceID.Collection.SEARCH_TOGGLE, MenuAction.CC_OP, 1, -1, "Search", null);
 		client.runScript(2240 /* COLLECTION_INIT */);
@@ -2318,14 +2318,14 @@ public class AnvilPlugin extends Plugin {
 		// least CLOG_TRANSMIT_MIN_TICKS so the re-fire of the setup script our own init causes lands while
 		// the flag is still up; the ceiling covers a toggle that yielded nothing, so the flag can't wedge.
 		int sinceTransmit = tick() - clogTransmitTick;
-		if (clogSending && sinceTransmit >= 4 /* CLOG_TRANSMIT_MIN_TICKS */ && (sinceTransmit >= 50 /* CLOG_TRANSMIT_MAX_TICKS */ || clogFullSync.isDue(now()))) clogSending = false;
+		if (clogSending && sinceTransmit >= 4 /* CLOG_TRANSMIT_MIN_TICKS */ && (sinceTransmit >= 50 /* CLOG_TRANSMIT_MAX_TICKS */ || fullSync.isDue(now()))) clogSending = false;
 		// A manual sync that produced nothing has to say so: if the search toggle doesn't make the server
 		// transmit, the player who was told "Syncing..." would otherwise wait forever.
 		if (manualSyncAt != 0 && now() - manualSyncAt >= 15_000L /* MANUAL_SYNC_TIMEOUT_MS */) {
 			manualSyncAt = 0;
 			// A push in flight or already sent clears the batch, so anything still here never landed.
-			warn(msg(clogFullSync.size() == 0 ? "clogNoneArrived" : "clogPartArrived"));
-			clogFullSync.reset();
+			warn(msg(fullSync.size() == 0 ? "clogNoneArrived" : "clogPartArrived"));
+			fullSync.reset();
 		}
 		// Refresh the cached "can we read the roster" answer, with hysteresis.
 		// {@code getClanChannel()} is momentarily null on login, on a world hop, and while the clan
@@ -2345,7 +2345,7 @@ public class AnvilPlugin extends Plugin {
 		}
 		// Push a settled transmit AS SOON AS it settles, not at the next 30-second tick: a sync somebody
 		// pressed a button for can't wait thirty seconds for a two-second job.
-		if (!clogFlushQueued && execLive() && clogFullSync.isDue(now())) {
+		if (!clogFlushQueued && execLive() && fullSync.isDue(now())) {
 			clogFlushQueued = true;
 			submit(() -> {
 				try {
@@ -2632,7 +2632,7 @@ public class AnvilPlugin extends Plugin {
 				sentGen++;
 				sentProgress.clear();
 			}
-			clogFullSync.reset();
+			fullSync.reset();
 			recentClogUnlocks.clear();
 			// Nothing is attacking a logged-out player, and whatever was is not attacking the next
 			// account either.
@@ -2654,7 +2654,7 @@ public class AnvilPlugin extends Plugin {
 			// hop) is undecided for the few seconds before stampAndGreet can read their name
 			// and hash — and drops, deaths and chat posts fire in that window. If this install has
 			// marked any character Not my account, send nothing until the stamp has said which.
-			api.setAccountPaused(!optedOutAccounts.isEmpty());
+			api.setAccountPaused(!optedOut.isEmpty());
 			// Re-seed the team-completion baseline on the next login: while logged out a teammate
 			// may finish tiles, and those shouldn't fire a completion banner when you come back —
 			// only tiles completed while you're actually online should. Clearing the baseline makes
@@ -2728,7 +2728,7 @@ public class AnvilPlugin extends Plugin {
 		// no config, no hello, no drops. Set before anything below can fire a request. If the
 		// retries ran out without a name or hash we can't tell whose character this is, so with
 		// anything opted out it stays closed (shouldPauseAccount).
-		var paused = shouldPauseAccount(optedOutAccounts, rsn, accountHash);
+		var paused = shouldPauseAccount(optedOut, rsn, accountHash);
 		api.setAccountPaused(paused);
 		if (paused) {
 			log.info("{} is Not my account", rsn);
@@ -2821,8 +2821,8 @@ public class AnvilPlugin extends Plugin {
 		switch (action) {
 			case NOT_MINE: {
 				// Local first: whatever the site says, this computer stops sending for it now.
-				optedOutAccounts = optedOutAccounts.with(hash, rsn);
-				cfgSet(CFG_OPTED_OUT_ACCOUNTS, optedOutAccounts.serialize());
+				optedOut = optedOut.with(hash, rsn);
+				cfgSet(CFG_OPTED_OUT_ACCOUNTS, optedOut.serialize());
 				var r = api.postAccountAction("release");
 				api.setAccountPaused(true);
 				dropConfigForPausedAccount();
@@ -2838,8 +2838,8 @@ public class AnvilPlugin extends Plugin {
 				return "Stopped here. " + (r.error == null ? "" : r.error);
 			}
 			case TRACK_AGAIN: {
-				optedOutAccounts = optedOutAccounts.without(hash, rsn);
-				cfgSet(CFG_OPTED_OUT_ACCOUNTS, optedOutAccounts.serialize());
+				optedOut = optedOut.without(hash, rsn);
+				cfgSet(CFG_OPTED_OUT_ACCOUNTS, optedOut.serialize());
 				api.setAccountPaused(false);
 				var r = api.postAccountAction("resume");
 				// The normal login round-trip re-links it (the site's auto-link, now that it's no
@@ -3407,7 +3407,7 @@ public class AnvilPlugin extends Plugin {
 		// Personal bests, captured whether or not an event is running — a best time is a profile
 		// fact, not an event one. Costs one indexOf on lines that don't mention a personal best,
 		// which is all of them bar a handful a session.
-		if (config.syncPersonalBests()) personalBests.onChatLine(plain, now());
+		if (config.syncPersonalBests()) pbs.onChatLine(plain, now());
 		// Track boss/raid kill counts so a rare-drop post can show the KC the drop landed on.
 		// The Jagex kill-count line is also the reliable kill signal for bosses whose loot comes
 		// from corpse interaction rather than a normal on-death drop (Maggot King, Araxxor, …),
@@ -3419,7 +3419,7 @@ public class AnvilPlugin extends Plugin {
 				var kcKey = kcName.toLowerCase();
 				// Name the activity for personal-best correlation. Free — this line is already
 				// parsed for kill crediting, so PB capture adds no regex to the chat hot path.
-				if (config.syncPersonalBests()) personalBests.onActivitySeen(kcName, now());
+				if (config.syncPersonalBests()) pbs.onActivitySeen(kcName, now());
 				var firstSeen = !killCounts.containsKey(kcKey);
 				int kc = parseInt(kcMatcher.group("count").replace(",", ""));
 				killCounts.put(kcKey, kc);
@@ -5818,15 +5818,15 @@ public class AnvilPlugin extends Plugin {
 			// Same contract for best times.
 			if (!config.syncPersonalBests() || !siteOn() || syncRsn == null || !siteKnown()) return;
 			var now = now();
-			if (!personalBests.isDue(now) || !pbBackoff.ready(now)) return;
-			var batch = personalBests.nextBatch();
+			if (!pbs.isDue(now) || !pbBackoff.ready(now)) return;
+			var batch = pbs.nextBatch();
 			// Bests ride the same limiter; a rate-limited batch stays dirty and goes up when it clears.
 			if (pushBatch("Personal bests", pbBackoff, now, () -> {
 				api.submitPersonalBests(batch);
 				return batch;
-			}, ms -> pbBackoff.onFailure(now()), m -> personalBests.onSent(batch), m -> {}) == null) return;
-			personalBests.onSent(batch);
-			cfgSet(accountKey(CFG_PB_STATE, syncRsn), personalBests.serializeState());
+			}, ms -> pbBackoff.onFailure(now()), m -> pbs.onSent(batch), m -> {}) == null) return;
+			pbs.onSent(batch);
+			cfgSet(accountKey(CFG_PB_STATE, syncRsn), pbs.serializeState());
 		});
 	}
 
@@ -10788,7 +10788,7 @@ public class AnvilPlugin extends Plugin {
 		if (key.isEmpty() || key.equals(syncRsn)) return;
 		syncRsn = key;
 		clogSync.reset();
-		personalBests.reset();
+		pbs.reset();
 		// A different character doesn't inherit this one's unsent highlights — the site files them
 		// against whoever the request authenticates as, which would now be the wrong person.
 		moments.reset();
@@ -10797,7 +10797,7 @@ public class AnvilPlugin extends Plugin {
 		// everything every time, and without this each session's first open re-sent a log the site
 		// already had, byte for byte.
 		lastClogFingerprint = cfgLong(accountKey(CFG_CLOG_FINGERPRINT, key));
-		personalBests.restoreState(cfgGet(accountKey(CFG_PB_STATE, key)));
+		pbs.restoreState(cfgGet(accountKey(CFG_PB_STATE, key)));
 		importPbs(key);
 	}
 
@@ -10843,7 +10843,7 @@ public class AnvilPlugin extends Plugin {
 			for (var bucket : PB_TEAM_BUCKETS) probeRuneLitePb(base + " " + bucket, imported);
 		}
 
-		int adopted = personalBests.seed(imported, now());
+		int adopted = pbs.seed(imported, now());
 		cfgSet(accountKey(CFG_PB_IMPORTED, rsnKey), signature);
 		if (adopted > 0) tell(msg(adopted == 1 ? "pbImportedOne" : "pbImportedSome", adopted));
 	}
@@ -10891,15 +10891,15 @@ public class AnvilPlugin extends Plugin {
 		if (syncRsn == null || !supportsProfileSync()) return;
 		var now = now();
 		// The site's own rate limit, respected before the request rather than discovered by it.
-		if (!clogFullSync.isDue(now) || !clogFullBackoff.ready(now) || now < clogPushAllowedAt) return;
-		var manual = clogFullSync.isManual();
-		int count = clogFullSync.size();
+		if (!fullSync.isDue(now) || !clogFullBackoff.ready(now) || now < clogPushAllowedAt) return;
+		var manual = fullSync.isManual();
+		int count = fullSync.size();
 		// Opening the log re-transmits everything, and most opens change nothing. Pushing an
 		// identical log would burn the server's cooldown and rewrite 1,700 rows to say the same
 		// thing. A deliberate press still goes, so "sync now" always means something happened.
-		var fingerprint = clogFullSync.fingerprint();
+		var fingerprint = fullSync.fingerprint();
 		if (!manual && fingerprint == lastClogFingerprint) {
-			clogFullSync.onSent();
+			fullSync.onSent();
 			// Nothing to send. Said once a login — proof the sync ran and agreed with the site —
 			// and then not again: the log is re-transmitted on every open, and a line each time
 			// saying nothing happened is worse than saying nothing at all.
@@ -10913,15 +10913,15 @@ public class AnvilPlugin extends Plugin {
 		// batch. Refused: the site will keep saying no, so retrying forever is just noise. Failed: kept for
 		// the next attempt; a site that's down mustn't cost them the transmit.
 		var result = pushBatch("Whole-log", clogFullBackoff, now,
-				() -> api.submitClogItems(clogFullSync.snapshot()), ms -> {
+				() -> api.submitClogItems(fullSync.snapshot()), ms -> {
 					clogPushAllowedAt = now + max(ms, 1_000L);
-					clogFullSync.onSendFailed(now);
+					fullSync.onSendFailed(now);
 					if (manual) tell(msg("clogOncePerMinute", secs(ms)));
 				}, m -> {
-					clogFullSync.onSent();
+					fullSync.onSent();
 					if (manual) warn(msg("profileSyncRefused", m));
 				}, m -> {
-					clogFullSync.onSendFailed(now);
+					fullSync.onSendFailed(now);
 					if (manual) warn(msg("profileSyncFailed", m));
 				});
 		manualSyncAt = 0; // landed or given up on — nothing for the watchdog to complain about
@@ -10929,7 +10929,7 @@ public class AnvilPlugin extends Plugin {
 		clogPushAllowedAt = now + 60_000L /* SERVER_CLOG_COOLDOWN_MS */;
 		lastClogFingerprint = fingerprint;
 		if (syncRsn != null) cfgSet(accountKey(CFG_CLOG_FINGERPRINT, syncRsn), "" + fingerprint);
-		clogFullSync.onSent();
+		fullSync.onSent();
 		if (manual) {
 			// The game's own slot count, as the log's title shows it: the transmit can carry a few more item
 			// ids than slots (the same slot under two ids), and "497" beside a log reading 493 looked wrong.
