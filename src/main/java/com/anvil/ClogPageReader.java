@@ -111,9 +111,6 @@ class ClogPageReader {
 
 	static String strip(String raw) {
 		if (raw == null) return "";
-		// The regex is the expensive part and most lines carry no tags at all — one scan for '<'
-		// saves building a Matcher on every header line of every redraw.
-		if (raw.indexOf('<') < 0) return raw.trim();
 		return TAGS.matcher(raw).replaceAll("").trim();
 	}
 
