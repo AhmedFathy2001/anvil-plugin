@@ -1748,7 +1748,7 @@ public class AnvilPlugin extends Plugin {
 		// Preset / alt-save worlds (PvP Arena, Leagues, Deadman, LMS, …) report levels/XP that aren't the
 		// player's real progression — never push their XP, and never notify off them unless the site
 		// sent that mode its own level rules (a hop between saves re-baselines, onWorldChanged).
-		if (statsAreArtificial()) {
+		if (artificialStats()) {
 			if (levelsPost()) checkLevelUp(skill, e.getLevel());
 			return;
 		}
@@ -1794,7 +1794,7 @@ public class AnvilPlugin extends Plugin {
 			return;
 		}
 		if (level <= prev) return; // XP within a level, or no gain — nothing to announce
-		if (level >= 99 && prev < 99) recordLevelMoment(skill.getName(), 99, "skill");
+		if (level >= 99 && prev < 99) levelMoment(skill.getName(), 99, "skill");
 		handleLevelMilestone(skill.getName(), prev, level);
 		handleTotalMilestone();
 	}
@@ -2282,7 +2282,7 @@ public class AnvilPlugin extends Plugin {
 			stampPending = false;
 			submit(this::stampAndGreet);
 		}
-		var here = needsStartProof() ? realWorldPosition() : null;
+		var here = needsStartProof() ? realPosition() : null;
 		startProofStillTicks = here != null && here.equals(startProofPosition) ? startProofStillTicks + 1 : 0;
 		startProofPosition = here;
 		autoStartShot(here);
@@ -2295,7 +2295,7 @@ public class AnvilPlugin extends Plugin {
 			repaint();
 		}
 		var modeBatch = modeLines.drain(now());
-		if (modeBatch != null && site != null && siteOn() && config.shareSeasonal() && execLive()) captureFrameAsync(png -> {
+		if (modeBatch != null && site != null && siteOn() && config.shareSeasonal() && execLive()) captureFrame(png -> {
 			try {
 				api.submitModeLines(modeBatch, png, "anvil-mode.png");
 			} catch (IOException e) {
@@ -3016,7 +3016,7 @@ public class AnvilPlugin extends Plugin {
 		// Clue caskets arrive under RuneLite's casket/trail name, which varies by version
 		// ("Reward Casket (Master)" / "Master Treasure Trail" / "Clue Scroll (Master)"); fold them all
 		// to the "Clue Scroll (Tier)" the source picker offers so a clue-restricted drop tile matches.
-		var source = normalizeClueSource(e.getName());
+		var source = clueSource(e.getName());
 		// Loot RuneLite builds from an INVENTORY DIFF (rubbing a tarnished Maggot King drop clean)
 		// also picks up a gear swap made in the same moment: an unequipped Inquisitor's hauberk
 		// landing in the inventory was reported as "loot from Tarnished longsword", credited an
@@ -3071,7 +3071,7 @@ public class AnvilPlugin extends Plugin {
 	/** Normalise any clue-casket loot source to "Clue Scroll (Tier)" (the source-picker form); returns
 	 *  {@code name} unchanged when it isn't a tiered clue reward (e.g. a Tempoross casket, which has no
 	 *  clue tier). */
-	static String normalizeClueSource(String name) {
+	static String clueSource(String name) {
 		if (name == null) return null;
 		var lower = name.toLowerCase(ROOT);
 		if (!lower.contains("clue") && !lower.contains("treasure trail") && !lower.contains("casket")) return name;
@@ -3489,7 +3489,7 @@ public class AnvilPlugin extends Plugin {
 		var worth = find("clue.worth", plain);
 		if (worth != null && clueTier != null) {
 			// A clue's reward value, once per casket (the tier line names which).
-			var source = normalizeClueSource("clue scroll " + clueTier);
+			var source = clueSource("clue scroll " + clueTier);
 			long gp = parseCount(worth.group("gp"));
 			clueTier = null;
 			if (trackingGate() == null && claim(lastSubmittedAt, "value:" + source + ":" + gp, now(), DEDUP_WINDOW_MS)) emit(rules.value(source, "event", gp));
@@ -3562,12 +3562,12 @@ public class AnvilPlugin extends Plugin {
 		// Level milestones. The level-up message fires once when the level is reached, so no
 		// varbit/baseline dance needed.
 		var me = me();
-		if (me != null && me.levels && !statsUnsettled && !statsAreArtificial()) {
+		if (me != null && me.levels && !statsUnsettled && !artificialStats()) {
 			var lvl = find("level.up", plain);
 			if (lvl != null) {
 				try {
 					int level = parseInt(lvl.group("level"));
-					if (level == 99) recordLevelMoment(lvl.group("skill").trim(), 99, "skill");
+					if (level == 99) levelMoment(lvl.group("skill").trim(), 99, "skill");
 					// Same key as the StatChanged sighting, so whichever arrives first wins and the
 					// other collapses onto it rather than posting the level twice.
 					handleLevelMilestone(lvl.group("skill").trim(), level - 1, level);
@@ -3781,7 +3781,7 @@ public class AnvilPlugin extends Plugin {
 		// Clan rare-drop post — also for items no tile tracks (kill may pre-date any event).
 		// Resolve untracked names against the GE item list; untradeables that reach this line
 		// are covered by the prestige allowlist via the clog path instead.
-		if (notifyId == null) notifyId = findTradeableItemId(itemName);
+		if (notifyId == null) notifyId = tradeableId(itemName);
 		// Every gate below this line fails silently, and these drops can be worth 50m+ — leave a
 		// breadcrumb so a "why didn't my fang post?" is answerable with debug logging on.
 		if (notifyId != null) notifyRareDrop(source, singletonList(new ItemStack(notifyId, qty)), "npc");
@@ -3792,7 +3792,7 @@ public class AnvilPlugin extends Plugin {
 	 * walks the whole item list, so a found id is remembered: a name maps to the same item for the
 	 * whole session. A miss isn't, since the price list may simply not have loaded yet.
 	 */
-	Integer findTradeableItemId(String name) {
+	Integer tradeableId(String name) {
 		var key = name.toLowerCase(ROOT);
 		var known = itemIdByName.get(key);
 		if (known != null) return known;
@@ -3806,7 +3806,7 @@ public class AnvilPlugin extends Plugin {
 		return null;
 	}
 
-	/** findTradeableItemId's answers, oldest dropped past 512 names. */
+	/** tradeableId's answers, oldest dropped past 512 names. */
 	Map<String, Integer> itemIdByName = synchronizedMap(capped(512, true));
 
 	// ---- Duplicates the game doesn't name (DuplicateInference) ----------------------------------
@@ -4285,7 +4285,7 @@ public class AnvilPlugin extends Plugin {
 			// A watch armed by the chest line — only against a bag we already knew. The first contents
 			// the client is ever sent are the whole bag, not what the chest added.
 			if (bagWatchSource != null && bagWatchBase != null) {
-				creditLootingBagGain(bagWatchSource, bagWatchBase, now);
+				creditBagGain(bagWatchSource, bagWatchBase, now);
 				bagWatchSource = null;
 				bagWatchBase = null;
 			}
@@ -4591,7 +4591,7 @@ public class AnvilPlugin extends Plugin {
 		for (var l : recentDropLines) if (tick - l.tick <= 1 && named.add(l.name.toLowerCase(ROOT))) chestLineCredits.add(new ChestLineCredit(tick + LOOTING_BAG_WATCH_TICKS + 2 /* CHEST_LINE_SETTLE_TICKS */, source, l, now()));
 		recentDropLines.clear();
 		if (lootingBagChangedTick == tick && lootingBagBefore != null) {
-			creditLootingBagGain(source, lootingBagBefore, lootingBagNow);
+			creditBagGain(source, lootingBagBefore, lootingBagNow);
 			return;
 		}
 		if (lootingBagNow == null) return;
@@ -4600,7 +4600,7 @@ public class AnvilPlugin extends Plugin {
 		bagWatchTicks = LOOTING_BAG_WATCH_TICKS;
 	}
 
-	void creditLootingBagGain(String source, Map<Integer, Integer> before, Map<Integer, Integer> after) {
+	void creditBagGain(String source, Map<Integer, Integer> before, Map<Integer, Integer> after) {
 		var gained = lootingBagGains(before, after);
 		if (gained.isEmpty()) return;
 		processLoot(source, gained, "event");
@@ -5438,7 +5438,7 @@ public class AnvilPlugin extends Plugin {
 
 		// Where this account is standing, for the drawn spot's position check. Read before anything
 		// async: by the time the frame arrives the player may have taken a step.
-		var here = realWorldPosition();
+		var here = realPosition();
 		Integer worldX = here == null ? null : here.getX(), worldY = here == null ? null : here.getY();
 		var loginAtMs = sessionLoginAtMs;
 
@@ -5651,7 +5651,7 @@ public class AnvilPlugin extends Plugin {
 	volatile WorldPoint startProofPosition;
 
 	/** Client thread. The real-world square, not the instance copy — a POH or raid reads as itself. */
-	WorldPoint realWorldPosition() {
+	WorldPoint realPosition() {
 		var me = player();
 		return me == null || me.getLocalLocation() == null ? null : WorldPoint.fromLocalInstance(client, me.getLocalLocation());
 	}
@@ -8267,7 +8267,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	Moment placed(Moment m) {
 		if (!client.isClientThread()) return m;
-		var at = realWorldPosition();
+		var at = realPosition();
 		if (at != null) m.regionId = at.getRegionID();
 		m.raid = raidHere();
 		if (m.raid == null) return m;
@@ -8289,7 +8289,7 @@ public class AnvilPlugin extends Plugin {
 	 * <p>Sent generously, like everything else here: the site decides whether a running board or
 	 * competition week wants it, and drops it when nothing does.</p>
 	 */
-	void recordLevelMoment(String skill, int level, String scope) {
+	void levelMoment(String skill, int level, String scope) {
 		recordFeedMoment(Moment.level(skill, level, scope, now()));
 	}
 
@@ -8298,7 +8298,7 @@ public class AnvilPlugin extends Plugin {
 	 * push as the rest.
 	 */
 	void recordFeedMoment(Moment m) {
-		if (momentsOn() && !statsAreArtificial()) moment(m);
+		if (momentsOn() && !artificialStats()) moment(m);
 	}
 
 	/** Debounce a moment push — a kill's two loot events and a pet's chat lines collapse into one request. */
@@ -8729,7 +8729,7 @@ public class AnvilPlugin extends Plugin {
 		// The kills channel. The kill is already attributed to us (damage within the window); the
 		// screenshot + network send are deferred.
 		var killer = ownName();
-		if (me != null && me.pvp) captureFrameAsync(png -> api.postNotification("pvpKills", "**" + (empty(killer) ? "Someone" : killer) + "** just killed **" + name + "**!", null, png, "anvil-pvp-kill.png"));
+		if (me != null && me.pvp) captureFrame(png -> api.postNotification("pvpKills", "**" + (empty(killer) ? "Someone" : killer) + "** just killed **" + name + "**!", null, png, "anvil-pvp-kill.png"));
 	}
 
 	/** True when the current event config carries any PvP-kill tiles. */
@@ -8865,7 +8865,7 @@ public class AnvilPlugin extends Plugin {
 				// path — even when its own dedup suppresses this fire — or a second loot event for the same
 				// kill (NpcLootReceived + LootReceived) would post a duplicate "Rare drop" for it. By item id
 				// first (reliable for untradeables), then the name allowlist.
-				if (notableItemIds.contains(itemId) || isAlwaysNotifyItem(iname)) {
+				if (notableItemIds.contains(itemId) || alwaysNotifyItem(iname)) {
 					if (claimNotable(iname, now)) postNotable(iname, "loot", source, kind, itemId, qty, value, killCountFor(source));
 					continue;
 				}
@@ -8891,7 +8891,7 @@ public class AnvilPlugin extends Plugin {
 	 * True when the item is on the clan's always-notify list. The site sends the whole list (its
 	 * defaults included, so a clan can remove one); the baked-in copy is only for no config yet.
 	 */
-	boolean isAlwaysNotifyItem(String name) {
+	boolean alwaysNotifyItem(String name) {
 		var cfg = site;
 		return !empty(name) && (cfg == null || cfg.alwaysNotifyItems == null ? text.alwaysNotify : alwaysNotifyLower).stream().anyMatch(name.toLowerCase()::contains);
 	}
@@ -8926,7 +8926,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void notifyUnlock(String itemName) {
 		var me = me();
-		if (me == null || !me.drops || empty(itemName) || !isAlwaysNotifyItem(itemName) || !claimNotable(itemName, now())) return;
+		if (me == null || !me.drops || empty(itemName) || !alwaysNotifyItem(itemName) || !claimNotable(itemName, now())) return;
 		// No source came with this line — the collection log says what, never from where — so only a
 		// clan override that named no sources ("guaranteed wherever it drops") can answer the
 		// guaranteed question. No item id either (the message gives only a name), so no value.
@@ -8955,7 +8955,7 @@ public class AnvilPlugin extends Plugin {
 		var me = me();
 		// The prestige path already posted this one to the drops channel. And the unlock line can echo
 		// on more than one chat channel; the shared name dedup keeps this to one post per item.
-		if (me == null || !me.clog || empty(itemName) || isAlwaysNotifyItem(itemName) || !claimNotable(itemName, now())) return;
+		if (me == null || !me.clog || empty(itemName) || alwaysNotifyItem(itemName) || !claimNotable(itemName, now())) return;
 		// How much of the log this fills in (0 until the log has synced this session; the site then
 		// leaves the count and rank out rather than guessing).
 		var f = facts("clogSlot").put("item", itemName).put("itemId", resolveItemIdByName(itemName))
@@ -8982,7 +8982,7 @@ public class AnvilPlugin extends Plugin {
 			var hit = recentLoot.get(key);
 			if (hit != null) return hit.itemId;
 		}
-		return findTradeableItemId(name);
+		return tradeableId(name);
 	}
 
 	/**
@@ -9553,7 +9553,7 @@ public class AnvilPlugin extends Plugin {
 	 * worlds are separate saves or preset loadouts. Hopping onto one otherwise spams "level 99!" for
 	 * stats the player never trained.
 	 */
-	boolean statsAreArtificial() {
+	boolean artificialStats() {
 		var w = client.getWorldType();
 		return w != null && !disjoint(w, ARTIFICIAL_WORLDS);
 	}
@@ -9633,13 +9633,13 @@ public class AnvilPlugin extends Plugin {
 		var rules = levelRules();
 		int max = 99 * Skill.values().length;
 		if (prev < max && max <= total) {
-			recordLevelMoment(null, total, "max");
+			levelMoment(null, total, "max");
 			if (wantsMax(rules)) postTotalMilestone(total, true);
 			return; // maxing is the headline — don't also post the round total it passed
 		}
 		// The highlight feed keeps the fixed 1800, 1900, … whatever the Discord rules say.
 		int feed = totalMilestone(prev, total, new Sets(LEGACY_CLAN, null));
-		if (feed > 0) recordLevelMoment(null, feed, "total");
+		if (feed > 0) levelMoment(null, feed, "total");
 		int milestone = totalMilestone(prev, total, rules);
 		if (milestone > 0) postTotalMilestone(milestone, false);
 	}
@@ -9772,7 +9772,7 @@ public class AnvilPlugin extends Plugin {
 	 * that case; before this guarantee, a stalled capture silently dropped the whole
 	 * notification (a Maggot King fang post vanished this way).
 	 */
-	void captureFrameAsync(Consumer<byte[]> consumer) {
+	void captureFrame(Consumer<byte[]> consumer) {
 		var delivered = new AtomicBoolean();
 		onNextFrame(image -> {
 			byte[] png = null;
@@ -9938,7 +9938,7 @@ public class AnvilPlugin extends Plugin {
 	 * references a screenshot that was actually attached).
 	 */
 	void postShot(String channel, NotifyFacts f, String shotName) {
-		captureFrameAsync(png -> api.postNotification(channel, null, f, png, shotName));
+		captureFrame(png -> api.postNotification(channel, null, f, png, shotName));
 	}
 
 	// Gold prefix flags the line as Anvil; white body stays readable on any background (OSRS text
