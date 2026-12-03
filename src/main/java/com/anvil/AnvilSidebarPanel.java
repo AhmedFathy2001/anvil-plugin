@@ -45,7 +45,7 @@ import java.util.function.*;
  */
 @Slf4j
 @Singleton
-public class AnvilSidebarPanel extends PluginPanel {
+public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	/** Client property on the start-proof checks panel: what it shows now (renderStartProofChecks). */
 	static final String START_PROOF_SHOWN = "anvil.startProofShown";
 
@@ -193,7 +193,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		this.configManager = configManager;
 		this.executor = executor;
 		// Item and boss icons for the player card: the managers are null in tests that build the panel by hand.
-		Supplier<UiView> view = () -> new UiView(uiHost(), itemManager, spriteManager, skillIconManager);
+		Supplier<UiView> view = () -> new UiView(this, itemManager, spriteManager, skillIconManager);
 		views = new UiView[]{clanView = view.get(), youView = view.get(), lookupView = view.get(), feedView = view.get()};
 
 		setLayout(new BorderLayout());
@@ -344,7 +344,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 	 * config is still the old clan's until the refetch lands — refreshing now would repaint the clan
 	 * they just switched away from. The plugin repaints once it has the new answer.</p>
 	 */
-	void switchClan(String slug) {
+	public void switchClan(String slug) {
 		clanShown = false; // another clan's events are a different list — start at the top
 		plug(p -> p.setChosenClan(slug));
 		renderLoading();
@@ -454,122 +454,112 @@ public class AnvilSidebarPanel extends PluginPanel {
 		});
 	}
 
-	/**
-	 * Where the site-built views ({@link UiView}) fetch, post and send their clicks: the interactive
-	 * executor for the calls, the browser for the site's own pages, Lookup for a name or a clan.
-	 */
-	UiView.Host uiHost() {
-		return new UiView.Host() {
-			public void load(String view, Map<String, String> args, Consumer<JsonObject> done) {
-				var clan = api.getActiveClan();
-				var sent = withPins(args);
-				// Where the player stands, for the guide search's "You're at …".
-				if ("guides".equals(view)) sent.put("region", "" + from(p -> p.region, -1));
-				// The live board's id too: "event 0" (the board page's tiles, teams) means whichever board is live,
-				// so an answer kept for one board must never be drawn once another one is.
-				var key = clan + '|' + api.getCurrentRsn() + '|' + data.activeEventId() + '|' + view + '|' + new TreeMap<>(sent);
-				var trip = "trip".equals(view); // a fresh check every time: its warn goes on screen
-				var seen = trip ? null : uiCache.get(key);
-				if (seen != null) done.accept(seen);
-				// Only a check the player asked for (bank close, a click) pushes what is held first.
-				var push = trip && freshTrip;
-				if (push) freshTrip = false;
-				var quiet = trip && quietTrip;
-				if (quiet) quietTrip = false;
-				async(() -> {
-					if (push) sent.put("held", from(AnvilPlugin::pushHeld, "signed-out"));
-					return api.fetchUi(view, sent, clan);
-				}, v -> {
-					if (trip) plug(p -> p.tripAnswer(v, quiet));
-					if (v != null) uiCache.put(key, v);
-					if (v != null || seen == null) done.accept(v); // a failed fetch leaves the remembered answer up
-				});
-			}
+	// UiView.Host: where the site-built views ({@link UiView}) fetch, post and send their clicks: the interactive
+	// executor for the calls, the browser for the site's own pages, Lookup for a name or a clan.
+	public void load(String view, Map<String, String> args, Consumer<JsonObject> done) {
+		var clan = api.getActiveClan();
+		var sent = withPins(args);
+		// Where the player stands, for the guide search's "You're at …".
+		if ("guides".equals(view)) sent.put("region", "" + from(p -> p.region, -1));
+		// The live board's id too: "event 0" (the board page's tiles, teams) means whichever board is live,
+		// so an answer kept for one board must never be drawn once another one is.
+		var key = clan + '|' + api.getCurrentRsn() + '|' + data.activeEventId() + '|' + view + '|' + new TreeMap<>(sent);
+		var trip = "trip".equals(view); // a fresh check every time: its warn goes on screen
+		var seen = trip ? null : uiCache.get(key);
+		if (seen != null) done.accept(seen);
+		// Only a check the player asked for (bank close, a click) pushes what is held first.
+		var push = trip && freshTrip;
+		if (push) freshTrip = false;
+		var quiet = trip && quietTrip;
+		if (quiet) quietTrip = false;
+		async(() -> {
+			if (push) sent.put("held", from(AnvilPlugin::pushHeld, "signed-out"));
+			return api.fetchUi(view, sent, clan);
+		}, v -> {
+			if (trip) plug(p -> p.tripAnswer(v, quiet));
+			if (v != null) uiCache.put(key, v);
+			if (v != null || seen == null) done.accept(v); // a failed fetch leaves the remembered answer up
+		});
+	}
 
-			public void pin(int event, int tile, boolean on) {
-				uiCache.clear();
-				plug(p -> {
-					if (tile <= 0) p.tileTracker().clear(event);
-					else p.setTrackedTile(event, tile, on);
-				});
-			}
+	public void pin(int event, int tile, boolean on) {
+		uiCache.clear();
+		plug(p -> {
+			if (tile <= 0) p.tileTracker().clear(event);
+			else p.setTrackedTile(event, tile, on);
+		});
+	}
 
-			public void switchClan(String slug) {
-				AnvilSidebarPanel.this.switchClan(slug);
-			}
+	public void openTab(String name, Map<String, String> args) {
+		if ("lookup".equals(name)) {
+			toLookup();
+			setLookupMode("guides".equals(args.get("mode")) ? "Guides" : "Players");
+			return;
+		}
+		// Only a tab this panel is showing.
+		var feed = tabLabels.get(FEED);
+		if (!"feed".equals(name) || feed == null || !feed.isShowing()) return;
+		feedArgs = args == null ? emptyMap() : args;
+		selectTab(FEED);
+	}
 
-			public void openTab(String name, Map<String, String> args) {
-				if ("lookup".equals(name)) {
-					toLookup();
-					setLookupMode("guides".equals(args.get("mode")) ? "Guides" : "Players");
-					return;
-				}
-				// Only a tab this panel is showing.
-				var feed = tabLabels.get(FEED);
-				if (!"feed".equals(name) || feed == null || !feed.isShowing()) return;
-				feedArgs = args == null ? emptyMap() : args;
-				selectTab(FEED);
-			}
+	public long count(int tile) {
+		return from(p -> p.tileCount(tile), -1L);
+	}
 
-			public long count(int tile) {
-				return from(p -> p.tileCount(tile), -1L);
-			}
+	public String myName() {
+		return data.myRsn();
+	}
 
-			public String myName() {
-				return data.myRsn();
-			}
+	public void gameFocus() {
+		plug(AnvilPlugin::gameFocus);
+	}
 
-			public void gameFocus() {
-				plug(AnvilPlugin::gameFocus);
-			}
+	public JComponent nativePart(String name) {
+		var proof = "start-proof".equals(name) ? data.startProof() : null;
+		return proof == null ? null : buildStartProofCard(proof);
+	}
 
-			public JComponent nativePart(String name) {
-				var proof = "start-proof".equals(name) ? data.startProof() : null;
-				return proof == null ? null : buildStartProofCard(proof);
-			}
+	public void post(String act, Map<String, String> args, Map<String, String> fields, Consumer<JsonObject> done) {
+		uiCache.clear();
+		async(() -> api.postUi(act, args, fields), done);
+	}
 
-			public void post(String act, Map<String, String> args, Map<String, String> fields, Consumer<JsonObject> done) {
-				uiCache.clear();
-				async(() -> api.postUi(act, args, fields), done);
-			}
+	public void site(String path) {
+		LinkBrowser.browse(api.siteLink(path));
+	}
 
-			public void site(String path) {
-				LinkBrowser.browse(api.siteLink(path));
-			}
+	public void held() {
+		freshTrip = true;
+	}
 
-			public void held() {
-				freshTrip = true;
-			}
+	public void bank(String ids, String layout) {
+		plug(p -> p.bankFilter(ids, layout));
+	}
 
-			public void bank(String ids, String layout) {
-				plug(p -> p.bankFilter(ids, layout));
-			}
+	public void copy(String path) {
+		async(() -> api.getOrNull(api.uiRequest(api.rootUrl(path)).get(), JsonObject.class), v -> {
+			var text = v != null && v.has("text") ? v.get("text").getAsString() : null;
+			plug(p -> p.tell(msg(Clipboards.copy(text) ? "copied" : "copyFailed")));
+		});
+	}
 
-			public void copy(String path) {
-				async(() -> api.getOrNull(api.uiRequest(api.rootUrl(path)).get(), JsonObject.class), v -> {
-					var text = v != null && v.has("text") ? v.get("text").getAsString() : null;
-					plug(p -> p.tell(msg(Clipboards.copy(text) ? "copied" : "copyFailed")));
-				});
-			}
+	public void image(String path, int w, int h, boolean motion, Consumer<Icon> done) {
+		// A picture already in hand lands now, not a frame later: a redraw doesn't blink it out and back.
+		api.thumb(path, w, h, motion && GradientLabel.animate, img -> {
+			if (SwingUtilities.isEventDispatchThread()) done.accept(img);
+			else invokeLater(() -> done.accept(img));
+		});
+	}
 
-			public void image(String path, int w, int h, boolean motion, Consumer<Icon> done) {
-				// A picture already in hand lands now, not a frame later: a redraw doesn't blink it out and back.
-				api.thumb(path, w, h, motion && GradientLabel.animate, img -> {
-					if (SwingUtilities.isEventDispatchThread()) done.accept(img);
-					else invokeLater(() -> done.accept(img));
-				});
-			}
+	public void lookup(String rsn) {
+		showLookup(rsn);
+	}
 
-			public void lookup(String rsn) {
-				showLookup(rsn);
-			}
-
-			public void clan(String slug) {
-				toLookup();
-				setLookupMode("Clans");
-				lookupView.show("clan", singletonMap("slug", slug), "Loading the clan…");
-			}
-		};
+	public void clan(String slug) {
+		toLookup();
+		setLookupMode("Clans");
+		lookupView.show("clan", singletonMap("slug", slug), "Loading the clan…");
 	}
 
 	/**
@@ -696,7 +686,7 @@ public class AnvilSidebarPanel extends PluginPanel {
 		freshTrip = true;
 		// Not opened in the panel (tripAutoOpen off): asked all the same, for the overlay only.
 		if (!open) {
-			uiHost().load("trip", args, v -> {});
+			load("trip", args, v -> {});
 			return;
 		}
 		invokeLater(() -> {
