@@ -224,7 +224,7 @@ class ChatFlair {
 	}
 
 	static String tierLabel(Entry e) {
-		return e.patron() ? "Anvil Patron" : e.g != null && e.g.size() >= 2 ? "Anvil Champion" : "Anvil Supporter";
+		return "Anvil " + (e.patron() ? "Patron" : e.g != null && e.g.size() >= 2 ? "Champion" : "Supporter");
 	}
 
 	/**
