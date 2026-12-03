@@ -281,9 +281,7 @@ public class TileTracker {
 	/** The tiles pinned for this event, in pin order. */
 	synchronized List<Integer> pinned(int eventId) {
 		var out = new ArrayList<Integer>();
-		pins.values().forEach(w -> {
-			if (w.event == eventId) out.add(w.tileId);
-		});
+		for (var w : pins.values()) if (w.event == eventId) out.add(w.tileId);
 		return out;
 	}
 
