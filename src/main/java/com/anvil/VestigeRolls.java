@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static com.anvil.AnvilPlugin.msg;
 import lombok.*;
 import java.util.*;
 
@@ -77,20 +78,20 @@ class VestigeRolls {
 		var vestige = vestigeName == null || vestigeName.isEmpty() ? "vestige" : vestigeName;
 		if (isVestige) {
 			return new Result(new State(0, true), true, false,
-				vestige + "! The cycle resets — the next one is " + rollsPerVestige + " rolls away.");
+				msg("vestReset", vestige, rollsPerVestige));
 		}
 
 		int next = was.rolls + 1;
 		if (next >= rollsPerVestige) {
 			// We thought the vestige was due and it wasn't: the count was wrong, not the game.
 			return new Result(new State(1, false), false, false,
-				"Roll 1 of " + rollsPerVestige + " (estimated — the count was off, re-anchoring)");
+				msg("vestOff", rollsPerVestige));
 		}
 
 		var vestigeNext = next == rollsPerVestige - 1;
-		var line = "Roll " + next + " of " + rollsPerVestige
-			+ (vestigeNext ? " — the next unique is the " + vestige + "!" : "")
-			+ (was.exact ? "" : " (estimated)");
+		var line = msg("vestRoll", next, rollsPerVestige)
+			+ (vestigeNext ? msg("vestNext", vestige) : "")
+			+ (was.exact ? "" : msg("vestGuess"));
 		return new Result(new State(next, was.exact), false, vestigeNext, line);
 	}
 

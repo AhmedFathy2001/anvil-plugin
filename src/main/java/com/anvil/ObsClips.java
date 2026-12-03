@@ -32,7 +32,7 @@ import static com.anvil.UiView.obj;
 class ObsClips extends WebSocketListener {
 	/** What TripWarnOverlay shows while clips are on and OBS can't take one; null when fine. */
 	static volatile String warn;
-	static final String F = "Anvil clips", SR = "Anvil clips: install Source Record in OBS for per-client clips";
+	static final String F = "Anvil clips", SR = msg("obsSR");
 	static final Map<String, String> TYPES = Map.of("mp4", "video/mp4", "mkv", "video/x-matroska", "mov", "video/quicktime", "webm", "video/webm");
 	final OkHttpClient http;
 	/** (savedReplayPath, the site's token for it, or null). Called on the socket's thread. */
@@ -65,7 +65,7 @@ class ObsClips extends WebSocketListener {
 		// Per-window switched off: its "install Source Record" warning goes with it.
 		if (!perWin && SR.equals(warn)) warn = null;
 		if (!on) close();
-		else if (host == null || host.isBlank()) warn = "Anvil clips: set the OBS host in RuneLite (Anvil, Clips (OBS))";
+		else if (host == null || host.isBlank()) warn = msg("obsHost");
 		else if (ws == null && now() >= nextTry) try {
 			pw = password;
 			up = noSR = false;
@@ -94,7 +94,7 @@ class ObsClips extends WebSocketListener {
 
 	synchronized void failed(String why) {
 		ws = null;
-		warn = why != null ? why : "Anvil clips: OBS isn't reachable";
+		warn = why != null ? why : msg("obsDown");
 		nextTry = now() + 5_000;
 	}
 
@@ -186,7 +186,7 @@ class ObsClips extends WebSocketListener {
 				var a = obj(d, "authentication");
 				if (a != null && (pw == null || pw.isEmpty())) {
 					// OBS wants a password and none is set: say which, not "refused".
-					failed("Anvil clips: OBS has a password, put it in RuneLite (Anvil, Clips (OBS))");
+					failed(msg("obsPw"));
 					w.close(1000, null);
 					return;
 				}
@@ -232,10 +232,10 @@ class ObsClips extends WebSocketListener {
 			} else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
 				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.
 				var on = "true".equals(str(data, "outputActive"));
-				if (w == ws) warn = !on ? "Anvil clips: OBS replay buffer is off" : perWin && noSR ? SR : null;
+				if (w == ws) warn = !on ? msg("obsBufOff") : perWin && noSR ? SR : null;
 				if (!on && op == 7) ask(w, "StartReplayBuffer", "a");
 			} else if ("StartReplayBuffer".equals(type) && !ok(d)) {
-				if (w == ws) warn = "Anvil clips: turn on Replay Buffer in OBS (Settings, Output)";
+				if (w == ws) warn = msg("obsBufOn");
 			} else if ("ReplayBufferSaved".equals(type)) {
 				// OBS tells every client it has; only a save we asked for is ours.
 				if (!vend) got(str(data, "savedReplayPath"));
@@ -250,7 +250,7 @@ class ObsClips extends WebSocketListener {
 	public void onClosing(WebSocket w, int code, String reason) {
 		w.close(1000, null);
 		synchronized (this) {
-			if (w == ws) failed(code == 4009 ? "Anvil clips: OBS refused the password" : null);
+			if (w == ws) failed(code == 4009 ? msg("obsPwBad") : null);
 		}
 	}
 

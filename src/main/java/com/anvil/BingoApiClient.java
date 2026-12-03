@@ -491,7 +491,7 @@ public class BingoApiClient {
 	AccountActionResult postAccountAction(String action) {
 		var out = new AccountActionResult();
 		if (!isSignedIn() || currentRsn == null) {
-			out.error = "Sign in and log in to the account first.";
+			out.error = msg("acctLogIn");
 			return out;
 		}
 		try {
@@ -500,11 +500,11 @@ public class BingoApiClient {
 				var parsed = text.isEmpty() ? null : gson.fromJson(text, AccountActionResult.class);
 				var res = parsed != null ? parsed : out;
 				res.ok = r.isSuccessful();
-				if (!res.ok && res.error == null) res.error = "The site said " + r.code() + ".";
+				if (!res.ok && res.error == null) res.error = msg("acctSiteSaid", r.code());
 				return res;
 			});
 		} catch (IOException | JsonParseException e) {
-			out.error = "Couldn't reach Anvil: " + e.getMessage();
+			out.error = msg("acctNoReach", e.getMessage());
 			return out;
 		}
 	}

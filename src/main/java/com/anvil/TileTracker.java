@@ -1,6 +1,7 @@
 package com.anvil;
 
 import static com.anvil.TileTracker.Progress.*;
+import static com.anvil.AnvilPlugin.msg;
 import lombok.*;
 import java.awt.*;
 import java.util.*;
@@ -153,7 +154,7 @@ public class TileTracker {
 		if (isPinned(eventId, tileId)) unpin(tileId);
 		else {
 			if (pins.size() >= MAX_PINS) {
-				told.accept("You can pin 3 tiles. Unpin one first.");
+				told.accept(msg("pinMax"));
 				return;
 			}
 			// A done tile can't be pinned (the sidebar offers no button), so a pin that turns out done
@@ -182,7 +183,7 @@ public class TileTracker {
 		if (w == null) return;
 		var p = fetch(w);
 		if (letGo(w, p)) {
-			drop(w, p == LOCKED ? "not open for you" : p == GONE ? "tile removed" : "couldn't load");
+			drop(w, msg(p == LOCKED ? "pinLocked" : p == GONE ? "pinGone" : "pinFail"));
 		} else if (p != null && p != GONE) {
 			if (p.phase != null && p.phase.contains("ended")) clear(w.event);
 			else show(w.event, tileId, w, p);
@@ -219,7 +220,7 @@ public class TileTracker {
 		if (pins.get(w.tileId) != w) return;
 		unpin(w.tileId);
 		save();
-		told.accept("Stopped tracking " + (w.label != null ? w.label : "a tile") + " (" + why + ")");
+		told.accept(msg("pinStopped", w.label != null ? w.label : "a tile", why));
 	}
 
 	/**
@@ -462,7 +463,7 @@ public class TileTracker {
 			startsIn = null;
 			shownSecs = -1;
 			if (p == null || (p.teams == null && p.label == null)) {
-				lines.add(TitleComponent.builder().text("Anvil: loading tile…").color(GOLD).build());
+				lines.add(TitleComponent.builder().text(msg("pinLoading")).color(GOLD).build());
 				return;
 			}
 			lines.add(TitleComponent.builder().text(p.label).color(GOLD).build());

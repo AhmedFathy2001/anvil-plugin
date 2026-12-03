@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static com.anvil.AnvilPlugin.msg;
 import java.util.*;
 
 /**
@@ -20,8 +21,8 @@ class RaidGates {
 	 */
 	static String raidLevel(String activity, int minLevel, int level) {
 		if (minLevel <= 0 || !isToa(activity)) return null;
-		if (level <= 0) return "couldn't read the raid level";
-		return level >= minLevel ? null : "raid level " + level + ", tile requires " + minLevel;
+		if (level <= 0) return msg("raidLvlUnread");
+		return level >= minLevel ? null : msg("raidLvlLow", level, minLevel);
 	}
 
 	/**
@@ -30,14 +31,14 @@ class RaidGates {
 	 * means someone was never on screen, so the run can't be vouched for.
 	 */
 	static String wholePartyFromTeam(Collection<String> seen, Set<String> team, int partySize) {
-		if (team == null || team.isEmpty()) return "the team roster isn't loaded";
+		if (team == null || team.isEmpty()) return msg("raidNoRoster");
 		int named = 0;
 		for (var name : seen) {
 			var n = Rsn.normalize(name);
 			if (n.isEmpty()) continue;
-			if (!team.contains(n)) return name + " isn't on your team";
+			if (!team.contains(n)) return msg("raidNotTeam", name);
 			named++;
 		}
-		return partySize > named ? "only saw " + named + " of the party of " + partySize : null;
+		return partySize > named ? msg("raidSawFew", named, partySize) : null;
 	}
 }

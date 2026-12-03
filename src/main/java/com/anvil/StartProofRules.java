@@ -1,6 +1,7 @@
 package com.anvil;
 
 import static java.lang.Math.*;
+import static com.anvil.AnvilPlugin.msg;
 import lombok.*;
 import com.anvil.PluginConfigResponse.StartProof;
 
@@ -48,13 +49,13 @@ class StartProofRules {
 		if (proof.maxSessionMinutes > 0) {
 			// The plugin was switched on (or the client reconnected) mid-session, so we can't
 			// vouch for the logout that flushed the hiscores. One relog settles it.
-			if (sessionLoginAtMs == UNKNOWN_LOGIN) return AnvilPlugin.msg("relogFirst");
+			if (sessionLoginAtMs == UNKNOWN_LOGIN) return msg("relogFirst");
 			var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
-			if (minutes > proof.maxSessionMinutes) return AnvilPlugin.msg("relogTooLong", describeMinutes(minutes), proof.maxSessionMinutes);
+			if (minutes > proof.maxSessionMinutes) return msg("relogTooLong", describeMinutes(minutes), proof.maxSessionMinutes);
 		}
 
 		int away = distance(proof, x, y);
-		if (away >= 0 && away > proof.spot.radius) return AnvilPlugin.msg("goToStart", away, proof.location != null ? proof.location : "the start spot");
+		if (away >= 0 && away > proof.spot.radius) return msg("goToStart", away, proof.location != null ? proof.location : "the start spot");
 
 		return null;
 	}
@@ -91,20 +92,19 @@ class StartProofRules {
 	 */
 	static Check sessionCheck(StartProof proof, long sessionLoginAtMs, long nowMs) {
 		if (proof == null || proof.maxSessionMinutes <= 0) return null;
-		if (sessionLoginAtMs == UNKNOWN_LOGIN) return new Check(Check.State.BAD, "Log out and back in (then under " + proof.maxSessionMinutes + " min)");
+		if (sessionLoginAtMs == UNKNOWN_LOGIN) return new Check(Check.State.BAD, msg("chkRelog", proof.maxSessionMinutes));
 		var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
-		if (minutes > proof.maxSessionMinutes) return new Check(Check.State.BAD, "Session " + describeMinutes(minutes) + ": relog (under "
-			+ proof.maxSessionMinutes + " min)");
-		return new Check(Check.State.OK, "Fresh session: " + describeMinutes(minutes) + " of " + proof.maxSessionMinutes + " min");
+		if (minutes > proof.maxSessionMinutes) return new Check(Check.State.BAD, msg("chkOld", describeMinutes(minutes), proof.maxSessionMinutes));
+		return new Check(Check.State.OK, msg("chkFresh", describeMinutes(minutes), proof.maxSessionMinutes));
 	}
 
 	/** The position requirement as the card shows it, or null when the spot has no pin to measure from. */
 	static Check positionCheck(StartProof proof, Integer x, Integer y) {
 		if (proof == null || proof.spot == null) return null;
 		int away = distance(proof, x, y);
-		if (away < 0) return new Check(Check.State.UNKNOWN, "Position unknown until you're logged in");
-		if (away > proof.spot.radius) return new Check(Check.State.BAD, away + " squares away (within " + proof.spot.radius + ")");
-		return new Check(Check.State.OK, "At the spot");
+		if (away < 0) return new Check(Check.State.UNKNOWN, msg("chkPosUnknown"));
+		if (away > proof.spot.radius) return new Check(Check.State.BAD, msg("chkAway", away, proof.spot.radius));
+		return new Check(Check.State.OK, msg("chkAtSpot"));
 	}
 
 	/**
