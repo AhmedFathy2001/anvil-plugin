@@ -1634,8 +1634,6 @@ public class AnvilPlugin extends Plugin {
 		for (var task : loopTasks) cancel(task);
 		loopTasks.clear();
 		synchronized (this) {
-			feedLinger = cancel(feedLinger);
-			feedWatching = false;
 			feedHeldFlush = cancel(feedHeldFlush);
 		}
 		pendingRefresh = cancel(pendingRefresh);
@@ -7396,32 +7394,6 @@ public class AnvilPlugin extends Plugin {
 		if (canvas != null) canvas.requestFocusInWindow();
 	}
 
-	/** The Feed tab is on screen (or was, within the last minute): only then does a player with no board listen. */
-	volatile boolean feedWatching;
-	ScheduledFuture<?> feedLinger;
-
-	/**
-	 * The side panel's Feed tab came on screen, or went. A player on a board already listens, so this
-	 * only opens (or, a minute after the tab goes, closes) the socket of one who isn't.
-	 */
-	void feedOnScreen(boolean on) {
-		var ex = executor;
-		if (ex == null) return;
-		synchronized (this) {
-			cancel(feedLinger);
-			feedLinger = null;
-			if (on) {
-				feedWatching = true;
-				ex.execute(() -> safely("push", this::syncPush));
-			} else if (feedWatching) {
-				feedLinger = ex.schedule(() -> safely("push", () -> {
-					feedWatching = false;
-					syncPush();
-				}), 60, SECONDS);
-			}
-		}
-	}
-
 	void syncPush() {
 		var p = pushSocket;
 		var cfg = site;
@@ -7431,15 +7403,14 @@ public class AnvilPlugin extends Plugin {
 		// One socket carries everything, rows included — but the site only sends panel rows (Feed and
 		// chat lines) to a socket whose ticket ASKED for them (?rows=1), so a socket held for a board or
 		// the chat feed must ask too: without it, a board player's chat and Feed only filled in when
-		// something else redrew the panel. A player with neither a board nor the chat feed opens a
-		// socket just for the Feed, and only while it's on screen.
+		// something else redrew the panel. Every signed-in player listens, board or not: a socket is a
+		// ticket every 10 minutes, where no socket meant a config and rules poll every 30 seconds.
 		// The chat relay (either half on) listens too, on the world it is on: a hop or another character
 		// re-tickets, since the ticket names both (docs/PLUGIN_WIRE.md chat-relay).
 		int world = relayOn() && loggedIn()
 				&& (cfg != null ? cfg.serverSupports("chat-relay") : api.siteAdvertises("chat-relay")) ? client.getWorld() : 0;
-		var rows = eventId > 0 || feed || feedWatching || world > 0;
-		if (p != null) p.scope(rows && siteOn() && siteHas("push-ws")
-				? eventId + ":" + (cfg != null && cfg.team != null ? cfg.team.id : 0) + (feed ? ":f" : "") + (rows ? ":r" : "")
+		if (p != null) p.scope(siteOn() && siteHas("push-ws")
+				? eventId + ":" + (cfg != null && cfg.team != null ? cfg.team.id : 0) + (feed ? ":f" : "") + ":r"
 				// The seat too: the ticket's clan room is read when it's issued, and the clan can arrive after log in.
 				// The name too: the site grants the relay only to a request that names the character, and a
 				// ticket asked for in the second after log in (before it was stamped) had none, for good.
@@ -7490,6 +7461,9 @@ public class AnvilPlugin extends Plugin {
 				});
 				return;
 			case "hello":
+				// Changes made while it was down went unheard (and a re-ticket is how the site says this
+				// person's seat moved): the config once, unless it was just fetched (ETag: usually a 304).
+				if (now() - lastFetchAt > 30_000) submit(() -> safely("refreshConfig", this::refreshConfig));
 				relayHere.clear();
 				onClient(() -> {
 					pmModeSent = "";

@@ -89,7 +89,7 @@ class PushSocket extends WebSocketListener {
 		var relay = c != null && c.find() ? Integer.parseInt(c.group(1)) : 0;
 		var fc = s == null || s.indexOf('@') < 0 ? "" : s.substring(s.indexOf('@') + 1);
 		// rows always true: this plugin reads panel rows, and the site only sends them to one that says so
-		// (an older plugin would log each). ":r" only decides whether to connect with no board.
+		// (an older plugin would log each).
 		// A blocking HTTP call: on OkHttp's pool, not the one executor thread every push and flush shares
 		// (a hung site would stall all of it for the read timeout, on every retry).
 		try {
