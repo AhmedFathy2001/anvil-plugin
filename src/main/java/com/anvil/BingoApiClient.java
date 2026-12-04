@@ -342,7 +342,7 @@ public class BingoApiClient {
 	PushTicket fetchPushTicket(boolean feed, boolean rows, int relayWorld, String fc) {
 		// ?flair=1 always: this plugin applies Supporter-list deltas (ChatFlairSync). ?relay=1&world=: the
 		// chat relay is on, and the world is its public room (docs/PLUGIN_WIRE.md chat-relay).
-		var path = API + "push/ticket?flair=1" + (feed ? "&feed=1" : "") + (rows ? "&rows=1" : "")
+		var path = API + "push/ticket?flair=1&me=1" + (feed ? "&feed=1" : "") + (rows ? "&rows=1" : "")
 				// fc is "<friends chat owner>~<guest clan>", both standardised (AnvilPlugin.fcOwner).
 				+ (relayWorld > 0 ? "&relay=1&world=" + relayWorld + "&fc=" + fc.replaceAll("[^a-z0-9_~-]", "+").replace("~", "&guest=") : "");
 		var t = isConfigured() ? getOrNull(authedRequest(clanUrl(path)).get(), PushTicket.class) : null;

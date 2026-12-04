@@ -7411,6 +7411,8 @@ public class AnvilPlugin extends Plugin {
 				&& (cfg != null ? cfg.serverSupports("chat-relay") : api.siteAdvertises("chat-relay")) ? client.getWorld() : 0;
 		if (p != null) p.scope(siteOn() && siteHas("push-ws")
 				? eventId + ":" + (cfg != null && cfg.team != null ? cfg.team.id : 0) + (feed ? ":f" : "") + ":r"
+				// The clan: the ticket reads its clan room and home board when issued, so a new clan re-tickets.
+				+ (cfg != null && cfg.activeClan != null && cfg.activeClan.slug != null ? "~" + cfg.activeClan.slug : "")
 				// The seat too: the ticket's clan room is read when it's issued, and the clan can arrive after log in.
 				// The name too: the site grants the relay only to a request that names the character, and a
 				// ticket asked for in the second after log in (before it was stamped) had none, for good.
@@ -7459,6 +7461,11 @@ public class AnvilPlugin extends Plugin {
 					// friend while we're on Friends. Otherwise we stay offline to them, as the game keeps us.
 					if (inScene(asker) != null || inGroup(asker) || ("friends".equals(pmModeSent) && client.isFriended(asker, false))) relaySend("t", "ok", "n", asker);
 				});
+				return;
+			case "me":
+				// This person's clan, role, sign-up or character link moved (site: hub tellPeople). The config
+				// says what; a new board or team re-tickets through syncPush after it, like any fetch.
+				submit(() -> safely("refreshConfig", this::refreshConfig));
 				return;
 			case "hello":
 				// Changes made while it was down went unheard (and a re-ticket is how the site says this
