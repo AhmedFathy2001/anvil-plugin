@@ -137,7 +137,26 @@ public class ObsClipsTest
 		// Closing: theirs back.
 		obs.theirs = "D:/Videos";
 		obs.restore();
-		assertTrue(sent.get(sent.size() - 1).contains("\"parameterValue\":\"D:/Videos\""));
+		assertTrue(sent.get(sent.size() - 2).contains("\"parameterValue\":\"D:/Videos\""));
+		assertTrue("the buffer we started is stopped", sent.get(sent.size() - 1).contains("StopReplayBuffer"));
+		obs.close();
+	}
+
+	@Test
+	public void mainBufferSaysOnceWhenOurClientIsNotInTheLiveScene()
+	{
+		List<String> sent = new ArrayList<>(), said = new ArrayList<>();
+		ObsClips obs = identified(sent, new ArrayList<>(), false);
+		obs.say = said::add;
+		assertTrue(sent.get(sent.size() - 1).contains("GetSourceActive") && sent.get(sent.size() - 1).contains("\"requestId\":\"w\""));
+		obs.onMessage(obs.ws, res("GetSourceActive", "w", true, "{\"videoActive\":false}"));
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"CurrentProgramSceneChanged\",\"eventData\":{}}}");
+		obs.onMessage(obs.ws, res("GetSourceActive", "w", true, "{\"videoActive\":false}"));
+		assertEquals("said once, not on every look", 1, said.size());
+		obs.onMessage(obs.ws, res("GetSourceActive", "w", true, "{\"videoActive\":true}"));
+		obs.onMessage(obs.ws, res("GetSourceActive", "w", true, "{\"videoActive\":false}"));
+		assertEquals("and again after it was shown", 2, said.size());
+		assertNull("a look never saves", obs.batch);
 		obs.close();
 	}
 
