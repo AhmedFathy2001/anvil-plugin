@@ -279,6 +279,8 @@ class ObsClips extends WebSocketListener {
 			var op = m.get("op").getAsInt();
 			var type = str(d, op == 5 ? "eventType" : "requestType");
 			var data = obj(d, op == 5 ? "eventData" : "responseData");
+			// TEMP (drop before release): what OBS answers, to find why the buffer restart stalls.
+			if (op == 7 || "ReplayBufferStateChanged".equals(type)) log.info("anvil-obs op={} type={} id={} status={} data={} cycling={} started={}", op, type, str(d, "requestId"), obj(d, "requestStatus"), data, cycling, started);
 			if (op == 0) {
 				// Scenes (4), Outputs (64), SceneItems (128: shown or hidden), Vendors (512).
 				var id = obj("rpcVersion", 1, "eventSubscriptions", 4 | 64 | 128 | 512);
@@ -406,6 +408,7 @@ class ObsClips extends WebSocketListener {
 	/** An op-6 request: its type, its id, and its requestData as key/value pairs (none: no requestData). */
 	static void ask(WebSocket w, String type, String id, Object... data) {
 		var d = obj("requestType", type, "requestId", id);
+		log.info("anvil-obs ask type={} id={}", type, id); // TEMP (drop before release)
 		if (data.length > 0) d.add("requestData", obj(data));
 		send(w, 6, d);
 	}
