@@ -602,7 +602,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * character, so the card isn't rebuilt (and its open section reset) every few seconds.
 	 */
 	void renderYou(boolean refetch) {
-		var me = data.myRsn();
+		// At the login screen, the launcher's character: the site shows its card only if it's yours.
+		var me = data.myRsn() != null ? data.myRsn() : data.rsnHint();
 		if (me == null) {
 			youRsn = null;
 			youView.say(msg("youLogIn"));

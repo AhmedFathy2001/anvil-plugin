@@ -24,12 +24,12 @@ public class PushSocketTest
 		@Override public void cancel() { closed = true; }
 	}
 
-	/** Hands out a ticket (or none) and records every socket it opened. */
+	/** Opens a socket (or none) and records every one it opened. */
 	private static final class FakeApi extends BingoApiClient
 	{
 		final List<FakeSocket> opened = new CopyOnWriteArrayList<>();
-		volatile boolean ticketsAvailable = true;
-		volatile int ticketsAsked;
+		volatile boolean available = true;
+		volatile int asked;
 		volatile boolean lastFeed;
 		volatile int lastRelay;
 
@@ -38,23 +38,7 @@ public class PushSocketTest
 			super(new Gson(), new OkHttpClient());
 		}
 
-		@Override
-		PushTicket fetchPushTicket(boolean feed, boolean rows, int relay, String fc)
-		{
-			ticketsAsked++;
-			lastFeed = feed;
-			lastRelay = relay;
-			if (!ticketsAvailable)
-			{
-				return null;
-			}
-			PushTicket t = new PushTicket();
-			t.url = "wss://anvilosrs.com/api/plugin/push/ws";
-			t.ticket = "t" + ticketsAsked;
-			return t;
-		}
-
-		/** The ticket fetch runs inline, so a test sees its socket as soon as the executor settles. */
+		/** Inline, so a test sees what ran as soon as the executor settles. */
 		@Override
 		public ExecutorService interactiveExecutor()
 		{
@@ -72,23 +56,18 @@ public class PushSocketTest
 		@Override
 		WebSocket openPushDirect(boolean feed, int relay, String fc, WebSocketListener listener)
 		{
-			directOpened++;
+			asked++;
 			lastFeed = feed;
 			lastRelay = relay;
+			if (!available)
+			{
+				return null;
+			}
 			FakeSocket s = new FakeSocket();
 			opened.add(s);
 			return s;
 		}
 
-		volatile int directOpened;
-
-		@Override
-		WebSocket openPush(PushTicket ticket, WebSocketListener listener)
-		{
-			FakeSocket s = new FakeSocket();
-			opened.add(s);
-			return s;
-		}
 	}
 
 	private ScheduledExecutorService executor;
@@ -135,39 +114,21 @@ public class PushSocketTest
 	}
 
 	@Test
-	public void aTicketForAnOldScopeIsDropped() throws Exception
+	public void aScopeOpensItsSocketAndAnotherCharacterReopens() throws Exception
 	{
-		api.ticketsAvailable = false;
-		push.scope("5:2:c302#1@");
+		push.scope("5:2:f:r!Redman:c302#77/Redman@");
 		settle();
-		assertEquals(0, api.opened.size());
-		BingoApiClient.PushTicket t = new BingoApiClient.PushTicket();
-		t.url = "wss://anvilosrs.com/api/plugin/push/ws";
-		t.ticket = "old";
-		// Asked before a hop: the scope has moved on, so this ticket opens nothing.
-		push.withTicket("5:2:c301#1@", t);
-		assertEquals(0, api.opened.size());
-		push.withTicket("5:2:c302#1@", t);
-		assertEquals(1, api.opened.size());
-	}
-
-	@Test
-	public void aDirectScopeOpensWithNoTicketFetched() throws Exception
-	{
-		push.scope("5:2:f:r:d!Redman:c302#77/Redman@");
-		settle();
-		assertEquals(1, api.directOpened);
-		assertEquals("the push server fetches it, not the plugin", 0, api.ticketsAsked);
+		assertEquals(1, api.asked);
 		assertTrue(api.lastFeed);
 		assertEquals(302, api.lastRelay);
 		push.onMessage(api.opened.get(0), "{\"t\":\"hello\"}");
 		assertTrue(push.live());
 
 		// Another character on the same board: a new scope, so a new socket.
-		push.scope("5:2:f:r:d!Bluefin:c302#77/Bluefin@");
+		push.scope("5:2:f:r!Bluefin:c302#77/Bluefin@");
 		settle();
 		assertTrue(api.opened.get(0).closed);
-		assertEquals(2, api.directOpened);
+		assertEquals(2, api.asked);
 	}
 
 	@Test
@@ -210,7 +171,6 @@ public class PushSocketTest
 		assertFalse(push.live());
 		settle();
 		assertEquals(2, api.opened.size());
-		assertEquals(2, api.ticketsAsked);
 	}
 
 	@Test
@@ -242,13 +202,13 @@ public class PushSocketTest
 	}
 
 	@Test
-	public void noTicketBacksOffInsteadOfSpinning() throws Exception
+	public void aSocketThatWontOpenBacksOffInsteadOfSpinning() throws Exception
 	{
-		api.ticketsAvailable = false;
+		api.available = false;
 		push.scope("5:2");
 		settle();
 		settle();
-		assertEquals("one ask, then a wait of seconds", 1, api.ticketsAsked);
+		assertEquals("one try, then a wait of seconds", 1, api.asked);
 		assertTrue(api.opened.isEmpty());
 	}
 
@@ -267,5 +227,116 @@ public class PushSocketTest
 		push.onFailure(old, new java.io.IOException("late"), null);
 		settle();
 		assertEquals("a late failure of the old socket doesn't reconnect", 2, api.opened.size());
+	}
+
+	/** A direct socket that answers each request it is sent with {@code reply}, or says nothing. */
+	private static final class TunnelSocket implements WebSocket
+	{
+		final List<JsonObject> sent = new CopyOnWriteArrayList<>();
+		PushSocket owner;
+		java.util.function.Function<JsonObject, String> reply;
+
+		@Override public Request request()
+		{
+			return new Request.Builder().url("https://anvilosrs.com/api/plugin/push/ws").header("Authorization", "Bearer tok").build();
+		}
+		@Override public long queueSize() { return 0; }
+		@Override public boolean send(String text)
+		{
+			JsonObject q = new Gson().fromJson(text, JsonObject.class);
+			sent.add(q);
+			if (reply != null)
+			{
+				String r = reply.apply(q);
+				if (r != null) new Thread(() -> owner.onMessage(this, r)).start();
+			}
+			return true;
+		}
+		@Override public boolean send(ByteString bytes) { return true; }
+		@Override public boolean close(int code, String reason) { return true; }
+		@Override public void cancel() { }
+	}
+
+	private static PushSocket tunnelled(TunnelSocket ws, String scope)
+	{
+		PushSocket p = new PushSocket(null, null, new Gson(), m -> { });
+		ws.owner = p;
+		p.scope = scope;
+		p.socket = ws;
+		p.live = true;
+		return p;
+	}
+
+	@Test
+	public void askSendsTheRequestOverTheSocketAndBuildsTheAnswer() throws Exception
+	{
+		TunnelSocket ws = new TunnelSocket();
+		ws.reply = q -> "{\"t\":\"r\",\"i\":" + q.get("i").getAsInt() + ",\"s\":201,\"h\":{\"etag\":\"\\\"e\\\"\",\"content-type\":\"application/json\"},\"b\":\"{\\\"ok\\\":1}\"}";
+		PushSocket p = tunnelled(ws, "5:1:r:t!Zezima");
+		Request r = new Request.Builder().url("https://anvilosrs.com/c/x/api/plugin/facts?y=1")
+			.header("Authorization", "Bearer tok").header("X-RSN", "Zezima")
+			.post(RequestBody.create(MediaType.parse("application/json"), "{\"kills\":3}")).build();
+		Response res = p.ask(r, 2_000);
+		assertNotNull(res);
+		assertEquals(201, res.code());
+		assertEquals("\"e\"", res.header("ETag"));
+		assertEquals("{\"ok\":1}", res.body().string());
+		JsonObject q = ws.sent.get(0);
+		assertEquals("POST", q.get("m").getAsString());
+		assertEquals("/c/x/api/plugin/facts?y=1", q.get("p").getAsString());
+		assertEquals("{\"kills\":3}", q.get("b").getAsString());
+		assertEquals(1, q.get("a").getAsInt());
+		assertEquals("Zezima", q.getAsJsonObject("h").get("X-RSN").getAsString());
+		assertFalse("the token never rides the message", q.getAsJsonObject("h").has("Authorization"));
+	}
+
+	@Test
+	public void askLeavesToHttpWhatItCannotOrMustNotCarry() throws Exception
+	{
+		TunnelSocket ws = new TunnelSocket();
+		ws.reply = q -> "{\"t\":\"r\",\"i\":" + q.get("i").getAsInt() + ",\"s\":0}";
+		Request get = new Request.Builder().url("https://anvilosrs.com/api/plugin/config").header("Authorization", "Bearer tok").build();
+		assertNull("no :t in the scope", tunnelled(ws, "5:1:r!Zezima").ask(get, 1_000));
+		PushSocket p = tunnelled(ws, "5:1:r:t!Zezima");
+		assertNull("the server said not made", p.ask(get, 1_000));
+		assertNull("another token", p.ask(get.newBuilder().header("Authorization", "Bearer other").build(), 1_000));
+		assertNull("another host", p.ask(get.newBuilder().url("https://example.com/api/plugin/config").build(), 1_000));
+		Request file = get.newBuilder().post(RequestBody.create(MediaType.parse("image/png"), new byte[] {1})).build();
+		assertNull("a file", p.ask(file, 1_000));
+		assertEquals("only the two the server answered s:0 were sent", 1, ws.sent.size());
+	}
+
+	@Test
+	public void aRequestSentOnASocketThatDropsFailsInsteadOfGoingAgain() throws Exception
+	{
+		TunnelSocket ws = new TunnelSocket();
+		PushSocket p = tunnelled(ws, "5:1:r:t!Zezima");
+		Request post = new Request.Builder().url("https://anvilosrs.com/api/plugin/facts").header("Authorization", "Bearer tok")
+			.post(RequestBody.create(MediaType.parse("application/json"), "{}")).build();
+		new Thread(() -> {
+			while (p.asks.isEmpty()) Thread.yield();
+			p.lost();
+		}).start();
+		try
+		{
+			p.ask(post, 5_000);
+			fail("a sent request must not fall back");
+		}
+		catch (java.io.IOException expected)
+		{
+		}
+	}
+
+	@Test
+	public void aReadOnASocketThatDropsGoesOverHttpInstead() throws Exception
+	{
+		TunnelSocket ws = new TunnelSocket();
+		PushSocket p = tunnelled(ws, "5:1:r:t!Zezima");
+		Request get = new Request.Builder().url("https://anvilosrs.com/api/plugin/config").header("Authorization", "Bearer tok").build();
+		new Thread(() -> {
+			while (p.asks.isEmpty()) Thread.yield();
+			p.lost();
+		}).start();
+		assertNull("a read is asked again over HTTP", p.ask(get, 5_000));
 	}
 }

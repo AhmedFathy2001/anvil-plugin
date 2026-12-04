@@ -74,6 +74,8 @@ public class BingoApiClient {
 	// path stays quiet, and an interceptor refuses anything that slips past a gate. The one exception
 	// is the account action itself (tagged ACCOUNT_ACTION), which is how the choice reaches the site.
 	@Setter @Getter volatile boolean accountPaused;
+	/** The live socket, when the site carries requests over it ({@link PushSocket#ask}); else HTTP. */
+	volatile PushSocket tunnel;
 
 	/** Request tag that lets an account action through while {@link #accountPaused} is set. */
 	static class AccountAction {
@@ -89,6 +91,11 @@ public class BingoApiClient {
 			var r = chain.request();
 			if (accountPaused && r.header("Authorization") != null && r.tag(AccountAction.class) == null) throw new IOException(msg("pausedIo"));
 			return chain.proceed(r);
+		}).addInterceptor(chain -> {
+			var t = tunnel;
+			var r = chain.request();
+			var res = t == null || r.header("Upgrade") != null ? null : t.ask(r, chain.readTimeoutMillis());
+			return res != null ? res : chain.proceed(r);
 		}).connectTimeout(10, SECONDS)
 			.readTimeout(90, SECONDS).writeTimeout(30, SECONDS).build();
 		// Its own pool: a reconnect never rides a pooled connection that died quietly, and a handshake that
@@ -329,33 +336,16 @@ public class BingoApiClient {
 		return isConfigured() ? getOrNull(authedRequest(configUrl(API + "brief")).get(), Brief.class) : null;
 	}
 
-	/** GET /api/plugin/push/ticket: a pass onto the live push socket ({@link PushSocket}). */
-	static class PushTicket {
-		String url, ticket;
-	}
-
-	/**
-	 * {@code feed}: also hear chat-feed lines, so there is something to listen to even with no board.
-	 * Null when signed out, refused, or there's no board to listen to (204) — and when the socket it
-	 * names isn't on the site this plugin already talks to, which it never dials anywhere else.
-	 */
-	PushTicket fetchPushTicket(boolean feed, boolean rows, int relayWorld, String fc) {
-		var t = isConfigured() ? getOrNull(authedRequest(clanUrl(ticketPath(feed, rows, relayWorld, fc))).get(), PushTicket.class) : null;
-		var socket = t == null || t.url == null ? null : HttpUrl.parse(t.url.replaceFirst("^ws", "http"));
-		var site = HttpUrl.parse(getApiUrl());
-		return socket != null && site != null && socket.host().equals(site.host()) ? t : null;
-	}
-
 	/** GET /api/plugin/chat-chans: where the chatbox event chat input may post ({one, chans}). Null on failure. */
 	JsonObject chatChans() {
 		return getOrNull(authedRequest(clanUrl(API + "chat-chans")).get(), JsonObject.class);
 	}
 
 
-	String ticketPath(boolean feed, boolean rows, int relayWorld, String fc) {
+	String ticketPath(boolean feed, int relayWorld, String fc) {
 		// ?flair=1 always: this plugin applies Supporter-list deltas (ChatFlairSync). ?relay=1&world=: the
 		// chat relay is on, and the world is its public room (docs/PLUGIN_WIRE.md chat-relay).
-		return API + "push/ticket?flair=1&me=1" + (feed ? "&feed=1" : "") + (rows ? "&rows=1" : "")
+		return API + "push/ticket?flair=1&me=1&rows=1" + (feed ? "&feed=1" : "")
 				// fc is "<friends chat owner>~<guest clan>", both standardised (AnvilPlugin.fcOwner).
 				+ (relayWorld > 0 ? "&relay=1&world=" + relayWorld + "&fc=" + fc.replaceAll("[^a-z0-9_~-]", "+").replace("~", "&guest=") : "");
 	}
@@ -366,15 +356,11 @@ public class BingoApiClient {
 	 * place. Null when not signed in.
 	 */
 	WebSocket openPushDirect(boolean feed, int relayWorld, String fc, WebSocketListener listener) {
-		var ask = HttpUrl.parse(clanUrl(ticketPath(feed, true, relayWorld, fc)));
+		var ask = HttpUrl.parse(clanUrl(ticketPath(feed, relayWorld, fc)));
 		if (!isConfigured() || ask == null) return null;
 		var path = ask.encodedPath() + (ask.encodedQuery() == null ? "" : "?" + ask.encodedQuery());
 		var url = ask.newBuilder().encodedPath("/api/plugin/push/ws").query(null).build();
 		return pushClient.newWebSocket(authedRequest(url.toString()).header("X-Anvil-Ticket-Path", path).build(), listener);
-	}
-
-	WebSocket openPush(PushTicket ticket, WebSocketListener listener) {
-		return pushClient.newWebSocket(plainRequest(ticket.url).header("Authorization", "Bearer " + ticket.ticket).build(), listener);
 	}
 
 	/** Poll the device sign-in. Null on transport failure (caller treats as a pending tick). */
