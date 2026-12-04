@@ -70,6 +70,19 @@ public class PushSocketTest
 		}
 
 		@Override
+		WebSocket openPushDirect(boolean feed, int relay, String fc, WebSocketListener listener)
+		{
+			directOpened++;
+			lastFeed = feed;
+			lastRelay = relay;
+			FakeSocket s = new FakeSocket();
+			opened.add(s);
+			return s;
+		}
+
+		volatile int directOpened;
+
+		@Override
 		WebSocket openPush(PushTicket ticket, WebSocketListener listener)
 		{
 			FakeSocket s = new FakeSocket();
@@ -136,6 +149,25 @@ public class PushSocketTest
 		assertEquals(0, api.opened.size());
 		push.withTicket("5:2:c302#1@", t);
 		assertEquals(1, api.opened.size());
+	}
+
+	@Test
+	public void aDirectScopeOpensWithNoTicketFetched() throws Exception
+	{
+		push.scope("5:2:f:r:d!Redman:c302#77/Redman@");
+		settle();
+		assertEquals(1, api.directOpened);
+		assertEquals("the push server fetches it, not the plugin", 0, api.ticketsAsked);
+		assertTrue(api.lastFeed);
+		assertEquals(302, api.lastRelay);
+		push.onMessage(api.opened.get(0), "{\"t\":\"hello\"}");
+		assertTrue(push.live());
+
+		// Another character on the same board: a new scope, so a new socket.
+		push.scope("5:2:f:r:d!Bluefin:c302#77/Bluefin@");
+		settle();
+		assertTrue(api.opened.get(0).closed);
+		assertEquals(2, api.directOpened);
 	}
 
 	@Test
