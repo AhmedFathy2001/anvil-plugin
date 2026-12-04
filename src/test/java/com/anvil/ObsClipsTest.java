@@ -156,6 +156,9 @@ public class ObsClipsTest
 		obs.onMessage(obs.ws, res("GetSourceActive", "w", true, "{\"videoActive\":true}"));
 		obs.onMessage(obs.ws, res("GetSourceActive", "w", true, "{\"videoActive\":false}"));
 		assertEquals("and again after it was shown", 2, said.size());
+		int n = sent.size();
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"SceneItemEnableStateChanged\",\"eventData\":{}}}");
+		assertTrue("hiding or showing a source looks again", sent.size() == n + 1 && sent.get(n).contains("GetSourceActive"));
 		assertNull("a look never saves", obs.batch);
 		obs.close();
 	}
