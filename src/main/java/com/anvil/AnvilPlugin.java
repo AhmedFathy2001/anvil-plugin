@@ -1357,7 +1357,8 @@ public class AnvilPlugin extends Plugin {
 		loopTasks.add(executor.scheduleWithFixedDelay(() -> safely("obs", () -> obs.tick(me() != null && me().clips, me() != null && me().clipsPerWindow, curRsn(), config.obsHost(), config.obsPort(), config.obsPassword())), 5, 5, SECONDS));
 		loopTasks.add(executor.scheduleAtFixedRate(() -> {
 			// With the live push up, the site says when something moved; these are only its backstop.
-			if (!pushLive() || now() - lastFetchAt >= PUSH_FALLBACK_MS) {
+			// Logged out (login refreshes at once) or the site not answering: every 2 minutes, not every tick.
+			if (now() - lastFetchAt >= (pushLive() ? PUSH_FALLBACK_MS : siteUnreachable || !loggedIn() ? 120_000L : 0)) {
 				safely("refreshConfig", this::refreshConfig);
 				safely("tileTracker", tileTracker::poll);
 			}
