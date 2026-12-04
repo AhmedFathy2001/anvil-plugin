@@ -88,6 +88,19 @@ class PushSocket extends WebSocketListener {
 		var c = s == null ? null : java.util.regex.Pattern.compile(":c(\\d+)").matcher(s);
 		var relay = c != null && c.find() ? Integer.parseInt(c.group(1)) : 0;
 		var fc = s == null || s.indexOf('@') < 0 ? "" : s.substring(s.indexOf('@') + 1);
+		// ":d": the push server fetches (and renews) the ticket itself, so there is nothing to ask first.
+		if (s != null && s.contains(":d")) {
+			synchronized (this) {
+				if (!s.equals(scope) || socket != null) return;
+				try {
+					socket = api.openPushDirect(feed, relay, fc, this);
+				} catch (RuntimeException e) {
+					socket = null;
+				}
+				if (socket == null) retryIn(backoff());
+			}
+			return;
+		}
 		// rows always true: this plugin reads panel rows, and the site only sends them to one that says so
 		// (an older plugin would log each).
 		// A blocking HTTP call: on OkHttp's pool, not the one executor thread every push and flush shares

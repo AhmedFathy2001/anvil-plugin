@@ -340,12 +340,7 @@ public class BingoApiClient {
 	 * names isn't on the site this plugin already talks to, which it never dials anywhere else.
 	 */
 	PushTicket fetchPushTicket(boolean feed, boolean rows, int relayWorld, String fc) {
-		// ?flair=1 always: this plugin applies Supporter-list deltas (ChatFlairSync). ?relay=1&world=: the
-		// chat relay is on, and the world is its public room (docs/PLUGIN_WIRE.md chat-relay).
-		var path = API + "push/ticket?flair=1&me=1" + (feed ? "&feed=1" : "") + (rows ? "&rows=1" : "")
-				// fc is "<friends chat owner>~<guest clan>", both standardised (AnvilPlugin.fcOwner).
-				+ (relayWorld > 0 ? "&relay=1&world=" + relayWorld + "&fc=" + fc.replaceAll("[^a-z0-9_~-]", "+").replace("~", "&guest=") : "");
-		var t = isConfigured() ? getOrNull(authedRequest(clanUrl(path)).get(), PushTicket.class) : null;
+		var t = isConfigured() ? getOrNull(authedRequest(clanUrl(ticketPath(feed, rows, relayWorld, fc))).get(), PushTicket.class) : null;
 		var socket = t == null || t.url == null ? null : HttpUrl.parse(t.url.replaceFirst("^ws", "http"));
 		var site = HttpUrl.parse(getApiUrl());
 		return socket != null && site != null && socket.host().equals(site.host()) ? t : null;
@@ -356,6 +351,27 @@ public class BingoApiClient {
 		return getOrNull(authedRequest(clanUrl(API + "chat-chans")).get(), JsonObject.class);
 	}
 
+
+	String ticketPath(boolean feed, boolean rows, int relayWorld, String fc) {
+		// ?flair=1 always: this plugin applies Supporter-list deltas (ChatFlairSync). ?relay=1&world=: the
+		// chat relay is on, and the world is its public room (docs/PLUGIN_WIRE.md chat-relay).
+		return API + "push/ticket?flair=1&me=1" + (feed ? "&feed=1" : "") + (rows ? "&rows=1" : "")
+				// fc is "<friends chat owner>~<guest clan>", both standardised (AnvilPlugin.fcOwner).
+				+ (relayWorld > 0 ? "&relay=1&world=" + relayWorld + "&fc=" + fc.replaceAll("[^a-z0-9_~-]", "+").replace("~", "&guest=") : "");
+	}
+
+	/**
+	 * The socket with no ticket fetched first ('push-direct'): it carries this client's own headers and
+	 * the ticket route it would have asked, and the push server asks it on the box, then renews it in
+	 * place. Null when not signed in.
+	 */
+	WebSocket openPushDirect(boolean feed, int relayWorld, String fc, WebSocketListener listener) {
+		var ask = HttpUrl.parse(clanUrl(ticketPath(feed, true, relayWorld, fc)));
+		if (!isConfigured() || ask == null) return null;
+		var path = ask.encodedPath() + (ask.encodedQuery() == null ? "" : "?" + ask.encodedQuery());
+		var url = ask.newBuilder().encodedPath("/api/plugin/push/ws").query(null).build();
+		return pushClient.newWebSocket(authedRequest(url.toString()).header("X-Anvil-Ticket-Path", path).build(), listener);
+	}
 
 	WebSocket openPush(PushTicket ticket, WebSocketListener listener) {
 		return pushClient.newWebSocket(plainRequest(ticket.url).header("Authorization", "Bearer " + ticket.ticket).build(), listener);
