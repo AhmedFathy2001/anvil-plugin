@@ -63,7 +63,9 @@ class ObsClips extends WebSocketListener {
 	volatile Consumer<String> keep = s -> {};
 	volatile Runnable offer = () -> {};
 	String[] key;
-	boolean cycling;
+	/** A folder change is restarting the buffer: {@code waiting} for the answer to our start, {@code tries} so far. */
+	boolean cycling, waiting;
+	int tries;
 	/** Buffers we started (OBS's main one, our Source Record filter's): stopped again when RuneLite closes. */
 	boolean started, srStarted;
 	/** Main buffer: was this client in OBS's live scene at the last look (null: not looked yet)? Said once when it isn't. */
@@ -133,7 +135,17 @@ class ObsClips extends WebSocketListener {
 		if (key == null || to == null) return;
 		ask(w, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", to);
 		cycling = true;
+		tries = 0;
 		ask(w, "StopReplayBuffer", "a");
+	}
+
+	/** A restart's start: one at a time, at most 6 (OBS refuses a start that comes just after "stopped"; the 5s look tries again). */
+	void restart(WebSocket w) {
+		if (waiting || tries >= 6) return;
+		waiting = true;
+		tries++;
+		ask(w, "StartReplayBuffer", "z");
+		started = true;
 	}
 
 	/**
@@ -345,11 +357,17 @@ class ObsClips extends WebSocketListener {
 				// Stopped to take a new folder: started again once OBS says STOPPED (a start while it's stopping is refused).
 				// On connect ("a"), or while cycling: its "stopped" event, or our 5s look ("c") when the event doesn't come.
 				var stopped = op == 7 ? !on : "OBS_WEBSOCKET_OUTPUT_STOPPED".equals(str(data, "outputState"));
-				if (stopped && (op == 7 && "a".equals(str(d, "requestId")) || cycling)) {
-					cycling = false;
+				if (cycling && on && op == 7) cycling = false;
+				else if (cycling && stopped) restart(w);
+				else if (stopped && op == 7 && "a".equals(str(d, "requestId"))) {
 					ask(w, "StartReplayBuffer", "a");
 					started = true;
 				}
+			} else if ("StartReplayBuffer".equals(type) && "z".equals(str(d, "requestId"))) {
+				// Our restart: done, or refused (too soon) and tried again on the next look, 6 times at most.
+				waiting = false;
+				if (ok(d) || tries >= 6) cycling = false;
+				if (!ok(d) && tries >= 6 && w == ws) warn = msg("obsBufOn");
 			} else if ("StartReplayBuffer".equals(type) && !ok(d)) {
 				if (w == ws) warn = msg("obsBufOn");
 			} else if ("GetProfileParameter".equals(type) && ok(d)) {
@@ -371,9 +389,7 @@ class ObsClips extends WebSocketListener {
 				}
 			} else if ("StopReplayBuffer".equals(type) && cycling && !ok(d)) {
 				// It wasn't running: start it, on the new folder.
-				cycling = false;
-				ask(w, "StartReplayBuffer", "a");
-				started = true;
+				restart(w);
 			} else if ("ReplayBufferSaved".equals(type)) {
 				// OBS tells every client it has; only a save we asked for is ours, and only from our folder.
 				var p = str(data, "savedReplayPath");

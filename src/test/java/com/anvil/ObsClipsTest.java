@@ -140,6 +140,7 @@ public class ObsClipsTest
 		assertEquals("not while it's still stopping", m, sent.size());
 		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_STOPPED\"}}}");
 		assertTrue(sent.get(sent.size() - 1).contains("StartReplayBuffer"));
+		obs.onMessage(obs.ws, res("StartReplayBuffer", "z", true, "{}"));
 		// Closing: theirs back.
 		obs.theirs = "D:/Videos";
 		obs.restore();
@@ -182,7 +183,7 @@ public class ObsClipsTest
 	}
 
 	@Test
-	public void aFolderChangeRestartsTheBufferEvenWithoutTheStoppedEvent()
+	public void aFolderChangeRestartsTheBufferEvenWithoutTheStoppedEventAndRetriesARefusedStart()
 	{
 		List<String> sent = new ArrayList<>();
 		ObsClips obs = new ObsClips(null, (p, t) -> {});
@@ -196,12 +197,22 @@ public class ObsClipsTest
 		assertTrue("looks again while cycling", sent.get(sent.size() - 1).contains("\"requestId\":\"c\""));
 		obs.onMessage(obs.ws, res("GetReplayBufferStatus", "c", true, "{\"outputActive\":false}"));
 		assertTrue(sent.get(sent.size() - 1).contains("StartReplayBuffer"));
+		// The stopped event lands while our start is out: no second start.
 		int n = sent.size();
 		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_STOPPED\"}}}");
+		assertEquals(n, sent.size());
+		// Refused (too soon): the next look tries again.
+		obs.onMessage(obs.ws, res("StartReplayBuffer", "z", false, "{}"));
 		obs.tick(true, false, "Bob", "localhost", 4455, "");
-		assertEquals("started once, no more looks", n, sent.size());
+		obs.onMessage(obs.ws, res("GetReplayBufferStatus", "c", true, "{\"outputActive\":false}"));
+		assertTrue("tried again", sent.get(sent.size() - 1).contains("StartReplayBuffer"));
+		obs.onMessage(obs.ws, res("StartReplayBuffer", "z", true, "{}"));
+		n = sent.size();
+		obs.tick(true, false, "Bob", "localhost", 4455, "");
+		assertEquals("running: no more looks", n, sent.size());
 		obs.close();
 	}
+
 
 	static ObsClips identified(List<String> sent, List<String> got, boolean perWin)
 	{
