@@ -62,6 +62,7 @@ public class ObsClipsTest
 				return m.getReturnType() == boolean.class ? true : null;
 			});
 		ObsClips obs = new ObsClips(null, (path, token) -> got.add(path + "|" + token));
+		obs.dir = "/c"; obs.root = Filepath.Unchecked.getRooted(java.nio.file.Paths.get("/c"));
 		obs.ws = ws;
 		obs.save("a");
 		obs.save(null);
@@ -102,6 +103,44 @@ public class ObsClipsTest
 	}
 
 	/** Connected and identified, the inputs listed: "Game" captures Bob2's client, "RL" ours (Bob). */
+	@Test
+	public void mainBufferAsksOnceThenRecordsIntoOurFolderAndKeepsTheirs()
+	{
+		List<String> sent = new ArrayList<>(), kept = new ArrayList<>();
+		int[] asked = {0};
+		ObsClips obs = new ObsClips(null, (p, t) -> {});
+		obs.ws = fake(sent);
+		obs.dir = "C:\\rl\\anvil\\clips";
+		obs.offer = () -> asked[0]++;
+		obs.keep = kept::add;
+		obs.tick(true, false, "Bob", "localhost", 4455, "");
+		obs.onMessage(obs.ws, "{\"op\":2,\"d\":{}}");
+		assertTrue(sent.get(sent.size() - 1).contains("\"parameterName\":\"Mode\""));
+		obs.onMessage(obs.ws, res("GetProfileParameter", "m", true, "{\"parameterValue\":\"Advanced\"}"));
+		assertTrue(sent.get(sent.size() - 1).contains("\"parameterName\":\"RecFilePath\""));
+		// Already ours (OBS's slashes): nothing asked, nothing kept.
+		obs.onMessage(obs.ws, res("GetProfileParameter", "p", true, "{\"parameterValue\":\"C:/rl/anvil/clips/\"}"));
+		assertEquals(0, asked[0]);
+		// Elsewhere, not yet allowed: asked, OBS left alone.
+		int n = sent.size();
+		obs.onMessage(obs.ws, res("GetProfileParameter", "p", true, "{\"parameterValue\":\"D:/Videos\"}"));
+		assertEquals(1, asked[0]);
+		assertEquals(n, sent.size());
+		// Allowed: theirs kept, ours set, the buffer cycled so OBS takes it.
+		obs.handle = true;
+		obs.onMessage(obs.ws, res("GetProfileParameter", "p", true, "{\"parameterValue\":\"D:/Videos\"}"));
+		assertEquals(List.of("D:/Videos"), kept);
+		assertTrue(sent.get(n).contains("SetProfileParameter") && sent.get(n).contains("clips"));
+		assertTrue(sent.get(n + 1).contains("StopReplayBuffer"));
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false}}}");
+		assertTrue(sent.get(sent.size() - 1).contains("StartReplayBuffer"));
+		// Closing: theirs back.
+		obs.theirs = "D:/Videos";
+		obs.restore();
+		assertTrue(sent.get(sent.size() - 1).contains("\"parameterValue\":\"D:/Videos\""));
+		obs.close();
+	}
+
 	static ObsClips identified(List<String> sent, List<String> got, boolean perWin)
 	{
 		ObsClips obs = new ObsClips(null, (path, token) -> got.add(path + "|" + token));
@@ -156,6 +195,7 @@ public class ObsClipsTest
 	{
 		List<String> sent = new ArrayList<>(), got = new ArrayList<>();
 		ObsClips obs = identified(sent, got, false);
+		obs.dir = "/c"; obs.root = Filepath.Unchecked.getRooted(java.nio.file.Paths.get("/c"));
 		int n = sent.size();
 		obs.save("t");
 		String q = sent.get(n);
@@ -166,8 +206,8 @@ public class ObsClipsTest
 		obs.save("u");
 		obs.onMessage(obs.ws, res("GetSourceActive", "a", true, "{\"videoActive\":true,\"videoShowing\":true}"));
 		assertTrue(sent.get(sent.size() - 1).contains("SaveReplayBuffer"));
-		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferSaved\",\"eventData\":{\"savedReplayPath\":\"/main.mp4\"}}}");
-		assertEquals(List.of("/main.mp4|u"), got);
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferSaved\",\"eventData\":{\"savedReplayPath\":\"/c/main.mp4\"}}}");
+		assertEquals(List.of("/c/main.mp4|u"), got);
 		// Another character logs in: find our input again.
 		obs.tick(true, false, "Carl", "localhost", 4455, "");
 		assertNull(obs.src);
@@ -226,6 +266,9 @@ public class ObsClipsTest
 		assertFalse(obs.ours("/home/x/.runelite/anvil/clips/../../x.mp4"));
 		assertFalse(obs.ours("/home/x/.runelite/anvil/clipsX/a.mp4"));
 		assertFalse(obs.ours(null));
+		obs.dir = "C:\\Users\\x\\.runelite\\anvil\\clips";
+		assertTrue("OBS's forward slashes, another case", obs.ours("c:/users/x/.runelite/anvil/clips/Bob/a.mp4"));
+		assertFalse(obs.ours("C:/Users/x/.runelite/anvil/clips/../x.mp4"));
 	}
 
 	@Test

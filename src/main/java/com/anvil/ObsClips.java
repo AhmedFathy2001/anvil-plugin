@@ -52,6 +52,18 @@ class ObsClips extends WebSocketListener {
 	volatile String dir;
 	/** The same folder through RuneLite's file API: a clip is only ever read through it. */
 	volatile Filepath root;
+	/**
+	 * Main buffer: OBS saves where its profile says, and a clip is only read from our folder. The player
+	 * let Anvil handle it ({@code handle}): while RuneLite runs OBS records into our folder, and their own
+	 * ({@code theirs}, kept by {@code keep}) comes back on close. Not yet asked: {@code offer} runs.
+	 * OBS reads the folder when the buffer starts, so a repoint cycles it.
+	 */
+	volatile boolean handle;
+	volatile String theirs;
+	volatile Consumer<String> keep = s -> {};
+	volatile Runnable offer = () -> {};
+	String[] key;
+	boolean cycling;
 	/** Makes the character's folder inside it (the plugin's file API). */
 	volatile Consumer<String> mk;
 	/** A chat line for the player (why a clip didn't happen). */
@@ -84,6 +96,28 @@ class ObsClips extends WebSocketListener {
 		src = null;
 		other = false;
 		if (name != null) ask(w, "GetInputList", "a");
+	}
+
+	static String norm(String p) {
+		return p.replace('\\', '/').replaceAll("/+$", "");
+	}
+
+	/** Which folder OBS records into (its output mode first: the key differs); a main-buffer clip needs ours. */
+	synchronized void folder(WebSocket w) {
+		if (w != null && dir != null && (!perWin || noSR)) ask(w, "GetProfileParameter", "m", "parameterCategory", "Output", "parameterName", "Mode");
+	}
+
+	/** OBS records into {@code to} from the next buffer start: the running one is cycled. */
+	void point(WebSocket w, String to) {
+		if (key == null || to == null) return;
+		ask(w, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", to);
+		cycling = true;
+		ask(w, "StopReplayBuffer", "a");
+	}
+
+	/** Closing: the player's own folder back in OBS, from its next buffer start (the socket closes before a cycle could finish). */
+	synchronized void restore() {
+		if (ws != null && up && handle && theirs != null && key != null) ask(ws, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", theirs);
 	}
 
 	synchronized void close() {
@@ -153,10 +187,13 @@ class ObsClips extends WebSocketListener {
 
 	/** OBS's path for a file in our clips folder, as RuneLite's file API sees it; null for anywhere else (no way out through ..). */
 	Filepath under(String p) {
-		var d = dir;
+		var d = dir == null ? null : norm(dir);
 		var r = root;
-		if (d == null || r == null || p == null || p.length() <= d.length() + 1 || !p.startsWith(d) || "/\\".indexOf(p.charAt(d.length())) < 0) return null;
-		var segs = p.substring(d.length() + 1).split("[/\\\\]+");
+		if (d == null || r == null || p == null) return null;
+		p = norm(p);
+		// OBS may write C:/… where RuneLite says C:\…, and Windows paths ignore case.
+		if (p.length() <= d.length() + 1 || !p.regionMatches(true, 0, d, 0, d.length()) || p.charAt(d.length()) != '/') return null;
+		var segs = p.substring(d.length() + 1).split("/+");
 		for (var g : segs) if (g.isEmpty() || g.equals(".") || g.equals("..")) return null;
 		try {
 			return r.join(segs[0], Arrays.copyOfRange(segs, 1, segs.length));
@@ -208,6 +245,7 @@ class ObsClips extends WebSocketListener {
 				up = true;
 				find(w);
 				ask(w, "GetReplayBufferStatus", "a");
+				folder(w);
 			} else if ("GetInputList".equals(type)) {
 				var all = data.getAsJsonArray("inputs");
 				left = all.size();
@@ -225,6 +263,7 @@ class ObsClips extends WebSocketListener {
 			} else if ("CreateInput".equals(type) && ok(d)) filter(w, "Anvil " + name); else if ("CreateSourceFilter".equals(type) && !ok(d) && !"601".equals(str(obj(d, "requestStatus"), "code"))) {
 				// 601: it's there from before. Anything else: no Source Record, so the main buffer it is.
 				noSR = true;
+				folder(w);
 				if (w == ws && warn == null) warn = SR;
 			} else if ("CallVendorRequest".equals(type) && !ok(d) && !"r".equals(str(d, "requestId"))) main(w);
 			else if ("GetSourceActive".equals(type)) {
@@ -245,12 +284,38 @@ class ObsClips extends WebSocketListener {
 				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.
 				var on = "true".equals(str(data, "outputActive"));
 				if (w == ws) warn = !on ? msg("obsBufOff") : perWin && noSR ? SR : null;
-				if (!on && op == 7) ask(w, "StartReplayBuffer", "a");
+				// Stopped to take a new folder: started again at once.
+				if (!on && (op == 7 || cycling)) {
+					cycling = false;
+					ask(w, "StartReplayBuffer", "a");
+				}
 			} else if ("StartReplayBuffer".equals(type) && !ok(d)) {
 				if (w == ws) warn = msg("obsBufOn");
+			} else if ("GetProfileParameter".equals(type) && ok(d)) {
+				var v = str(data, "parameterValue");
+				if ("m".equals(str(d, "requestId"))) {
+					key = "Advanced".equals(v) ? new String[]{"AdvOut", "RecFilePath"} : new String[]{"SimpleOutput", "FilePath"};
+					ask(w, "GetProfileParameter", "p", "parameterCategory", key[0], "parameterName", key[1]);
+				} else if (dir != null && v != null && !norm(v).equalsIgnoreCase(norm(dir))) {
+					// Theirs, never ours: after a crash OBS may still point at our folder, and that's not kept.
+					if (!handle) offer.run();
+					else {
+						keep.accept(v);
+						point(w, dir);
+					}
+				}
+			} else if ("StopReplayBuffer".equals(type) && cycling && !ok(d)) {
+				// It wasn't running: start it, on the new folder.
+				cycling = false;
+				ask(w, "StartReplayBuffer", "a");
 			} else if ("ReplayBufferSaved".equals(type)) {
-				// OBS tells every client it has; only a save we asked for is ours.
-				if (!vend) got(str(data, "savedReplayPath"));
+				// OBS tells every client it has; only a save we asked for is ours, and only from our folder.
+				var p = str(data, "savedReplayPath");
+				if (!vend && ours(p)) got(p);
+				else if (!vend && batch != null) {
+					batch = null;
+					say.accept(msg("clipOutsideMain"));
+				}
 			} else if ("SaveReplayBuffer".equals(type) && !ok(d)) {
 				batch = null;
 				say.accept(msg("clipObsFailed"));

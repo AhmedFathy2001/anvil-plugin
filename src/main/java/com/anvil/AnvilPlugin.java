@@ -77,6 +77,7 @@ import net.runelite.client.util.*;
 
 import javax.imageio.*;
 import javax.inject.*;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
 import java.awt.*;
@@ -1236,6 +1237,17 @@ public class AnvilPlugin extends Plugin {
 			if (t != null) http(() -> postClip(p, t));
 		});
 		obs.say = this::warn;
+		// Main-buffer clips: asked once, at the login screen, whether OBS may record into our folder while RuneLite runs.
+		obs.handle = "yes".equals(cfgGet("obsHandle"));
+		obs.theirs = cfgGet("obsTheirs");
+		obs.keep = v -> {
+			obs.theirs = v;
+			cfgSet("obsTheirs", v);
+		};
+		obs.offer = () -> {
+			obsAsk = cfgGet("obsHandle") == null;
+			if (client.getGameState() == LOGIN_SCREEN) askObs();
+		};
 		var cd = clipsDir;
 		// Our clips folder (one per character inside) exists, OBS is told its path for this machine, clips over 7 days old go.
 		if (cd != null) executor.execute(() -> {
@@ -1647,7 +1659,10 @@ public class AnvilPlugin extends Plugin {
 		var save = stashPushes();
 		if (save != null) sharedExecutor.submit(save);
 		if (pushSocket != null) pushSocket.scope(null);
-		if (obs != null) obs.close();
+		if (obs != null) {
+			obs.restore();
+			obs.close();
+		}
 		if (executor != null) {
 			executor.shutdownNow();
 			executor = null;
@@ -2541,6 +2556,7 @@ public class AnvilPlugin extends Plugin {
 		// session forgets the baselines — the next account's balances are not this one's.
 		var gs = e.getGameState();
 		boolean on = gs == LOGGED_IN, off = gs == LOGIN_SCREEN, hop = gs == HOPPING;
+		if (off) askObs();
 		if (on || off) markSeasonalWorld();
 		// The relay's public room is the world: a hop (or a log in) re-tickets it.
 		if (on) pushSoon();
@@ -8422,6 +8438,24 @@ public class AnvilPlugin extends Plugin {
 		} catch (IOException e) {
 			if (i == 1) warn(msg("clip.offline"));
 		}
+	}
+
+	/** OBS saves the main buffer outside our folder and the player hasn't been asked: ask at the next login screen. */
+	volatile boolean obsAsk;
+
+	/**
+	 * At the login screen, never mid-game: may OBS record into Anvil's clips folder while RuneLite runs?
+	 * Asked once; yes points it there now and on every start, and puts the player's own folder back on close.
+	 */
+	void askObs() {
+		if (!obsAsk) return;
+		obsAsk = false;
+		SwingUtilities.invokeLater(() -> {
+			var yes = JOptionPane.showConfirmDialog(panel, msg("obsAsk"), "Anvil clips", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
+			cfgSet("obsHandle", yes ? "yes" : "no");
+			obs.handle = yes;
+			if (yes) executor.execute(() -> obs.folder(obs.ws));
+		});
 	}
 
 	/** Item hunt drops: item id → {screenshot, the site's key for it, when}. Whichever lands second sends it. */
