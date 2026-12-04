@@ -4997,10 +4997,11 @@ public class AnvilPlugin extends Plugin {
 		return null;
 	}
 
-	/** The first banned item worn or held in this fight, or null. */
+	/** The first banned item worn, carried, eaten or drunk in this fight, or null (bites and sips mapped like gear). */
 	Integer banned(RuleEngine.Limit l) {
 		if (l.bi == null || !enc.on) return null;
-		for (int id : enc.gear) if (l.bi.contains(id)) return id;
+		for (var ids : List.of(enc.gear, enc.supplies, enc.ate, enc.drank))
+			for (int id : ids) if (l.bi.contains(ItemVariationMapping.map(id))) return id;
 		return null;
 	}
 
@@ -5044,7 +5045,7 @@ public class AnvilPlugin extends Plugin {
 				: l.mh > 0 && heals > l.mh ? heals + " heals, the most is " + l.mh
 				: l.s && enc.on && enc.specs > 0 ? "you used a special attack"
 				: spell != null ? "you cast " + spell.replace("autocast ", "an autocast spell ")
-				: banned(l) != null ? "you wore " + itemDef(banned(l)).getName()
+				: banned(l) != null ? "you had " + itemDef(banned(l)).getName()
 				: l.nd && instanceDeaths > 0 ? "someone in the party died"
 				: l.po != null && party > 0 && !("eq".equals(l.po) ? party == l.pn : "gte".equals(l.po) ? party >= l.pn : party <= l.pn) ? "the party is " + party
 				: roomWhy(l) != null ? roomWhy(l)
