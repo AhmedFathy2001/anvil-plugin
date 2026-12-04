@@ -163,6 +163,18 @@ public class ObsClipsTest
 		obs.close();
 	}
 
+	@Test
+	public void perWindowTurnedOffChecksTheMainBuffersFolderAndStopsOurFilter()
+	{
+		List<String> sent = new ArrayList<>();
+		ObsClips obs = identified(sent, new ArrayList<>(), true);
+		obs.dir = "/rl/clips";
+		obs.tick(true, false, "Bob", "localhost", 4455, "");
+		String all = String.join("\n", sent.subList(sent.size() - 3, sent.size()));
+		assertTrue(all, all.contains("replay_buffer_stop") && all.contains("\"parameterName\":\"Mode\"") && all.contains("GetSourceActive"));
+		obs.close();
+	}
+
 	static ObsClips identified(List<String> sent, List<String> got, boolean perWin)
 	{
 		ObsClips obs = new ObsClips(null, (path, token) -> got.add(path + "|" + token));
