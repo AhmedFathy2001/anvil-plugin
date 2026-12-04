@@ -266,8 +266,8 @@ class ObsClips extends WebSocketListener {
 			var type = str(d, op == 5 ? "eventType" : "requestType");
 			var data = obj(d, op == 5 ? "eventData" : "responseData");
 			if (op == 0) {
-				// Scenes (4), Outputs (64), Vendors (512).
-				var id = obj("rpcVersion", 1, "eventSubscriptions", 4 | 64 | 512);
+				// Scenes (4), Outputs (64), SceneItems (128: shown or hidden), Vendors (512).
+				var id = obj("rpcVersion", 1, "eventSubscriptions", 4 | 64 | 128 | 512);
 				var a = obj(d, "authentication");
 				if (a != null && (pw == null || pw.isEmpty())) {
 					// OBS wants a password and none is set: say which, not "refused".
@@ -307,7 +307,7 @@ class ObsClips extends WebSocketListener {
 				if (w == ws && warn == null) warn = SR;
 			} else if ("CallVendorRequest".equals(type) && !ok(d) && !"r".equals(str(d, "requestId"))) main(w);
 			else if ("GetSourceActive".equals(type) && "w".equals(str(d, "requestId"))) look(ok(d) && "true".equals(str(data, "videoActive")));
-			else if ("CurrentProgramSceneChanged".equals(type)) shown(w);
+			else if ("CurrentProgramSceneChanged".equals(type) || "SceneItemEnableStateChanged".equals(type)) shown(w);
 			else if ("GetSourceActive".equals(type)) {
 				if (!ok(d)) src = null;
 				if (src == null || "true".equals(str(data, "videoActive"))) ask(w, "SaveReplayBuffer", "a");
