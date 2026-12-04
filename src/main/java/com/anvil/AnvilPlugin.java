@@ -1272,7 +1272,7 @@ public class AnvilPlugin extends Plugin {
 			} catch (Exception e) {
 			}
 		});
-		pushSocket = new PushSocket(api, executor, gson, m -> {
+		api.tunnel = pushSocket = new PushSocket(api, executor, gson, m -> {
 			// A view from the live push (docs/PLUGIN_WIRE.md), applied off the socket's thread.
 			// A relayed line goes straight to the client thread: queued behind the executor's other work (a
 			// flush, a config merge), it could wait seconds.
@@ -1357,7 +1357,8 @@ public class AnvilPlugin extends Plugin {
 		loopTasks.add(executor.scheduleWithFixedDelay(() -> safely("obs", () -> obs.tick(me() != null && me().clips, me() != null && me().clipsPerWindow, curRsn(), config.obsHost(), config.obsPort(), config.obsPassword())), 5, 5, SECONDS));
 		loopTasks.add(executor.scheduleAtFixedRate(() -> {
 			// With the live push up, the site says when something moved; these are only its backstop.
-			if (!pushLive() || now() - lastFetchAt >= PUSH_FALLBACK_MS) {
+			// Logged out (login refreshes at once) or the site not answering: every 2 minutes, not every tick.
+			if (now() - lastFetchAt >= (pushLive() ? PUSH_FALLBACK_MS : siteUnreachable || !loggedIn() ? 120_000L : 0)) {
 				safely("refreshConfig", this::refreshConfig);
 				safely("tileTracker", tileTracker::poll);
 			}
@@ -7435,7 +7436,8 @@ public class AnvilPlugin extends Plugin {
 				? eventId + ":" + (cfg != null && cfg.team != null ? cfg.team.id : 0) + (feed ? ":f" : "") + ":r"
 				// ":d": the push server fetches and renews the ticket on the site's own box (no HTTP from here).
 				// The character too: renewals ask with the headers the socket opened with, so another one reconnects.
-				+ (siteHas("push-direct") ? ":d!" + curRsn() : "")
+				// ":t": its requests ride it too (PushSocket.ask), HTTP when it can't.
+				+ (siteHas("push-direct") ? ":d" + (siteHas("push-tunnel") ? ":t" : "") + "!" + curRsn() : "")
 				// The clan: the ticket reads its clan room and home board when issued, so a new clan re-tickets.
 				+ (cfg != null && cfg.activeClan != null && cfg.activeClan.slug != null ? "~" + cfg.activeClan.slug : "")
 				// The seat too: the ticket's clan room is read when it's issued, and the clan can arrive after log in.

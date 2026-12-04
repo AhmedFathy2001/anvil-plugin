@@ -74,6 +74,8 @@ public class BingoApiClient {
 	// path stays quiet, and an interceptor refuses anything that slips past a gate. The one exception
 	// is the account action itself (tagged ACCOUNT_ACTION), which is how the choice reaches the site.
 	@Setter @Getter volatile boolean accountPaused;
+	/** The live socket, when the site carries requests over it ({@link PushSocket#ask}); else HTTP. */
+	volatile PushSocket tunnel;
 
 	/** Request tag that lets an account action through while {@link #accountPaused} is set. */
 	static class AccountAction {
@@ -89,6 +91,11 @@ public class BingoApiClient {
 			var r = chain.request();
 			if (accountPaused && r.header("Authorization") != null && r.tag(AccountAction.class) == null) throw new IOException(msg("pausedIo"));
 			return chain.proceed(r);
+		}).addInterceptor(chain -> {
+			var t = tunnel;
+			var r = chain.request();
+			var res = t == null || r.header("Upgrade") != null ? null : t.ask(r, chain.readTimeoutMillis());
+			return res != null ? res : chain.proceed(r);
 		}).connectTimeout(10, SECONDS)
 			.readTimeout(90, SECONDS).writeTimeout(30, SECONDS).build();
 		// Its own pool: a reconnect never rides a pooled connection that died quietly, and a handshake that
