@@ -138,7 +138,8 @@ public class ObsClipsTest
 		int m = sent.size();
 		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_STOPPING\"}}}");
 		assertEquals("not while it's still stopping", m, sent.size());
-		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_STOPPED\"}}}");
+		obs.tick(true, false, "Bob", "localhost", 4455, "");
+		obs.onMessage(obs.ws, res("GetReplayBufferStatus", "c", true, "{\"outputActive\":false}"));
 		assertTrue(sent.get(sent.size() - 1).contains("StartReplayBuffer"));
 		obs.onMessage(obs.ws, res("StartReplayBuffer", "z", true, "{}"));
 		// Closing: theirs back.
@@ -183,7 +184,7 @@ public class ObsClipsTest
 	}
 
 	@Test
-	public void aFolderChangeRestartsTheBufferEvenWithoutTheStoppedEventAndRetriesARefusedStart()
+	public void aFolderChangeRestartsTheBufferOnlyOnALookAndUntilItIsReallyRunning()
 	{
 		List<String> sent = new ArrayList<>();
 		ObsClips obs = new ObsClips(null, (p, t) -> {});
@@ -193,25 +194,29 @@ public class ObsClipsTest
 		obs.key = new String[]{"SimpleOutput", "FilePath"};
 		obs.point(obs.ws, "/rl/clips/obs");
 		assertTrue(sent.get(sent.size() - 1).contains("StopReplayBuffer"));
-		obs.tick(true, false, "Bob", "localhost", 4455, "");
-		assertTrue("looks again while cycling", sent.get(sent.size() - 1).contains("\"requestId\":\"c\""));
-		obs.onMessage(obs.ws, res("GetReplayBufferStatus", "c", true, "{\"outputActive\":false}"));
-		assertTrue(sent.get(sent.size() - 1).contains("StartReplayBuffer"));
-		// The stopped event lands while our start is out: no second start.
+		// OBS's stopped event: no start then (OBS would answer ok and ignore it).
 		int n = sent.size();
 		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_STOPPED\"}}}");
 		assertEquals(n, sent.size());
-		// Refused (too soon): the next look tries again.
-		obs.onMessage(obs.ws, res("StartReplayBuffer", "z", false, "{}"));
+		obs.tick(true, false, "Bob", "localhost", 4455, "");
+		assertTrue("looks while restarting", sent.get(sent.size() - 1).contains("\"requestId\":\"c\""));
+		obs.onMessage(obs.ws, res("GetReplayBufferStatus", "c", true, "{\"outputActive\":false}"));
+		assertTrue(sent.get(sent.size() - 1).contains("StartReplayBuffer"));
+		// Answered ok but ignored: the next look finds it off and starts it again.
+		obs.onMessage(obs.ws, res("StartReplayBuffer", "z", true, "{}"));
 		obs.tick(true, false, "Bob", "localhost", 4455, "");
 		obs.onMessage(obs.ws, res("GetReplayBufferStatus", "c", true, "{\"outputActive\":false}"));
 		assertTrue("tried again", sent.get(sent.size() - 1).contains("StartReplayBuffer"));
 		obs.onMessage(obs.ws, res("StartReplayBuffer", "z", true, "{}"));
+		// Running: done, no more looks.
+		obs.tick(true, false, "Bob", "localhost", 4455, "");
+		obs.onMessage(obs.ws, res("GetReplayBufferStatus", "c", true, "{\"outputActive\":true}"));
 		n = sent.size();
 		obs.tick(true, false, "Bob", "localhost", 4455, "");
-		assertEquals("running: no more looks", n, sent.size());
+		assertEquals(n, sent.size());
 		obs.close();
 	}
+
 
 
 	static ObsClips identified(List<String> sent, List<String> got, boolean perWin)

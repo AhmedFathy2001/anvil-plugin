@@ -139,7 +139,7 @@ class ObsClips extends WebSocketListener {
 		ask(w, "StopReplayBuffer", "a");
 	}
 
-	/** A restart's start: one at a time, at most 6 (OBS refuses a start that comes just after "stopped"; the 5s look tries again). */
+	/** A restart's start: one at a time, at most 6 (OBS ignores a start that comes just after "stopped"; the 5s look tries again). */
 	void restart(WebSocket w) {
 		if (waiting || tries >= 6) return;
 		waiting = true;
@@ -357,17 +357,20 @@ class ObsClips extends WebSocketListener {
 				// Stopped to take a new folder: started again once OBS says STOPPED (a start while it's stopping is refused).
 				// On connect ("a"), or while cycling: its "stopped" event, or our 5s look ("c") when the event doesn't come.
 				var stopped = op == 7 ? !on : "OBS_WEBSOCKET_OUTPUT_STOPPED".equals(str(data, "outputState"));
-				if (cycling && on && op == 7) cycling = false;
-				else if (cycling && stopped) restart(w);
+				// Restarting: only our 5s look decides. A start right on OBS's "stopped" is answered "ok" and silently
+				// ignored (OBS is still tearing the buffer down), so it's done only once a look finds it running.
+				if (cycling && op == 7 && on) cycling = false;
+				else if (cycling && op == 7 && tries >= 6) {
+					cycling = false;
+					if (w == ws) warn = msg("obsBufOn");
+				} else if (cycling && op == 7) restart(w);
 				else if (stopped && op == 7 && "a".equals(str(d, "requestId"))) {
 					ask(w, "StartReplayBuffer", "a");
 					started = true;
 				}
 			} else if ("StartReplayBuffer".equals(type) && "z".equals(str(d, "requestId"))) {
-				// Our restart: done, or refused (too soon) and tried again on the next look, 6 times at most.
+				// Our restart's answer: the next look checks it's really running, and tries again if not.
 				waiting = false;
-				if (ok(d) || tries >= 6) cycling = false;
-				if (!ok(d) && tries >= 6 && w == ws) warn = msg("obsBufOn");
 			} else if ("StartReplayBuffer".equals(type) && !ok(d)) {
 				if (w == ws) warn = msg("obsBufOn");
 			} else if ("GetProfileParameter".equals(type) && ok(d)) {
