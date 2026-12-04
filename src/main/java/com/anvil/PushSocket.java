@@ -183,14 +183,19 @@ class PushSocket extends WebSocketListener {
 			asks.remove(i);
 			return null;
 		}
+		// A read is safe to ask again: one the socket doesn't answer within 8s (half dead, the server slow)
+		// goes over HTTP instead of holding its thread for the whole read timeout.
+		var read = "GET".equals(r.method());
 		JsonObject a;
 		try {
-			a = f.get(timeoutMs > 0 ? timeoutMs : 60_000, TimeUnit.MILLISECONDS);
+			a = f.get(read ? 8_000 : timeoutMs > 0 ? timeoutMs : 60_000, TimeUnit.MILLISECONDS);
 		} catch (TimeoutException e) {
 			asks.remove(i);
+			if (read) return null;
 			throw new InterruptedIOException("timeout");
 		} catch (InterruptedException | ExecutionException e) {
 			asks.remove(i);
+			if (read && e instanceof ExecutionException) return null;
 			throw new IOException("push socket closed", e);
 		}
 		var st = a.get("s").getAsInt();
