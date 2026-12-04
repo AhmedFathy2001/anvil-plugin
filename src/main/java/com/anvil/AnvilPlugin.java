@@ -1261,9 +1261,12 @@ public class AnvilPlugin extends Plugin {
 				};
 				obs.dir = cd.toString();
 				obs.root = cd;
+				// clips/obs: OBS's main buffer, with the player's own recordings while RuneLite runs. Never swept.
+				var keepers = cd.join("obs");
+				keepers.createDirectories();
 				try (var s = cd.walk(2)) {
 					for (var f : (Iterable<Filepath>) s::iterator)
-						if (f.isFile() && now() - f.getLastModifiedTime().toMillis() > 7 * 86_400_000L) f.deleteIfExists();
+						if (f.isFile() && !f.startsWith(keepers) && now() - f.getLastModifiedTime().toMillis() > 7 * 86_400_000L) f.deleteIfExists();
 				}
 			} catch (Exception e) {
 			}
