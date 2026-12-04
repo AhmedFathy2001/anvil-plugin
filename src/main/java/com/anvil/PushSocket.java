@@ -83,62 +83,20 @@ class PushSocket extends WebSocketListener {
 	}
 
 	void connect() {
-		// Flags after the board and team (AnvilPlugin.syncPush): ":f" chat-feed lines, ":r" panel rows,
-		// ":c<world>" the chat relay on that world.
-		String s;
+		// Flags after the board and team (AnvilPlugin.syncPush): ":f" chat-feed lines, ":c<world>" the chat
+		// relay on that world, after '@' its friends chat and guest clan. The push server fetches (and
+		// renews) the ticket itself, with this client's own headers, so there is nothing to ask first.
 		synchronized (this) {
 			pending = null;
-			s = scope;
-		}
-		var feed = s != null && s.contains(":f");
-		var c = s == null ? null : java.util.regex.Pattern.compile(":c(\\d+)").matcher(s);
-		var relay = c != null && c.find() ? Integer.parseInt(c.group(1)) : 0;
-		var fc = s == null || s.indexOf('@') < 0 ? "" : s.substring(s.indexOf('@') + 1);
-		// ":d": the push server fetches (and renews) the ticket itself, so there is nothing to ask first.
-		if (s != null && s.contains(":d")) {
-			synchronized (this) {
-				if (!s.equals(scope) || socket != null) return;
-				try {
-					socket = api.openPushDirect(feed, relay, fc, this);
-				} catch (RuntimeException e) {
-					socket = null;
-				}
-				if (socket == null) retryIn(backoff());
-			}
-			return;
-		}
-		// rows always true: this plugin reads panel rows, and the site only sends them to one that says so
-		// (an older plugin would log each).
-		// A blocking HTTP call: on OkHttp's pool, not the one executor thread every push and flush shares
-		// (a hung site would stall all of it for the read timeout, on every retry).
-		try {
-			api.interactiveExecutor().execute(() -> {
-				BingoApiClient.PushTicket t = null;
-				try {
-					t = api.fetchPushTicket(feed, true, relay, fc);
-				} catch (RuntimeException e) {
-					// treated as no ticket: the retry below, not a channel down until the next scope change
-				}
-				withTicket(s, t);
-			});
-		} catch (RejectedExecutionException e) {
-			// shutting down
-		}
-	}
-
-	/** A ticket asked for scope {@code s}: dropped if the scope moved meanwhile (its own fetch is on the way). */
-	void withTicket(String s, BingoApiClient.PushTicket ticket) {
-		synchronized (this) {
-			if (scope == null || socket != null || !scope.equals(s)) return;
-			if (ticket == null || ticket.url == null || ticket.ticket == null) {
-				retryIn(backoff());
-				return;
-			}
+			var s = scope;
+			if (s == null || socket != null) return;
+			var c = java.util.regex.Pattern.compile(":c(\\d+)").matcher(s);
 			try {
-				socket = api.openPush(ticket, this);
+				socket = api.openPushDirect(s.contains(":f"), c.find() ? Integer.parseInt(c.group(1)) : 0, s.indexOf('@') < 0 ? "" : s.substring(s.indexOf('@') + 1), this);
 			} catch (RuntimeException e) {
-				retryIn(backoff());
+				socket = null;
 			}
+			if (socket == null) retryIn(backoff());
 		}
 	}
 

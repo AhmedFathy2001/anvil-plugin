@@ -7432,12 +7432,11 @@ public class AnvilPlugin extends Plugin {
 		// re-tickets, since the ticket names both (docs/PLUGIN_WIRE.md chat-relay).
 		int world = relayOn() && loggedIn()
 				&& (cfg != null ? cfg.serverSupports("chat-relay") : api.siteAdvertises("chat-relay")) ? client.getWorld() : 0;
-		if (p != null) p.scope(siteOn() && siteHas("push-ws")
+		if (p != null) p.scope(siteOn()
 				? eventId + ":" + (cfg != null && cfg.team != null ? cfg.team.id : 0) + (feed ? ":f" : "") + ":r"
-				// ":d": the push server fetches and renews the ticket on the site's own box (no HTTP from here).
-				// The character too: renewals ask with the headers the socket opened with, so another one reconnects.
-				// ":t": its requests ride it too (PushSocket.ask), HTTP when it can't.
-				+ (siteHas("push-direct") ? ":d" + (siteHas("push-tunnel") ? ":t" : "") + "!" + curRsn() : "")
+				// The character: the push server renews the ticket with the headers the socket opened with, so
+				// another one reconnects. ":t": its requests ride it too (PushSocket.ask), HTTP when it can't.
+				+ (siteHas("push-tunnel") ? ":t" : "") + "!" + curRsn()
 				// The clan: the ticket reads its clan room and home board when issued, so a new clan re-tickets.
 				+ (cfg != null && cfg.activeClan != null && cfg.activeClan.slug != null ? "~" + cfg.activeClan.slug : "")
 				// The seat too: the ticket's clan room is read when it's issued, and the clan can arrive after log in.
