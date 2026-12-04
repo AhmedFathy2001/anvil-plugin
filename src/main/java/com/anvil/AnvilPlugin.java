@@ -4804,6 +4804,8 @@ public class AnvilPlugin extends Plugin {
 				enc.see(ItemVariationMapping.map(itemManager.canonicalize(it.getId())), comp.isStackable() || acts.contains("Eat") || acts.contains("Drink"));
 			}
 		}
+		// Gear just seen: a banned item fails a tile's run now.
+		if (enc.on) limCheck();
 	}
 
 	int specEnergy = 1000;
@@ -4995,6 +4997,13 @@ public class AnvilPlugin extends Plugin {
 		return null;
 	}
 
+	/** The first banned item worn or held in this fight, or null. */
+	Integer banned(RuleEngine.Limit l) {
+		if (l.bi == null || !enc.on) return null;
+		for (int id : enc.gear) if (l.bi.contains(id)) return id;
+		return null;
+	}
+
 	/** Tiles whose limits this fight already broke (said once each). */
 	final Set<Integer> limFailed = new HashSet<>();
 
@@ -5035,6 +5044,7 @@ public class AnvilPlugin extends Plugin {
 				: l.mh > 0 && heals > l.mh ? heals + " heals, the most is " + l.mh
 				: l.s && enc.on && enc.specs > 0 ? "you used a special attack"
 				: spell != null ? "you cast " + spell.replace("autocast ", "an autocast spell ")
+				: banned(l) != null ? "you wore " + itemDef(banned(l)).getName()
 				: l.nd && instanceDeaths > 0 ? "someone in the party died"
 				: l.po != null && party > 0 && !("eq".equals(l.po) ? party == l.pn : "gte".equals(l.po) ? party >= l.pn : party <= l.pn) ? "the party is " + party
 				: roomWhy(l) != null ? roomWhy(l)
