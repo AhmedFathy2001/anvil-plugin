@@ -141,9 +141,14 @@ class ObsClips extends WebSocketListener {
 	 */
 	synchronized void restore() {
 		if (ws == null || !up) return;
-		if (handle && theirs != null && key != null) ask(ws, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", theirs);
+		giveBack();
 		if (started) ask(ws, "StopReplayBuffer", "a");
 		if (srStarted && src != null) ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_stop", "requestData", obj("source", src, "filter", F));
+	}
+
+	/** The player's own folder back in OBS (from the buffer's next start). */
+	synchronized void giveBack() {
+		if (ws != null && up && handle && theirs != null && key != null) ask(ws, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", theirs);
 	}
 
 	/** Main buffer only: is this client in OBS's live scene? (Source Record records our window whatever is live.) */

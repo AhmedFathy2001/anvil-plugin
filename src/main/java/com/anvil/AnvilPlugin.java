@@ -1238,14 +1238,15 @@ public class AnvilPlugin extends Plugin {
 		});
 		obs.say = this::warn;
 		// Main-buffer clips: asked once, at the login screen, whether OBS may record into our folder while RuneLite runs.
-		obs.handle = "yes".equals(cfgGet("obsHandle"));
-		obs.theirs = cfgGet("obsTheirs");
+		// Internal keys never start with "obs": a change to one of those reconnects OBS (mid-switch, that dropped the restart).
+		obs.handle = config.obsFolder();
+		obs.theirs = cfgGet("clipFolderTheirs");
 		obs.keep = v -> {
 			obs.theirs = v;
-			cfgSet("obsTheirs", v);
+			cfgSet("clipFolderTheirs", v);
 		};
 		obs.offer = () -> {
-			obsAsk = cfgGet("obsHandle") == null;
+			obsAsk = cfgGet("clipFolderAsked") == null;
 			if (client.getGameState() == LOGIN_SCREEN) askObs();
 		};
 		var cd = clipsDir;
@@ -1885,7 +1886,14 @@ public class AnvilPlugin extends Plugin {
 			cfgSet("itemsWiped", config.shareItems() ? "" : "|");
 			if (config.shareItems()) onClient(() -> SHARED.keySet().forEach(id -> seeItems(id, client.getItemContainer(id))));
 		}
-		if (key.startsWith("obs") && obs != null) obs.close();
+		if (key.startsWith("obs") && obs != null) {
+			// Turned off: their folder back now. Either way the reconnect applies it.
+			if ("obsFolder".equals(key)) {
+				if (!config.obsFolder()) obs.giveBack();
+				obs.handle = config.obsFolder();
+			}
+			obs.close();
+		}
 		if (isInternalStateKey(key)) return;
 		configureApiClient();
 		if ("profileLookupMenu".equals(key) || "lookupPlayers".equals(key)) profileLookup.syncPlayerItem();
@@ -5813,6 +5821,20 @@ public class AnvilPlugin extends Plugin {
 	void onClientShutdown(ClientShutdown e) {
 		var save = stashPushes();
 		if (save != null) e.waitFor(sharedExecutor.submit(save));
+		// OBS: the player's folder back and the buffers we started stopped (a plugin's shutDown doesn't run when
+		// the client closes). The client waits until those went out, 1.5s at most.
+		var ws = obs == null ? null : obs.ws;
+		if (ws == null) return;
+		obs.restore();
+		var sent = new CompletableFuture<Void>();
+		long end = now() + 1_500;
+		Runnable[] check = {null};
+		check[0] = () -> {
+			if (ws.queueSize() == 0 || now() > end) sent.complete(null);
+			else sharedExecutor.schedule(check[0], 50, MILLISECONDS);
+		};
+		sharedExecutor.execute(check[0]);
+		e.waitFor(sent);
 	}
 
 	void flushProfileSyncs() {
@@ -8455,9 +8477,9 @@ public class AnvilPlugin extends Plugin {
 		obsAsk = false;
 		SwingUtilities.invokeLater(() -> {
 			var yes = JOptionPane.showConfirmDialog(panel, msg("obsAsk"), "Anvil clips", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
-			cfgSet("obsHandle", yes ? "yes" : "no");
-			obs.handle = yes;
-			if (yes) executor.execute(() -> obs.folder(obs.ws));
+			cfgSet("clipFolderAsked", "1");
+			// The setting holds the answer (it reconnects OBS, which points the folder on connect).
+			configManager.setConfiguration("osrsbingo", "obsFolder", yes);
 		});
 	}
 

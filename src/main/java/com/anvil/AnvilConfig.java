@@ -173,4 +173,7 @@ public interface AnvilConfig extends Config {
 
 	@ConfigItem(keyName = "clipKey", name = "Clip hotkey", description = "Clip the last moments now (Clips on in your Anvil settings).", position = 3, section = obsSection)
 	default Keybind clipKey() { return Keybind.NOT_SET; }
+
+	@ConfigItem(keyName = "obsFolder", name = "OBS saves into Anvil's folder", description = "While RuneLite is open, OBS's recording folder points at Anvil's clips folder, so OBS's main replay buffer can be posted. Your own folder comes back when RuneLite closes or this is turned off.", position = 4, section = obsSection)
+	default boolean obsFolder() { return false; }
 }
