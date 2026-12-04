@@ -76,7 +76,7 @@ public class ObsClipsTest
 		assertEquals(List.of("/c/r.mp4|a", "/c/r.mp4|null", "/c/r.mp4|b"), got);
 		assertEquals(1, sent.size());
 
-		obs.onMessage(ws, "{\"op\":7,\"d\":{\"requestType\":\"GetReplayBufferStatus\",\"responseData\":{\"outputActive\":false}}}");
+		obs.onMessage(ws, "{\"op\":7,\"d\":{\"requestType\":\"GetReplayBufferStatus\",\"requestId\":\"a\",\"responseData\":{\"outputActive\":false}}}");
 		assertEquals("Anvil clips: OBS replay buffer is off", ObsClips.warn);
 		assertTrue("starts the buffer on connect", sent.get(1).contains("StartReplayBuffer"));
 		obs.onMessage(ws, "{\"op\":7,\"d\":{\"requestType\":\"StartReplayBuffer\",\"requestStatus\":{\"result\":false,\"code\":604}}}");
@@ -178,6 +178,28 @@ public class ObsClipsTest
 		obs.tick(true, false, "Bob", "localhost", 4455, "");
 		String all = String.join("\n", sent.subList(sent.size() - 3, sent.size()));
 		assertTrue(all, all.contains("replay_buffer_stop") && all.contains("\"parameterName\":\"Mode\"") && all.contains("GetSourceActive"));
+		obs.close();
+	}
+
+	@Test
+	public void aFolderChangeRestartsTheBufferEvenWithoutTheStoppedEvent()
+	{
+		List<String> sent = new ArrayList<>();
+		ObsClips obs = new ObsClips(null, (p, t) -> {});
+		obs.ws = fake(sent);
+		obs.tick(true, false, "Bob", "localhost", 4455, "");
+		obs.up = true;
+		obs.key = new String[]{"SimpleOutput", "FilePath"};
+		obs.point(obs.ws, "/rl/clips/obs");
+		assertTrue(sent.get(sent.size() - 1).contains("StopReplayBuffer"));
+		obs.tick(true, false, "Bob", "localhost", 4455, "");
+		assertTrue("looks again while cycling", sent.get(sent.size() - 1).contains("\"requestId\":\"c\""));
+		obs.onMessage(obs.ws, res("GetReplayBufferStatus", "c", true, "{\"outputActive\":false}"));
+		assertTrue(sent.get(sent.size() - 1).contains("StartReplayBuffer"));
+		int n = sent.size();
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_STOPPED\"}}}");
+		obs.tick(true, false, "Bob", "localhost", 4455, "");
+		assertEquals("started once, no more looks", n, sent.size());
 		obs.close();
 	}
 

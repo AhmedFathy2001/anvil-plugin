@@ -95,6 +95,7 @@ class ObsClips extends WebSocketListener {
 			failed(null);
 		}
 		if (again && up && ws != null) find(ws);
+		if (cycling && up && ws != null) ask(ws, "GetReplayBufferStatus", "c");
 		if (off && up && ws != null) {
 			if (srStarted && src != null) ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_stop", "requestData", obj("source", src, "filter", F));
 			srStarted = false;
@@ -340,8 +341,9 @@ class ObsClips extends WebSocketListener {
 				var on = "true".equals(str(data, "outputActive"));
 				if (w == ws) warn = !on ? msg("obsBufOff") : perWin && noSR ? SR : null;
 				// Stopped to take a new folder: started again once OBS says STOPPED (a start while it's stopping is refused).
+				// On connect ("a"), or while cycling: its "stopped" event, or our 5s look ("c") when the event doesn't come.
 				var stopped = op == 7 ? !on : "OBS_WEBSOCKET_OUTPUT_STOPPED".equals(str(data, "outputState"));
-				if (stopped && (op == 7 || cycling)) {
+				if (stopped && (op == 7 && "a".equals(str(d, "requestId")) || cycling)) {
 					cycling = false;
 					ask(w, "StartReplayBuffer", "a");
 					started = true;
