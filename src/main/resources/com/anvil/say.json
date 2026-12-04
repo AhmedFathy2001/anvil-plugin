@@ -5,6 +5,7 @@
   ["clipNotShown", "Clip skipped, this client isn't showing in OBS"],
   ["obsNotShown", "Anvil clips: OBS isn't showing this client right now, so a clip would record something else. Switch OBS to the scene with this client (or turn on clips per window)."],
   ["clipOutside", "Clip saved outside Anvil's folder, restart OBS so it saves there"],
+  ["obsOutside", "Anvil clips: OBS saves replays outside Anvil's folder, so clips can't be posted yet. Anvil asks at the login screen whether it may point OBS there (or turn on clips per window)."],
   ["clipOutsideMain", "Clip saved outside Anvil's folder: say yes to Anvil handling OBS's folder (asked at the login screen), or turn on clips per window"],
   ["obsAsk", "OBS saves your replays outside Anvil's folder, so Anvil can't post them.\n\nLet Anvil point OBS's recording folder at its own clips folder while RuneLite is open?\nYour usual folder comes back when RuneLite closes. While it's open, your own OBS recordings go there too (the obs folder inside it), and Anvil never deletes anything in that folder.\n\nAsked once."],
   ["clipObsFailed", "OBS couldn't save the replay buffer (is it running?)"],

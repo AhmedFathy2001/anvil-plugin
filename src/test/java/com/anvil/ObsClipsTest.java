@@ -112,6 +112,8 @@ public class ObsClipsTest
 		obs.ws = fake(sent);
 		obs.dir = "C:\\rl\\anvil\\clips";
 		obs.offer = () -> asked[0]++;
+		List<String> said = new ArrayList<>();
+		obs.say = said::add;
 		obs.keep = kept::add;
 		obs.tick(true, false, "Bob", "localhost", 4455, "");
 		obs.onMessage(obs.ws, "{\"op\":2,\"d\":{}}");
@@ -126,13 +128,17 @@ public class ObsClipsTest
 		obs.onMessage(obs.ws, res("GetProfileParameter", "p", true, "{\"parameterValue\":\"D:/Videos\"}"));
 		assertEquals(1, asked[0]);
 		assertEquals(n, sent.size());
+		assertEquals("said at once, not at the first clip", 1, said.size());
 		// Allowed: theirs kept, ours set, the buffer cycled so OBS takes it.
 		obs.handle = true;
 		obs.onMessage(obs.ws, res("GetProfileParameter", "p", true, "{\"parameterValue\":\"D:/Videos\"}"));
 		assertEquals(List.of("D:/Videos"), kept);
 		assertTrue(sent.get(n).contains("SetProfileParameter") && sent.get(n).contains("clips\\\\obs"));
 		assertTrue(sent.get(n + 1).contains("StopReplayBuffer"));
-		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false}}}");
+		int m = sent.size();
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_STOPPING\"}}}");
+		assertEquals("not while it's still stopping", m, sent.size());
+		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false,\"outputState\":\"OBS_WEBSOCKET_OUTPUT_STOPPED\"}}}");
 		assertTrue(sent.get(sent.size() - 1).contains("StartReplayBuffer"));
 		// Closing: theirs back.
 		obs.theirs = "D:/Videos";
