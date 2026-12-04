@@ -334,8 +334,9 @@ class ObsClips extends WebSocketListener {
 				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.
 				var on = "true".equals(str(data, "outputActive"));
 				if (w == ws) warn = !on ? msg("obsBufOff") : perWin && noSR ? SR : null;
-				// Stopped to take a new folder: started again at once.
-				if (!on && (op == 7 || cycling)) {
+				// Stopped to take a new folder: started again once OBS says STOPPED (a start while it's stopping is refused).
+				var stopped = op == 7 ? !on : "OBS_WEBSOCKET_OUTPUT_STOPPED".equals(str(data, "outputState"));
+				if (stopped && (op == 7 || cycling)) {
 					cycling = false;
 					ask(w, "StartReplayBuffer", "a");
 					started = true;
@@ -349,7 +350,11 @@ class ObsClips extends WebSocketListener {
 					ask(w, "GetProfileParameter", "p", "parameterCategory", key[0], "parameterName", key[1]);
 				} else if (dir != null && v != null && !norm(v).equalsIgnoreCase(norm(obsDir()))) {
 					// Theirs, never ours: after a crash OBS may still point at our folder, and that's not kept.
-					if (!handle) offer.run();
+					if (!handle) {
+						// Said now, not at the first clip: until Anvil may move it, a main-buffer clip can't be posted.
+						say.accept(msg("obsOutside"));
+						offer.run();
+					}
 					else {
 						keep.accept(v);
 						point(w, obsDir());
