@@ -373,7 +373,6 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	void selectTab(Tab next) {
 		tab = next;
 		feedRead();
-		plug(p -> p.feedOnScreen(onScreen && next == FEED));
 		tabBody.removeAll();
 		tabBody.add(next == CLAN ? content : next == FEED ? feedView : next == YOU ? youView : next == LOOKUP ? lookupPanel : settingsPanel, NORTH);
 		tabBody.revalidate();
@@ -772,7 +771,6 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	public void onActivate() {
 		onScreen = true;
 		feedRead();
-		plug(p -> p.feedOnScreen(tab == FEED));
 		refresh();
 		autoRefresh.start();
 		for (var v : views) if (!v.tickers.isEmpty()) v.ticker.start(); // the countdowns drawn before resume
@@ -781,7 +779,6 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	public void onDeactivate() {
 		onScreen = false;
-		plug(p -> p.feedOnScreen(false));
 		autoRefresh.stop();
 		for (var v : views) v.stop(); // no countdowns tick unseen
 		startProofTimer.stop();
