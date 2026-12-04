@@ -98,6 +98,14 @@ class ObsClips extends WebSocketListener {
 		if (name != null) ask(w, "GetInputList", "a");
 	}
 
+	/**
+	 * Where OBS's main buffer records for us: clips/obs, apart from the per-character folders, so the
+	 * week-old clean-up never touches the player's own recordings that land there while RuneLite runs.
+	 */
+	String obsDir() {
+		return dir + (dir.contains("\\") ? "\\" : "/") + "obs";
+	}
+
 	static String norm(String p) {
 		return p.replace('\\', '/').replaceAll("/+$", "");
 	}
@@ -296,12 +304,12 @@ class ObsClips extends WebSocketListener {
 				if ("m".equals(str(d, "requestId"))) {
 					key = "Advanced".equals(v) ? new String[]{"AdvOut", "RecFilePath"} : new String[]{"SimpleOutput", "FilePath"};
 					ask(w, "GetProfileParameter", "p", "parameterCategory", key[0], "parameterName", key[1]);
-				} else if (dir != null && v != null && !norm(v).equalsIgnoreCase(norm(dir))) {
+				} else if (dir != null && v != null && !norm(v).equalsIgnoreCase(norm(obsDir()))) {
 					// Theirs, never ours: after a crash OBS may still point at our folder, and that's not kept.
 					if (!handle) offer.run();
 					else {
 						keep.accept(v);
-						point(w, dir);
+						point(w, obsDir());
 					}
 				}
 			} else if ("StopReplayBuffer".equals(type) && cycling && !ok(d)) {

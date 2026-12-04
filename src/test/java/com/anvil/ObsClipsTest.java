@@ -119,7 +119,7 @@ public class ObsClipsTest
 		obs.onMessage(obs.ws, res("GetProfileParameter", "m", true, "{\"parameterValue\":\"Advanced\"}"));
 		assertTrue(sent.get(sent.size() - 1).contains("\"parameterName\":\"RecFilePath\""));
 		// Already ours (OBS's slashes): nothing asked, nothing kept.
-		obs.onMessage(obs.ws, res("GetProfileParameter", "p", true, "{\"parameterValue\":\"C:/rl/anvil/clips/\"}"));
+		obs.onMessage(obs.ws, res("GetProfileParameter", "p", true, "{\"parameterValue\":\"C:/rl/anvil/clips/obs/\"}"));
 		assertEquals(0, asked[0]);
 		// Elsewhere, not yet allowed: asked, OBS left alone.
 		int n = sent.size();
@@ -130,7 +130,7 @@ public class ObsClipsTest
 		obs.handle = true;
 		obs.onMessage(obs.ws, res("GetProfileParameter", "p", true, "{\"parameterValue\":\"D:/Videos\"}"));
 		assertEquals(List.of("D:/Videos"), kept);
-		assertTrue(sent.get(n).contains("SetProfileParameter") && sent.get(n).contains("clips"));
+		assertTrue(sent.get(n).contains("SetProfileParameter") && sent.get(n).contains("clips\\\\obs"));
 		assertTrue(sent.get(n + 1).contains("StopReplayBuffer"));
 		obs.onMessage(obs.ws, "{\"op\":5,\"d\":{\"eventType\":\"ReplayBufferStateChanged\",\"eventData\":{\"outputActive\":false}}}");
 		assertTrue(sent.get(sent.size() - 1).contains("StartReplayBuffer"));
