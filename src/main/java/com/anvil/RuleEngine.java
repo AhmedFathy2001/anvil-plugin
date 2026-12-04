@@ -42,7 +42,8 @@ class RuleEngine {
 		int t, mf, md, dl, mh, pn;
 		String label, po;
 		List<String> src, sp, rn, ra;
-		List<Integer> sx;
+		/** {@code bi}: banned gear, as the fight's gear ids arrive (RuneLite's base variants). */
+		List<Integer> sx, bi;
 		boolean f, p, s, hl, nd;
 	}
 
