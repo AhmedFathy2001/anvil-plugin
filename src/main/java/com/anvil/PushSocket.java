@@ -7,6 +7,8 @@ import java.util.concurrent.*;
 import java.util.function.*;
 import lombok.extern.slf4j.*;
 import okhttp3.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
 
 /**
  * The site's live channel: a socket that sends the team's progress, the
@@ -29,6 +31,9 @@ class PushSocket extends WebSocketListener {
 
 	String scope;
 	volatile WebSocket socket;
+	/** Requests sent over the socket ({@link #ask}), by id, until their answer. */
+	final Map<Integer, CompletableFuture<JsonObject>> asks = new ConcurrentHashMap<>();
+	int askId;
 	ScheduledFuture<?> pending;
 	int failures;
 	/** relayOk: the site said this socket may relay chat ({"t":"hello","relay":1}); any other closes on a message. */
@@ -57,6 +62,7 @@ class PushSocket extends WebSocketListener {
 
 	void close() {
 		live = false;
+		lost();
 		if (pending != null) {
 			pending.cancel(false);
 			pending = null;
@@ -136,6 +142,76 @@ class PushSocket extends WebSocketListener {
 		}
 	}
 
+	/**
+	 * One HTTP request over the socket (site capability push-tunnel): the push server makes it on the
+	 * site's box and sends the answer back, so it never crosses Cloudflare. Null: not sent (no tunnel,
+	 * a file, a token other than the socket's, or the server said s:0), so the caller uses HTTP; a write
+	 * is never made twice. Sent and then lost (the socket dropped, no answer in time) throws, as a timed
+	 * out HTTP call would, and the caller's own retry decides.
+	 */
+	Response ask(Request r, long timeoutMs) throws IOException {
+		var s = socket;
+		var sc = scope;
+		if (!live || s == null || sc == null || !sc.contains(":t") || !r.url().host().equals(s.request().url().host())) return null;
+		var auth = r.header("Authorization");
+		if (auth != null && !auth.equals(s.request().header("Authorization"))) return null;
+		var q = new JsonObject();
+		var b = r.body();
+		if (b != null) {
+			var type = b.contentType();
+			if (type == null || !"json".equals(type.subtype()) || b.contentLength() > 150_000) return null;
+			var buf = new okio.Buffer();
+			b.writeTo(buf);
+			q.addProperty("b", buf.readUtf8());
+		}
+		var h = new JsonObject();
+		for (var n : r.headers().names()) if (!"Authorization".equalsIgnoreCase(n)) h.addProperty(n, r.header(n));
+		if (b != null) h.addProperty("Content-Type", b.contentType().toString());
+		int i;
+		synchronized (this) {
+			i = ++askId;
+		}
+		q.addProperty("t", "q");
+		q.addProperty("i", i);
+		q.addProperty("m", r.method());
+		q.addProperty("p", r.url().encodedPath() + (r.url().encodedQuery() == null ? "" : "?" + r.url().encodedQuery()));
+		q.add("h", h);
+		if (auth != null) q.addProperty("a", 1);
+		var f = new CompletableFuture<JsonObject>();
+		asks.put(i, f);
+		if (!s.send(gson.toJson(q))) {
+			asks.remove(i);
+			return null;
+		}
+		JsonObject a;
+		try {
+			a = f.get(timeoutMs > 0 ? timeoutMs : 60_000, TimeUnit.MILLISECONDS);
+		} catch (TimeoutException e) {
+			asks.remove(i);
+			throw new InterruptedIOException("timeout");
+		} catch (InterruptedException | ExecutionException e) {
+			asks.remove(i);
+			throw new IOException("push socket closed", e);
+		}
+		var st = a.get("s").getAsInt();
+		if (st == 0) return null;
+		var rb = new Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(st).message("");
+		var rh = a.has("h") ? a.getAsJsonObject("h") : new JsonObject();
+		for (var e : rh.entrySet()) rb.header(e.getKey(), e.getValue().getAsString());
+		var type = MediaType.parse(rh.has("content-type") ? rh.get("content-type").getAsString() : "application/json");
+		var bytes = a.has("b64") ? Base64.getDecoder().decode(a.get("b64").getAsString())
+			: a.has("b") ? a.get("b").getAsString().getBytes(StandardCharsets.UTF_8) : new byte[0];
+		return rb.body(ResponseBody.create(type, bytes)).build();
+	}
+
+	/** The socket went: every request on it that has no answer fails (sent, so never resent over HTTP here). */
+	void lost() {
+		for (var k : asks.keySet()) {
+			var f = asks.remove(k);
+			if (f != null) f.completeExceptionally(new IOException("push socket closed"));
+		}
+	}
+
 	/** A chat relay line out (only a relay ticket's socket may send; any other is closed by the site). */
 	boolean say(String json) {
 		var s = socket;
@@ -150,6 +226,11 @@ class PushSocket extends WebSocketListener {
 			return;
 		}
 		if (m == null || ws != socket || !m.has("t")) return;
+		if ("r".equals(m.get("t").getAsString())) {
+			var f = asks.remove(m.has("i") ? m.get("i").getAsInt() : -1);
+			if (f != null) f.complete(m);
+			return;
+		}
 		if ("hello".equals(m.get("t").getAsString())) {
 			// Connected; the site sends our team's view straight after.
 			synchronized (this) {
@@ -189,6 +270,7 @@ class PushSocket extends WebSocketListener {
 		if (ws != socket) return; // an old socket we already replaced or closed
 		socket = null;
 		live = false;
+		lost();
 		// An expired ticket reconnects at once, the first time; a site that keeps saying so gets the backoff.
 		// Only a socket that stayed up a while: a site closing each one at once would otherwise loop hot.
 		retryIn(ticketExpired && failures++ == 0 && System.currentTimeMillis() - helloAt > 60_000 ? 0 : backoff());

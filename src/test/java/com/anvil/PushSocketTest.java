@@ -268,4 +268,101 @@ public class PushSocketTest
 		settle();
 		assertEquals("a late failure of the old socket doesn't reconnect", 2, api.opened.size());
 	}
+
+	/** A direct socket that answers each request it is sent with {@code reply}, or says nothing. */
+	private static final class TunnelSocket implements WebSocket
+	{
+		final List<JsonObject> sent = new CopyOnWriteArrayList<>();
+		PushSocket owner;
+		java.util.function.Function<JsonObject, String> reply;
+
+		@Override public Request request()
+		{
+			return new Request.Builder().url("https://anvilosrs.com/api/plugin/push/ws").header("Authorization", "Bearer tok").build();
+		}
+		@Override public long queueSize() { return 0; }
+		@Override public boolean send(String text)
+		{
+			JsonObject q = new Gson().fromJson(text, JsonObject.class);
+			sent.add(q);
+			if (reply != null)
+			{
+				String r = reply.apply(q);
+				if (r != null) new Thread(() -> owner.onMessage(this, r)).start();
+			}
+			return true;
+		}
+		@Override public boolean send(ByteString bytes) { return true; }
+		@Override public boolean close(int code, String reason) { return true; }
+		@Override public void cancel() { }
+	}
+
+	private static PushSocket tunnelled(TunnelSocket ws, String scope)
+	{
+		PushSocket p = new PushSocket(null, null, new Gson(), m -> { });
+		ws.owner = p;
+		p.scope = scope;
+		p.socket = ws;
+		p.live = true;
+		return p;
+	}
+
+	@Test
+	public void askSendsTheRequestOverTheSocketAndBuildsTheAnswer() throws Exception
+	{
+		TunnelSocket ws = new TunnelSocket();
+		ws.reply = q -> "{\"t\":\"r\",\"i\":" + q.get("i").getAsInt() + ",\"s\":201,\"h\":{\"etag\":\"\\\"e\\\"\",\"content-type\":\"application/json\"},\"b\":\"{\\\"ok\\\":1}\"}";
+		PushSocket p = tunnelled(ws, "5:1:r:d:t!Zezima");
+		Request r = new Request.Builder().url("https://anvilosrs.com/c/x/api/plugin/facts?y=1")
+			.header("Authorization", "Bearer tok").header("X-RSN", "Zezima")
+			.post(RequestBody.create(MediaType.parse("application/json"), "{\"kills\":3}")).build();
+		Response res = p.ask(r, 2_000);
+		assertNotNull(res);
+		assertEquals(201, res.code());
+		assertEquals("\"e\"", res.header("ETag"));
+		assertEquals("{\"ok\":1}", res.body().string());
+		JsonObject q = ws.sent.get(0);
+		assertEquals("POST", q.get("m").getAsString());
+		assertEquals("/c/x/api/plugin/facts?y=1", q.get("p").getAsString());
+		assertEquals("{\"kills\":3}", q.get("b").getAsString());
+		assertEquals(1, q.get("a").getAsInt());
+		assertEquals("Zezima", q.getAsJsonObject("h").get("X-RSN").getAsString());
+		assertFalse("the token never rides the message", q.getAsJsonObject("h").has("Authorization"));
+	}
+
+	@Test
+	public void askLeavesToHttpWhatItCannotOrMustNotCarry() throws Exception
+	{
+		TunnelSocket ws = new TunnelSocket();
+		ws.reply = q -> "{\"t\":\"r\",\"i\":" + q.get("i").getAsInt() + ",\"s\":0}";
+		Request get = new Request.Builder().url("https://anvilosrs.com/api/plugin/config").header("Authorization", "Bearer tok").build();
+		assertNull("no :t in the scope", tunnelled(ws, "5:1:r:d!Zezima").ask(get, 1_000));
+		PushSocket p = tunnelled(ws, "5:1:r:d:t!Zezima");
+		assertNull("the server said not made", p.ask(get, 1_000));
+		assertNull("another token", p.ask(get.newBuilder().header("Authorization", "Bearer other").build(), 1_000));
+		assertNull("another host", p.ask(get.newBuilder().url("https://example.com/api/plugin/config").build(), 1_000));
+		Request file = get.newBuilder().post(RequestBody.create(MediaType.parse("image/png"), new byte[] {1})).build();
+		assertNull("a file", p.ask(file, 1_000));
+		assertEquals("only the two the server answered s:0 were sent", 1, ws.sent.size());
+	}
+
+	@Test
+	public void aRequestSentOnASocketThatDropsFailsInsteadOfGoingAgain() throws Exception
+	{
+		TunnelSocket ws = new TunnelSocket();
+		PushSocket p = tunnelled(ws, "5:1:r:d:t!Zezima");
+		Request get = new Request.Builder().url("https://anvilosrs.com/api/plugin/config").header("Authorization", "Bearer tok").build();
+		new Thread(() -> {
+			while (p.asks.isEmpty()) Thread.yield();
+			p.lost();
+		}).start();
+		try
+		{
+			p.ask(get, 5_000);
+			fail("a sent request must not fall back");
+		}
+		catch (java.io.IOException expected)
+		{
+		}
+	}
 }
