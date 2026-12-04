@@ -5081,7 +5081,8 @@ public class AnvilPlugin extends Plugin {
 	/** A kill or a clear carries the fight; a kill inside a raid leaves the raid's fight running. */
 	void encTag(JsonObject f) {
 		var k = f.has("k") ? f.get("k").getAsString() : "";
-		if (!("kill".equals(k) || "raid".equals(k) || "tile".equals(k) && f.has("sec")) || f.has("enc") || !encWanted()) return;
+		// A combat task ("tier") carries the fight it was done in, for a tile's gear and supply limits.
+		if (!("kill".equals(k) || "raid".equals(k) || "tile".equals(k) && (f.has("sec") || f.has("tier"))) || f.has("enc") || !encWanted()) return;
 		var j = enc.json(now());
 		// A CoX clear: its rooms, as RuneLite's own Chambers of Xeric plugin scouted them.
 		if (j != null && coxRooms != null && "raid".equals(k) && f.get("key").getAsString().toLowerCase().contains("chambers")) j.add("r", coxRooms);
