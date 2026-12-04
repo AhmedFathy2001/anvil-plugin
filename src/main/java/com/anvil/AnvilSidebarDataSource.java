@@ -135,6 +135,11 @@ public class AnvilSidebarDataSource {
 		return apiClient.getCurrentRsn();
 	}
 
+	/** The Jagex Launcher's character, before the login stamps one (sent as X-RSN-Hint). */
+	String rsnHint() {
+		return apiClient.getRsnHint();
+	}
+
 	// ── The clan switcher's data ────────────────────────────────────────────────────────────────
 	//
 	// One Anvil serves every clan, so the Site URL names none of them and a person may hold seats in
