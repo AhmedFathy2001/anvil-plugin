@@ -64,6 +64,10 @@ class ObsClips extends WebSocketListener {
 	volatile Runnable offer = () -> {};
 	String[] key;
 	boolean cycling;
+	/** Buffers we started (OBS's main one, our Source Record filter's): stopped again when RuneLite closes. */
+	boolean started, srStarted;
+	/** Main buffer: was this client in OBS's live scene at the last look (null: not looked yet)? Said once when it isn't. */
+	Boolean seen;
 	/** Makes the character's folder inside it (the plugin's file API). */
 	volatile Consumer<String> mk;
 	/** A chat line for the player (why a clip didn't happen). */
@@ -123,9 +127,28 @@ class ObsClips extends WebSocketListener {
 		ask(w, "StopReplayBuffer", "a");
 	}
 
-	/** Closing: the player's own folder back in OBS, from its next buffer start (the socket closes before a cycle could finish). */
+	/**
+	 * Closing: the player's own folder back in OBS, and the buffers we started stopped (one they had
+	 * running before stays on). Their folder applies from the buffer's next start.
+	 */
 	synchronized void restore() {
-		if (ws != null && up && handle && theirs != null && key != null) ask(ws, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", theirs);
+		if (ws == null || !up) return;
+		if (handle && theirs != null && key != null) ask(ws, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", theirs);
+		if (started) ask(ws, "StopReplayBuffer", "a");
+		if (srStarted && src != null) ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_stop", "requestData", obj("source", src, "filter", F));
+	}
+
+	/** Main buffer only: is this client in OBS's live scene? (Source Record records our window whatever is live.) */
+	void shown(WebSocket w) {
+		if (perWin && !noSR || name == null) return;
+		if (src != null) ask(w, "GetSourceActive", "w", "sourceName", src);
+		else if (other) look(false);
+	}
+
+	/** Said once each time it stops being shown, so the player can fix it before a clip, not after. */
+	void look(boolean on) {
+		if (!on && !Boolean.FALSE.equals(seen)) say.accept(msg("obsNotShown"));
+		seen = on;
 	}
 
 	synchronized void close() {
@@ -166,7 +189,10 @@ class ObsClips extends WebSocketListener {
 	/** Our input found: per-window, its Source Record filter, saving into our folder (re-set on every connect: another machine's path is replaced). */
 	void filter(WebSocket w, String s) {
 		src = s;
-		if (!perWin || noSR) return;
+		if (!perWin || noSR) {
+			shown(w);
+			return;
+		}
 		var set = obj("replay_buffer", true, "replay_duration", 20, "record_mode", 0, "stream_mode", 0);
 		// One folder per character: clips/<name>.
 		var who = name == null ? null : name.replace('\u00a0', ' ');
@@ -178,6 +204,7 @@ class ObsClips extends WebSocketListener {
 		ask(w, "SetSourceFilterSettings", "a", "sourceName", s, "filterName", F, "filterSettings", set);
 		// A running buffer keeps its old folder until restarted.
 		ask(w, "CallVendorRequest", "r", "vendorName", "source-record", "requestType", "replay_buffer_start", "requestData", obj("source", s, "filter", F, "stop_existing", true));
+		srStarted = true;
 	}
 
 	/** No capture of this client in OBS. On Windows, per-window: a scene of its own (never shown) with a window capture by title. */
@@ -239,7 +266,8 @@ class ObsClips extends WebSocketListener {
 			var type = str(d, op == 5 ? "eventType" : "requestType");
 			var data = obj(d, op == 5 ? "eventData" : "responseData");
 			if (op == 0) {
-				var id = obj("rpcVersion", 1, "eventSubscriptions", 64 | 512);
+				// Scenes (4), Outputs (64), Vendors (512).
+				var id = obj("rpcVersion", 1, "eventSubscriptions", 4 | 64 | 512);
 				var a = obj(d, "authentication");
 				if (a != null && (pw == null || pw.isEmpty())) {
 					// OBS wants a password and none is set: say which, not "refused".
@@ -267,13 +295,19 @@ class ObsClips extends WebSocketListener {
 				var set = "" + obj(data, "inputSettings");
 				if (src == null && set.contains("RuneLite - ")) other = true;
 				if (src == null && name != null && Pattern.compile("RuneLite - " + Pattern.quote(name.replace('\u00a0', ' ')) + "(?![\\w -])").matcher(set.replace('\u00a0', ' ')).find()) filter(w, str(d, "requestId"));
-				else if (--left == 0 && src == null) none(w);
+				else if (--left == 0 && src == null) {
+					none(w);
+					shown(w);
+				}
 			} else if ("CreateInput".equals(type) && ok(d)) filter(w, "Anvil " + name); else if ("CreateSourceFilter".equals(type) && !ok(d) && !"601".equals(str(obj(d, "requestStatus"), "code"))) {
 				// 601: it's there from before. Anything else: no Source Record, so the main buffer it is.
 				noSR = true;
 				folder(w);
+				shown(w);
 				if (w == ws && warn == null) warn = SR;
 			} else if ("CallVendorRequest".equals(type) && !ok(d) && !"r".equals(str(d, "requestId"))) main(w);
+			else if ("GetSourceActive".equals(type) && "w".equals(str(d, "requestId"))) look(ok(d) && "true".equals(str(data, "videoActive")));
+			else if ("CurrentProgramSceneChanged".equals(type)) shown(w);
 			else if ("GetSourceActive".equals(type)) {
 				if (!ok(d)) src = null;
 				if (src == null || "true".equals(str(data, "videoActive"))) ask(w, "SaveReplayBuffer", "a");
@@ -296,6 +330,7 @@ class ObsClips extends WebSocketListener {
 				if (!on && (op == 7 || cycling)) {
 					cycling = false;
 					ask(w, "StartReplayBuffer", "a");
+					started = true;
 				}
 			} else if ("StartReplayBuffer".equals(type) && !ok(d)) {
 				if (w == ws) warn = msg("obsBufOn");
@@ -316,6 +351,7 @@ class ObsClips extends WebSocketListener {
 				// It wasn't running: start it, on the new folder.
 				cycling = false;
 				ask(w, "StartReplayBuffer", "a");
+				started = true;
 			} else if ("ReplayBufferSaved".equals(type)) {
 				// OBS tells every client it has; only a save we asked for is ours, and only from our folder.
 				var p = str(data, "savedReplayPath");
