@@ -78,6 +78,8 @@ class ObsClips extends WebSocketListener {
 	synchronized void tick(boolean on, boolean perWin, String name, String host, int port, String password) {
 		// A new character, or per-window just turned on: find our input (and its filter) again.
 		var again = !Objects.equals(name, this.name) || perWin && !this.perWin;
+		// Per-window just turned off: the main buffer takes over, so check its folder and stop our filter's buffer.
+		var off = !perWin && this.perWin;
 		this.perWin = perWin;
 		this.name = name;
 		// Per-window switched off: its "install Source Record" warning goes with it.
@@ -93,6 +95,12 @@ class ObsClips extends WebSocketListener {
 			failed(null);
 		}
 		if (again && up && ws != null) find(ws);
+		if (off && up && ws != null) {
+			if (srStarted && src != null) ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_stop", "requestData", obj("source", src, "filter", F));
+			srStarted = false;
+			folder(ws);
+			shown(ws);
+		}
 	}
 
 	/** Asks for every input's settings, to find the one capturing our window. */
