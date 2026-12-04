@@ -351,18 +351,32 @@ public class PushSocketTest
 	{
 		TunnelSocket ws = new TunnelSocket();
 		PushSocket p = tunnelled(ws, "5:1:r:d:t!Zezima");
-		Request get = new Request.Builder().url("https://anvilosrs.com/api/plugin/config").header("Authorization", "Bearer tok").build();
+		Request post = new Request.Builder().url("https://anvilosrs.com/api/plugin/facts").header("Authorization", "Bearer tok")
+			.post(RequestBody.create(MediaType.parse("application/json"), "{}")).build();
 		new Thread(() -> {
 			while (p.asks.isEmpty()) Thread.yield();
 			p.lost();
 		}).start();
 		try
 		{
-			p.ask(get, 5_000);
+			p.ask(post, 5_000);
 			fail("a sent request must not fall back");
 		}
 		catch (java.io.IOException expected)
 		{
 		}
+	}
+
+	@Test
+	public void aReadOnASocketThatDropsGoesOverHttpInstead() throws Exception
+	{
+		TunnelSocket ws = new TunnelSocket();
+		PushSocket p = tunnelled(ws, "5:1:r:d:t!Zezima");
+		Request get = new Request.Builder().url("https://anvilosrs.com/api/plugin/config").header("Authorization", "Bearer tok").build();
+		new Thread(() -> {
+			while (p.asks.isEmpty()) Thread.yield();
+			p.lost();
+		}).start();
+		assertNull("a read is asked again over HTTP", p.ask(get, 5_000));
 	}
 }
