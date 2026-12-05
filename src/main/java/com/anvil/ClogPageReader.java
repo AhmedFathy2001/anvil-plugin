@@ -115,12 +115,13 @@ class ClogPageReader {
 	/**
 	 * Whether a cell is an item the account has.
 	 *
-	 * <p>The log draws unobtained items dimmed (non-zero opacity) with no quantity; obtained ones are
-	 * fully opaque and carry their count. Either signal alone has an edge case, so both are accepted
-	 * and the header's "Obtained: N" arbitrates — see {@link #read}.
+	 * <p>The log draws unobtained items dimmed (non-zero opacity); obtained ones fully opaque. The
+	 * quantity is no signal: missing items carry one too, which counted every item on a page as owned
+	 * and failed the header's "Obtained: N" check on every page. Opacity alone, as RuneLite's own
+	 * chat commands read it.
 	 */
 	static boolean isObtained(Widget cell) {
-		return cell != null && cell.getItemId() > 0 && (cell.getOpacity() == 0 || cell.getItemQuantity() > 0);
+		return cell != null && cell.getItemId() > 0 && cell.getOpacity() == 0;
 	}
 
 	/** A {@link #COUNT_LINE} time ([h:]m:ss[.cc]) in centiseconds. */
