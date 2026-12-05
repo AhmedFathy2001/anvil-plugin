@@ -5873,6 +5873,7 @@ public class AnvilPlugin extends Plugin {
 			// Rate-limited: background sync, nothing to tell the player, just wait as long as the site asked.
 			// Refused outright (a malformed page, a site that doesn't take these): dropping the batch is the
 			// only way out of an otherwise permanent 30-second retry loop.
+			log.debug("clog pages sending: {}", batch.size());
 			if (pushBatch("Collection log pages", clogBackoff, now, () -> {
 				api.submitClogPages(batch, clogSync.syncedPages());
 				return batch;
