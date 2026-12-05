@@ -10528,11 +10528,6 @@ public class AnvilPlugin extends Plugin {
 	void eventChatLine(JsonObject m) {
 		// "chat:<event>:<channel>": where "Reply in" posts, and the line's colours.
 		var feed = m.getAsJsonArray("feeds").get(0).getAsString().split(":");
-		// Another team's line: this character plays a different team there. One login can seat two
-		// characters on two teams, and lines go to the person, so each client keeps only its own team's.
-		var cfg = site;
-		if (feed.length > 3 && "team".equals(feed[2]) && cfg != null && cfg.boards != null)
-			for (var b : cfg.boards) if (String.valueOf(b.eventId).equals(feed[1]) && b.teamId > 0 && !String.valueOf(b.teamId).equals(feed[3])) return;
 		// Off here, or this board switched off on the site: the panel's Feed tab gets a dot instead.
 		if (!config.eventChatbox() || chatboxOff.contains(feed[1])) {
 			if (panel != null) panel.feedUnread();
