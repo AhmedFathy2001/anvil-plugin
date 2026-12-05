@@ -40,7 +40,6 @@ import static com.anvil.RuleEngine.*;
 import static com.anvil.RuleEngine.key;
 import java.util.Collection;
 import com.anvil.AnvilMoments.*;
-import com.anvil.ChatPalette.*;
 import lombok.*;
 import com.anvil.PendingSubmissionStore.*;
 import com.anvil.PluginConfigResponse.*;
@@ -54,7 +53,6 @@ import net.runelite.api.coords.*;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.*;
 import net.runelite.api.gameval.ItemID;
-import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.widgets.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.callback.*;
@@ -91,7 +89,6 @@ import java.util.concurrent.atomic.*;
 import java.util.function.*;
 import java.util.regex.*;
 import java.util.concurrent.locks.*;
-import net.runelite.client.util.Filepath;
 
 @Slf4j
 @PluginDescriptor(
@@ -162,8 +159,6 @@ public class AnvilPlugin extends Plugin {
 	// Every table a config reads (tiles, teams, events, seats, submissions, completions) pushes on
 	// change, and a (re)connect sends the team's view at once — so this is only a long safety net.
 	static final long PUSH_FALLBACK_MS = 600_000L, DEDUP_WINDOW_MS = 3_000, CLOG_LOOT_DEDUP_MS = 5 * 60_000, PVP_KILL_MS = 6_000, PVP_MINLOOT_LOOT_WINDOW_MS = 20_000, RARE_DEDUP_WINDOW_MS = 5_000,
-	// KC ticks per kill; wait out a streak before pushing. Even a long window beats hiscores' ~1h.
-	KC_PUSH_COALESCE_MS = 15_000,
 	/** Long enough for a kill's two loot events (and a pet's chat lines) to settle into one entry. */
 	MOMENT_PUSH_COALESCE_MS = 8_000,
 	// Gathering is a slow trickle (a catch every few seconds): catches are held per tile and sent
@@ -933,7 +928,8 @@ public class AnvilPlugin extends Plugin {
 	activityPush = statPush("Activity", true, b -> api.submitStatActivities(b));
 
 	CoalescedPush statPush(String what, boolean onlyRises, CoalescedPush.Sender send) {
-		return new CoalescedPush(what, KC_PUSH_COALESCE_MS, onlyRises, () -> executor, this::statPushAllowed, send, this::refreshConfig);
+		// 15s: KC ticks per kill; wait out a streak before pushing. Even a long window beats hiscores' ~1h.
+		return new CoalescedPush(what, 15_000, onlyRises, () -> executor, this::statPushAllowed, send, this::refreshConfig);
 	}
 	// ── Recap "fun stat" counters (deaths + total loot GP) for the active event. Cosmetic only (feeds the
 	// end-of-event superlatives — never scoring). Held per-event and PERSISTED to the config store so a
@@ -1039,6 +1035,18 @@ public class AnvilPlugin extends Plugin {
 	Set<Integer> lastWornItemIds = emptySet();
 
 	/** Drop the held-item baseline, so the next snapshot re-seeds instead of reading it all as a gain. */
+	void encStart() {
+		enc.start(now());
+		limFailed.clear();
+		encDirty = true;
+	}
+
+	void forgetItems() {
+		itemsSeen.clear();
+		itemsSent.clear();
+		stateSent = null;
+	}
+
 	void forgetHeldItems() {
 		lastHeldItemCounts = null;
 		heldItemsDirty = false;
@@ -1880,9 +1888,7 @@ public class AnvilPlugin extends Plugin {
 		if ("shareSeasonal".equals(key) && panel != null) invokeLater(panel::seasonalChanged);
 		if ("shareItems".equals(key)) {
 			// Off: what was sent goes, for every character (shareItems), and nothing more is sent. On: read what's held now.
-			itemsSeen.clear();
-			itemsSent.clear();
-			stateSent = null;
+			forgetItems();
 			cfgSet("itemsWiped", config.shareItems() ? "" : "|");
 			if (config.shareItems()) onClient(() -> SHARED.keySet().forEach(id -> seeItems(id, client.getItemContainer(id))));
 		}
@@ -2426,11 +2432,7 @@ public class AnvilPlugin extends Plugin {
 				lastToaRaidLevel = 0;
 			}
 			for (var p : client.getPlayers()) noteInstancePlayer(p);
-			if (encWanted()) {
-				enc.start(now());
-				limFailed.clear();
-				encDirty = true;
-			}
+			if (encWanted()) encStart();
 		}
 		if (!inInstance && wasInInstance) {
 			runEnd(); // left: the run is over, sent while its fight is still in hand
@@ -2614,9 +2616,7 @@ public class AnvilPlugin extends Plugin {
 			// The bag's contents are per account and re-sent after login; forget them.
 			lootingBagBefore = lootingBagNow = bagWatchBase = null;
 			bagWatchSource = null;
-			itemsSeen.clear(); // another character may log in next
-			itemsSent.clear();
-			stateSent = null;
+			forgetItems(); // another character may log in next
 			tripEnd(true);
 			tripOverlay.warn = null;
 			recentDropLines.clear();
@@ -3201,11 +3201,7 @@ public class AnvilPlugin extends Plugin {
 			// Remember WHAT we're fighting, which a death is later attributed against. One field
 			// write per landed hit.
 			if (actor instanceof NPC && encWanted()) {
-				if (!enc.on) {
-					enc.start(now());
-					limFailed.clear();
-					encDirty = true;
-				}
+				if (!enc.on) encStart();
 				enc.lastHit = now();
 				encFoe = (NPC) actor;
 				// Autocasting is one Attack click, often before the fight starts: a hit while it's set is a spell.
