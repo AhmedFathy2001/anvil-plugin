@@ -168,7 +168,7 @@ public class AnvilPlugin extends Plugin {
 	// The duration line and the activity-identifying line are separate, adjacent chat messages,
 	// and the order varies (Inferno prints "Duration:" first; most others print the kill/completion
 	// count first). We buffer recent lines + a pending duration so either order resolves.
-	TIMED_PAIR_MS = 8_000,
+	TIMED_PAIR_MS = 8_000;
 	// Where our title-bar buttons sit, measured from each bar's RIGHT edge. The collection log's
 	// close button ends at 28 and WikiSync's button takes 33..104, so we start after it; the clan
 	// window has only its close button, so we sit straight beside that.
@@ -184,8 +184,7 @@ public class AnvilPlugin extends Plugin {
 	// COLLECTION_INIT = 2240, inlined at its one use.
 	/** And no longer than this, so a transmit that yields nothing can't wedge the guard on. */
 	// CLOG_TRANSMIT_MAX_TICKS = 50, inlined at its one use.
-	/** Hard floor between two transmit requests, whatever the guard believes. */
-	CLOG_TRANSMIT_COOLDOWN_MS = 10_000L;
+	// CLOG_TRANSMIT_COOLDOWN_MS = 10s, inlined: a hard floor between two transmit requests, whatever the guard believes.
 	@Inject StartSpotMarker startSpotMarker;
 	@Inject StartProofOverlay startProofOverlay;
 	@Inject TripWarnOverlay tripOverlay;
@@ -399,7 +398,7 @@ public class AnvilPlugin extends Plugin {
 	/** Ticks counted since the last whole minute was banked; 100 ticks ≈ 60s. */
 	eventTicks,
 	/** Failed moment pushes in a row; the retry wait doubles from MOMENT_PUSH_COALESCE_MS to 5 minutes. Guarded by `moments`. */
-	momentFailures, activityPollCountdown = ACTIVITY_POLL_TICKS, nameCheckCountdown = NAME_CHECK_TICKS,
+	momentFailures, activityPollCountdown = 100, nameCheckCountdown = 10,
 	// ---- Deathless-raid tiles --------------------------------------------------------------
 	// Player deaths (anyone — raid instances are private, so any player is a party member)
 	// observed since the local player last entered an instance. Consulted when a raid
@@ -679,7 +678,7 @@ public class AnvilPlugin extends Plugin {
 	// Bumped whenever a shipped default changes in a way existing installs should adopt. RuneLite
 	// persists every setting the moment a plugin first runs, so a new default alone reaches nobody
 	// who has already used the plugin — the migration below is what actually moves them.
-	CFG_DEFAULTS_VERSION = "configDefaultsVersion",
+	// CFG_DEFAULTS_VERSION = "configDefaultsVersion", inlined in INTERNAL_STATE_KEYS.
 	// Vestige-rotation counts, per RSN ("boss=rolls:exact;…"). Per-account because the cycle is
 	// account state; a shared config key would smear an alt's rolls into the main's.
 	CFG_VESTIGE_ROLLS = "vestigeRolls",
@@ -948,19 +947,19 @@ public class AnvilPlugin extends Plugin {
 	// Ticks between safety re-reads. The varbit hook is what makes a finished clue land in seconds;
 	// this is the backstop for a counter that moves without one firing (or fires before login
 	// completes), which is cheap enough at one pass a minute to be worth not having to be sure.
-	static final int ACTIVITY_POLL_TICKS = 100,
+	// ACTIVITY_POLL_TICKS = 100 (inlined at activityPollCountdown).
 	// OSRS lets a player change their name in game, without logging out, so the RSN stamped at login
 	// can go stale mid-session. Every request would then keep reporting the OLD name (with the right
 	// hash), the site would never see the rename, and the next roster sync would split the character
 	// into the dead name and a stranger holding the new one. Re-read it every few ticks.
-	NAME_CHECK_TICKS = 10,
+	// NAME_CHECK_TICKS = 10 (inlined at nameCheckCountdown).
 	// LOOTING-BAG CHEST LOOT. RuneLite's loot tracker reads a Larran's chest by diffing the INVENTORY
 	// around the "You have opened Larran's … chest" line, so whatever the game puts straight into an
 	// open looting bag never reaches its LootReceived — and so never reached any tile. We keep the
 	// bag's last known contents and, around that same line, credit what the bag gained. Only ever
 	// the bag's part: the inventory part still comes through RuneLite, so nothing counts twice.
 	// → chat-patterns.json "chest.larran" (ChatPatterns).
-	LOOTING_BAG_WATCH_TICKS = 5,
+	static final int LOOTING_BAG_WATCH_TICKS = 5,
 	/** Fires once the collection log interface has finished setting itself up. */
 	COLLECTION_LOG_SETUP = 7797;
 
@@ -1862,7 +1861,7 @@ public class AnvilPlugin extends Plugin {
 		return delegate;
 	}
 
-	static final Set<String> INTERNAL_STATE_KEYS = Set.of(CFG_DEFAULTS_VERSION, CFG_FIRST_RUN_NUDGES, CFG_ANNOUNCED, "settingsMovedNoted", "itemsWiped");
+	static final Set<String> INTERNAL_STATE_KEYS = Set.of("configDefaultsVersion", CFG_FIRST_RUN_NUDGES, CFG_ANNOUNCED, "settingsMovedNoted", "itemsWiped");
 	static final List<String> CTR_KEYS = List.of("recapCounterEventId", "recapCounterDeaths", "recapCounterLootGp", "recapCounterPvpKills", "recapCounterBiggestHit", "recapCounterMinutes", "recapCounterCaTasks"),
 	// Per-RSN state keys are stored as "<prefix>:<rsn>".
 	INTERNAL_STATE_PREFIXES = List.of(CFG_VESTIGE_ROLLS + ":", CFG_CLOG_STATE + ":", CFG_PB_STATE + ":", CFG_CLOG_FINGERPRINT + ":", CFG_PB_IMPORTED + ":");
@@ -2127,7 +2126,7 @@ public class AnvilPlugin extends Plugin {
 		// Second belt, because the first one failing crashed someone's game: never fire twice inside
 		// this window whatever the flag says. A missed sync waits for the next open; a loop does not.
 		var now = now();
-		if (now - lastClogTransmitAt < CLOG_TRANSMIT_COOLDOWN_MS) return COOLING_DOWN;
+		if (now - lastClogTransmitAt < 10_000L) return COOLING_DOWN;
 		// Only with the log actually on screen — the ops below address ITS widgets.
 		if (client.getWidget(InterfaceID.Collection.FRAME) == null) return LOG_CLOSED;
 
@@ -2166,7 +2165,7 @@ public class AnvilPlugin extends Plugin {
 		onClient(() -> {
 			var r = requestClogTransmit();
 			if (r == STARTED) manualSyncAt = now();
-			tell(msg("transmit." + r, secs(CLOG_TRANSMIT_COOLDOWN_MS - (now() - lastClogTransmitAt))));
+			tell(msg("transmit." + r, secs(10_000L - (now() - lastClogTransmitAt))));
 		});
 	}
 
@@ -2397,11 +2396,11 @@ public class AnvilPlugin extends Plugin {
 		// land in seconds; this catches anything that moved without one reaching us — most obviously
 		// the counters that were already set before we logged in.
 		if (--activityPollCountdown <= 0) {
-			activityPollCountdown = ACTIVITY_POLL_TICKS;
+			activityPollCountdown = 100;
 			queueActivity();
 		}
 		if (--nameCheckCountdown <= 0) {
-			nameCheckCountdown = NAME_CHECK_TICKS;
+			nameCheckCountdown = 10;
 			// An in-game rename mid-session: re-running the login round-trips is what lets the site's
 			// hash-matched rename path see the new name. The stamp moves first, here, so the next check
 			// doesn't re-greet while this one is in flight.
@@ -2488,7 +2487,28 @@ public class AnvilPlugin extends Plugin {
 			bagWatchSource = null;
 			bagWatchBase = null;
 		}
-		trackLmsTick();
+		if (varbit(BR_INGAME) == 1) {
+			if (!lmsInGame) {
+				lmsInGame = true;
+				lmsPlaced = false;
+				lmsSurvivors = lmsKills = 0;
+			}
+			var survivors = client.getWidget(BrOverlay.SURVIVOR_COUNT);
+			if (survivors != null && !survivors.isHidden()) {
+				int n = parseLeadingInt(survivors.getText());
+				if (n > 0) lmsSurvivors = n;
+			}
+			lmsKills = varbit(BR_KILLCOUNT);
+		} else if (lmsInGame) {
+			lmsInGame = false;
+			lmsEndedTick = tick();
+			// Game ended without us dying (a death records placement via onActorDeath). A win fires no
+			// death — the game just ends. The last survivor reading is usually 1, but landing the final
+			// kill can end the game before a tick samples "1", leaving a stale 2. So treat "ended in the
+			// final duel (1 or 2 left) without ever dying" as a win; 3+ still standing means an x-log /
+			// spectate exit and records nothing. (0 = never got a reading — ambiguous, skip.)
+			if (!lmsPlaced && lmsSurvivors >= 1 && lmsSurvivors <= 2) recordLmsPlacement(1);
+		}
 	}
 
 	/** The relay's rooms, re-sent from the executor. */
@@ -2517,32 +2537,7 @@ public class AnvilPlugin extends Plugin {
 	// missed wins whenever the counter wasn't sampled in time (it can read 0, or stay at 3 when the
 	// final kills land in one tick) — a reported LMS win that never reached its tile.
 	// "You are victorious!" → chat-patterns.json "lms.victory" (ChatPatterns).
-
-	void trackLmsTick() {
-		var inGame = varbit(BR_INGAME) == 1;
-		if (inGame) {
-			if (!lmsInGame) {
-				lmsInGame = true;
-				lmsPlaced = false;
-				lmsSurvivors = lmsKills = 0;
-			}
-			var survivors = client.getWidget(BrOverlay.SURVIVOR_COUNT);
-			if (survivors != null && !survivors.isHidden()) {
-				int n = parseLeadingInt(survivors.getText());
-				if (n > 0) lmsSurvivors = n;
-			}
-			lmsKills = varbit(BR_KILLCOUNT);
-		} else if (lmsInGame) {
-			lmsInGame = false;
-			lmsEndedTick = tick();
-			// Game ended without us dying (a death records placement via onActorDeath). A win fires no
-			// death — the game just ends. The last survivor reading is usually 1, but landing the final
-			// kill can end the game before a tick samples "1", leaving a stale 2. So treat "ended in the
-			// final duel (1 or 2 left) without ever dying" as a win; 3+ still standing means an x-log /
-			// spectate exit and records nothing. (0 = never got a reading — ambiguous, skip.)
-			if (!lmsPlaced && lmsSurvivors >= 1 && lmsSurvivors <= 2) recordLmsPlacement(1);
-		}
-	}
+	// The survivor inference itself runs at the end of onGameTick.
 
 	/**
 	 * Submits a qualifying LMS finish to every LMS tile whose placement cap covers it,
