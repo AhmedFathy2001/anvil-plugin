@@ -36,9 +36,7 @@ class PushStash {
 		/** Fingerprint of the sign-in token the facts were queued under: another sign-in doesn't send them. */
 		String account;
 
-		boolean isEmpty() {
-			return empty(kc) && empty(xp) && empty(activity) && empty(moments) && facts.size() == 0;
-		}
+		boolean isEmpty() { return empty(kc) && empty(xp) && empty(activity) && empty(moments) && facts.size() == 0; }
 	}
 
 	final Gson gson;
@@ -124,7 +122,5 @@ class PushStash {
 	}
 
 	/** Signed out: drop every character's saved pushes. */
-	void clearAll() {
-		listFiles(ensureDir(dir), n -> n.startsWith("pushes-")).forEach(DiskFiles::deleteQuietly);
-	}
+	void clearAll() { listFiles(ensureDir(dir), n -> n.startsWith("pushes-")).forEach(DiskFiles::deleteQuietly); }
 }

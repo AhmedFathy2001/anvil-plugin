@@ -45,11 +45,7 @@ class StartProofOverlay extends OverlayPanel {
 		return null;
 	}
 
-	void title(String text, Color color) {
-		panelComponent.getChildren().add(TitleComponent.builder().text(text).color(color).build());
-	}
+	void title(String text, Color color) { panelComponent.getChildren().add(TitleComponent.builder().text(text).color(color).build()); }
 
-	void line(String left, String right, Color rightColor) {
-		panelComponent.getChildren().add(LineComponent.builder().left(left).right(right).rightColor(rightColor).build());
-	}
+	void line(String left, String right, Color rightColor) { panelComponent.getChildren().add(LineComponent.builder().left(left).right(right).rightColor(rightColor).build()); }
 }

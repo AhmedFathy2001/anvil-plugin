@@ -51,34 +51,22 @@ public class AnvilSidebarDataSource {
 	}
 
 	/** A character's Supporter look from the plugin's own list (ChatFlair), or null. */
-	ChatFlair.Entry flairOf(String rsn) {
-		return fromPlugin(p -> p.flairOf(rsn), null);
-	}
+	ChatFlair.Entry flairOf(String rsn) { return fromPlugin(p -> p.flairOf(rsn), null); }
 
 	/** Is this clip in the play cycle? */
-	boolean bannerSoundOn(String clip) {
-		return fromPlugin(p -> p.bannerSound.isSelected(clip), false);
-	}
+	boolean bannerSoundOn(String clip) { return fromPlugin(p -> p.bannerSound.isSelected(clip), false); }
 
 	/** Flip one clip in or out of the cycle. */
-	void toggleBannerSound(String clip) {
-		withPlugin(p -> p.toggleBannerSound(clip));
-	}
+	void toggleBannerSound(String clip) { withPlugin(p -> p.toggleBannerSound(clip)); }
 
 	/** Copy the sounds folder's path — hub releases may not open a file manager (see Clipboards). */
-	void copyBannerSoundsPath() {
-		withPlugin(AnvilPlugin::copyBannerSoundsPath);
-	}
+	void copyBannerSoundsPath() { withPlugin(AnvilPlugin::copyBannerSoundsPath); }
 
 	/** Import a .wav into {@code kind}'s clips folder. */
-	void importSounds(BannerSoundService.Kind kind) {
-		withPlugin(p -> p.importSounds(kind));
-	}
+	void importSounds(BannerSoundService.Kind kind) { withPlugin(p -> p.importSounds(kind)); }
 
 	/** {@code kind}'s clips; for missions, the folder that decides between a clip and the built-in chime. */
-	List<String> sounds(BannerSoundService.Kind kind) {
-		return fromPlugin(p -> p.bannerSound.listClips(kind), Collections.emptyList());
-	}
+	List<String> sounds(BannerSoundService.Kind kind) { return fromPlugin(p -> p.bannerSound.listClips(kind), Collections.emptyList()); }
 
 	/**
 	 * The STARTING SHOT this account still owes on the addressed clan's live event (site lib/startProof),
@@ -119,9 +107,7 @@ public class AnvilSidebarDataSource {
 	 * clan (a 404 config) — the You and Lookup tabs are exactly what someone without a clan should
 	 * still get. False ⇒ no tabs, and a lookup opens the browser.
 	 */
-	boolean supportsPluginUi() {
-		return config.get() != null || apiClient.signedInWithoutClan();
-	}
+	boolean supportsPluginUi() { return config.get() != null || apiClient.signedInWithoutClan(); }
 
 	/** The game's name lists for Lookup's suggestions; {@code then} runs on the client thread. */
 	void lookupNames(Consumer<LookupSuggestions.Names> then) {
@@ -131,14 +117,10 @@ public class AnvilSidebarDataSource {
 	}
 
 	/** The character logged in right now, or null at the login screen. */
-	String myRsn() {
-		return apiClient.getCurrentRsn();
-	}
+	String myRsn() { return apiClient.getCurrentRsn(); }
 
 	/** The Jagex Launcher's character, before the login stamps one (sent as X-RSN-Hint). */
-	String rsnHint() {
-		return apiClient.getRsnHint();
-	}
+	String rsnHint() { return apiClient.getRsnHint(); }
 
 	// ── The clan switcher's data ────────────────────────────────────────────────────────────────
 	//
@@ -178,9 +160,7 @@ public class AnvilSidebarDataSource {
 	}
 
 	/** The member's explicit pick, or "" when they are on Auto and the site is deciding. */
-	String chosenClan() {
-		return fromPlugin(AnvilPlugin::getChosenClan, "");
-	}
+	String chosenClan() { return fromPlugin(AnvilPlugin::getChosenClan, ""); }
 
 	// ---- Weekly competitions (SOTW/BOTW) as sidebar events ----------------------------------------
 

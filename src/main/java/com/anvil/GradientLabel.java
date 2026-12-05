@@ -35,9 +35,7 @@ class GradientLabel extends JLabel {
 	static Window watched;
 	/** Follows the client window coming to the front and going behind (listening only, no input). */
 	static final WindowAdapter FRONT = new WindowAdapter() {
-		public void windowActivated(WindowEvent e) {
-			active = true;
-		}
+		public void windowActivated(WindowEvent e) { active = true; }
 
 		public void windowDeactivated(WindowEvent e) {
 

@@ -63,18 +63,12 @@ class ClogFullSync {
 	 * Has a complete-looking transmit settled? True once nothing has arrived for {@link #QUIET_MS}
 	 * and enough items landed to be a log rather than a fragment.
 	 */
-	boolean isDue(long now) {
-		return receiving && lastItemAt > 0 && items.size() >= MIN_ITEMS && now - lastItemAt >= QUIET_MS;
-	}
+	boolean isDue(long now) { return receiving && lastItemAt > 0 && items.size() >= MIN_ITEMS && now - lastItemAt >= QUIET_MS; }
 
 	/** Everything received, as an unmodifiable snapshot. Does not clear — see {@link #onSent}. */
-	synchronized Map<Integer, Integer> snapshot() {
-		return Collections.unmodifiableMap(new LinkedHashMap<>(items));
-	}
+	synchronized Map<Integer, Integer> snapshot() { return Collections.unmodifiableMap(new LinkedHashMap<>(items)); }
 
-	int size() {
-		return items.size();
-	}
+	int size() { return items.size(); }
 
 	/**
 	 * A cheap fingerprint of what was received, so an unchanged log isn't pushed twice.
@@ -94,17 +88,13 @@ class ClogFullSync {
 	}
 
 	/** The push landed: drop the batch and stand down until the next transmit. */
-	void onSent() {
-		reset();
-	}
+	void onSent() { reset(); }
 
 	/**
 	 * The push failed. Keeps the items so the next tick can retry, but stops the clock restarting —
 	 * a site that is down must not cost the player their transmit.
 	 */
-	void onSendFailed(long now) {
-		lastItemAt = now;
-	}
+	void onSendFailed(long now) { lastItemAt = now; }
 
 	/** Account switch / logout: a half-received log belongs to nobody. */
 	synchronized void reset() {

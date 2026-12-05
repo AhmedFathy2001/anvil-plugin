@@ -102,13 +102,9 @@ class ProfileLookup {
 	 * chat makes it the top row — the left-click on a name. Chat names always take {@code -2}, under
 	 * that option, so a click on a name never opens a lookup.
 	 */
-	static int menuIndex(int groupId, int placement) {
-		return placement > 0 || groupId == CHATBOX || groupId == PM_CHAT ? -2 : -1;
-	}
+	static int menuIndex(int groupId, int placement) { return placement > 0 || groupId == CHATBOX || groupId == PM_CHAT ? -2 : -1; }
 
-	static boolean sameTarget(String a, String b) {
-		return Text.removeTags(a == null ? "" : a).equals(Text.removeTags(b == null ? "" : b));
-	}
+	static boolean sameTarget(String a, String b) { return Text.removeTags(a == null ? "" : a).equals(Text.removeTags(b == null ? "" : b)); }
 
 	void startUp() {
 		eventBus.register(this);

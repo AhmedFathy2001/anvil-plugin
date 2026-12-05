@@ -36,9 +36,7 @@ class SetupNudge {
 	/**
 	 * @param firstRunShown how many times the first-run line has already been printed on this install
 	 */
-	static Kind decide(String token, int firstRunShown) {
-		return (token == null || token.trim().isEmpty()) && firstRunShown < FIRST_RUN_NUDGES ? Kind.FIRST_RUN : Kind.NONE;
-	}
+	static Kind decide(String token, int firstRunShown) { return (token == null || token.trim().isEmpty()) && firstRunShown < FIRST_RUN_NUDGES ? Kind.FIRST_RUN : Kind.NONE; }
 
 	/**
 	 * The chat lines for a decision, in order. Empty for {@link Kind#NONE}.

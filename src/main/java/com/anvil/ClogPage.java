@@ -53,7 +53,5 @@ class ClogPage {
 		hash = h;
 	}
 
-	static long fold(long h, int value) {
-		return (h ^ value) * 0x100000001b3L;
-	}
+	static long fold(long h, int value) { return (h ^ value) * 0x100000001b3L; }
 }

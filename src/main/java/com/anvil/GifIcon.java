@@ -52,13 +52,9 @@ class GifIcon implements Icon {
 		return last = c;
 	}
 
-	public int getIconWidth() {
-		return frames[0].getWidth();
-	}
+	public int getIconWidth() { return frames[0].getWidth(); }
 
-	public int getIconHeight() {
-		return frames[0].getHeight();
-	}
+	public int getIconHeight() { return frames[0].getHeight(); }
 
 	public void paintIcon(Component c, Graphics g, int x, int y) {
 		if (c != null && frames.length > 1) {
@@ -188,9 +184,7 @@ class GifIcon implements Icon {
 		return placed ? f : null;
 	}
 
-	static String attr(NamedNodeMap a, String k) {
-		return a.getNamedItem(k).getNodeValue();
-	}
+	static String attr(NamedNodeMap a, String k) { return a.getNamedItem(k).getNodeValue(); }
 
 	static BufferedImage copyOf(BufferedImage src) {
 		var out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);

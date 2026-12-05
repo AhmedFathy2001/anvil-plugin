@@ -141,9 +141,7 @@ class DeviceSignIn {
 	}
 
 	/** Stop polling: any step not yet run is skipped and the callbacks never fire. */
-	void cancel() {
-		cancelled = true;
-	}
+	void cancel() { cancelled = true; }
 
 	void schedule(Runnable step, long delayMs) {
 		scheduler.accept(() -> {

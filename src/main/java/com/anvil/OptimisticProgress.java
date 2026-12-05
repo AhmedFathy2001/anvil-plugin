@@ -33,9 +33,7 @@ class OptimisticProgress {
 	/** Told when the site's count for a tile went DOWN (a deleted submission): views showing the old one redraw. */
 	volatile Runnable onDrop;
 
-	void onDrop(Runnable r) {
-		onDrop = r;
-	}
+	void onDrop(Runnable r) { onDrop = r; }
 
 	/** This client now has the tile at {@code current} (an absolute team count it just bumped to). */
 	void raise(int tileId, long current, long now) {
@@ -82,9 +80,7 @@ class OptimisticProgress {
 	}
 
 	/** The floor plus teammates' live gains: display only. Credits build on {@link #floor}, never on what others relayed. */
-	long shown(int tileId, long now) {
-		return Math.max(floor(tileId, now), relayed(tileId, now));
-	}
+	long shown(int tileId, long now) { return Math.max(floor(tileId, now), relayed(tileId, now)); }
 
 	/**
 	 * The site has this tile at {@code siteCurrent} (see {@link #seenSite}). A LOWER number than seen

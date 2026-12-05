@@ -120,9 +120,7 @@ class ClogPageReader {
 	 * and failed the header's "Obtained: N" check on every page. Opacity alone, as RuneLite's own
 	 * chat commands read it.
 	 */
-	static boolean isObtained(Widget cell) {
-		return cell != null && cell.getItemId() > 0 && cell.getOpacity() == 0;
-	}
+	static boolean isObtained(Widget cell) { return cell != null && cell.getItemId() > 0 && cell.getOpacity() == 0; }
 
 	/** A {@link #COUNT_LINE} time ([h:]m:ss[.cc]) in centiseconds. */
 	static int centis(Matcher m) {
@@ -131,9 +129,7 @@ class ClogPageReader {
 		return t;
 	}
 
-	static String strip(String raw) {
-		return raw == null ? "" : TAGS.matcher(raw).replaceAll("").trim();
-	}
+	static String strip(String raw) { return raw == null ? "" : TAGS.matcher(raw).replaceAll("").trim(); }
 
 	static int parseInt(String raw) {
 		try {

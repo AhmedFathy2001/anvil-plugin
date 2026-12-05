@@ -32,9 +32,7 @@ class WorldInfo {
 	static final int MAX_ACTIVITY = 64;
 
 	/** The world's flags as a stable, comma-separated list of names ("DEADMAN,MEMBERS"); null for none. */
-	static String types(Collection<WorldType> types) {
-		return types == null || types.isEmpty() ? null : types.stream().map(Enum::name).sorted().collect(Collectors.joining(","));
-	}
+	static String types(Collection<WorldType> types) { return types == null || types.isEmpty() ? null : types.stream().map(Enum::name).sorted().collect(Collectors.joining(",")); }
 
 	/**
 	 * The world-list activity, cleaned to something that can ride in an HTTP header: printable ASCII
@@ -63,12 +61,8 @@ class WorldInfo {
 	}
 
 	/** Is this world a separate save (Leagues, Deadman, hardcore, …)? */
-	static boolean separateSave(Collection<WorldType> types) {
-		return types != null && !Collections.disjoint(types, SEPARATE_SAVE);
-	}
+	static boolean separateSave(Collection<WorldType> types) { return types != null && !Collections.disjoint(types, SEPARATE_SAVE); }
 
 	/** May a level-up post here? The main game, or a separate save the site sent level rules for. */
-	static boolean levelsPost(Collection<WorldType> types, boolean modeRules) {
-		return (types == null || Collections.disjoint(types, PRESET)) && (!separateSave(types) || modeRules);
-	}
+	static boolean levelsPost(Collection<WorldType> types, boolean modeRules) { return (types == null || Collections.disjoint(types, PRESET)) && (!separateSave(types) || modeRules); }
 }

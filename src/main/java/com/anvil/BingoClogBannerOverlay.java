@@ -65,9 +65,7 @@ public class BingoClogBannerOverlay extends Overlay {
 	}
 
 	/** Backwards-compatible entry point used by the existing drop call site. */
-	boolean show(String label, int current, int required) {
-		return show("Anvil Bingo", current >= required ? "Tile complete!" : "Progress:", required > 1 ? label + " (" + current + "/" + required + ")" : label);
-	}
+	boolean show(String label, int current, int required) { return show("Anvil Bingo", current >= required ? "Tile complete!" : "Progress:", required > 1 ? label + " (" + current + "/" + required + ")" : label); }
 
 	/** Full three-line control. False when it folded into the "+N more" banner (play no sound). */
 	boolean show(String top, String middle, String bottom) {

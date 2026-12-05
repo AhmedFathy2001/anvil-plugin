@@ -113,9 +113,7 @@ class AnvilMoments {
 		trim();
 	}
 
-	void trim() {
-		while (pending.size() > MAX_QUEUED) pending.remove(pending.keySet().iterator().next());
-	}
+	void trim() { while (pending.size() > MAX_QUEUED) pending.remove(pending.keySet().iterator().next()); }
 
 	/**
 	 * Fill in the name of something already queued — a pet is announced by one chat line and named
@@ -139,18 +137,12 @@ class AnvilMoments {
 		return true;
 	}
 
-	synchronized boolean isEmpty() {
-		return pending.isEmpty();
-	}
+	synchronized boolean isEmpty() { return pending.isEmpty(); }
 
-	synchronized int size() {
-		return pending.size();
-	}
+	synchronized int size() { return pending.size(); }
 
 	/** The next batch to send. Stays queued until {@link #onSent} confirms it — a failed push retries. */
-	synchronized List<Moment> nextBatch() {
-		return pending.values().stream().limit(BATCH).collect(Collectors.toList());
-	}
+	synchronized List<Moment> nextBatch() { return pending.values().stream().limit(BATCH).collect(Collectors.toList()); }
 
 	/** Drop what the site has taken. */
 	synchronized void onSent(List<Moment> batch) {
@@ -159,9 +151,7 @@ class AnvilMoments {
 	}
 
 	/** Everything waiting, oldest first — for saving across a logout or restart. */
-	synchronized List<Moment> snapshot() {
-		return new ArrayList<>(pending.values());
-	}
+	synchronized List<Moment> snapshot() { return new ArrayList<>(pending.values()); }
 
 	/**
 	 * Queue saved moments again, skipping any older than {@code maxAgeMs} — the site files a moment by
@@ -179,9 +169,7 @@ class AnvilMoments {
 	}
 
 	/** Forget everything — a different account logging in doesn't inherit this one's moments. */
-	synchronized void reset() {
-		pending.clear();
-	}
+	synchronized void reset() { pending.clear(); }
 
 	/**
 	 * A key for one thing that happened.

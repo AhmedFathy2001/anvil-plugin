@@ -100,14 +100,10 @@ class ChatPatterns {
 	}
 
 	/** A matcher that found {@code key} somewhere in {@code text}, or null. */
-	static Matcher find(String key, String text) {
-		return match(key, text, false);
-	}
+	static Matcher find(String key, String text) { return match(key, text, false); }
 
 	/** A matcher for which {@code key} matched the whole of {@code text}, or null. */
-	static Matcher full(String key, String text) {
-		return match(key, text, true);
-	}
+	static Matcher full(String key, String text) { return match(key, text, true); }
 
 	static Matcher match(String key, String text, boolean whole) {
 		var l = live;
@@ -126,9 +122,7 @@ class ChatPatterns {
 		return p == null ? null : hit(p.matcher(text), whole);
 	}
 
-	static Matcher hit(Matcher m, boolean whole) {
-		return (whole ? m.matches() : m.find()) ? m : null;
-	}
+	static Matcher hit(Matcher m, boolean whole) { return (whole ? m.matches() : m.find()) ? m : null; }
 
 	/** Retire an override that overspent on a real line. Only if it is still the live one. */
 	static synchronized void drop(String key, Pattern bad) {
@@ -232,9 +226,7 @@ class ChatPatterns {
 	}
 
 	static class BudgetExceeded extends RuntimeException {
-		BudgetExceeded() {
-			super(null, null, false, false);
-		}
+		BudgetExceeded() { super(null, null, false, false); }
 	}
 
 	/** A CharSequence that gives up once the regex engine has read it too many times. */
@@ -252,16 +244,10 @@ class ChatPatterns {
 			return s.charAt(i);
 		}
 
-		public int length() {
-			return s.length();
-		}
+		public int length() { return s.length(); }
 
-		public CharSequence subSequence(int start, int end) {
-			return new Budgeted(s.substring(start, end), left);
-		}
+		public CharSequence subSequence(int start, int end) { return new Budgeted(s.substring(start, end), left); }
 
-		public String toString() {
-			return s;
-		}
+		public String toString() { return s; }
 	}
 }

@@ -10,9 +10,7 @@ import java.util.*;
  */
 class RaidGates {
 	/** Only ToA has a raid level; a floor on any other raid's tile is ignored rather than failing it. */
-	static boolean isToa(String activity) {
-		return activity != null && activity.toLowerCase(Locale.ROOT).contains("tombs of amascut");
-	}
+	static boolean isToa(String activity) { return activity != null && activity.toLowerCase(Locale.ROOT).contains("tombs of amascut"); }
 
 	/**
 	 * {@code level} is the raid level the raid ENDED at — read at the chest, because a failed

@@ -117,27 +117,17 @@ class ObsClips extends WebSocketListener {
 	 * Where OBS's main buffer records for us: clips/obs, apart from the per-character folders, so the
 	 * week-old clean-up never touches the player's own recordings that land there while RuneLite runs.
 	 */
-	String obsDir() {
-		return sub("obs");
-	}
+	String obsDir() { return sub("obs"); }
 
-	String sub(String x) {
-		return dir + (dir.contains("\\") ? "\\" : "/") + x;
-	}
+	String sub(String x) { return dir + (dir.contains("\\") ? "\\" : "/") + x; }
 
 	/** Source Record's replay buffer for our input: "stop" or "save". */
-	void sr(String req) {
-		ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_" + req, "requestData", obj("source", src, "filter", F));
-	}
+	void sr(String req) { ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_" + req, "requestData", obj("source", src, "filter", F)); }
 
-	static String norm(String p) {
-		return p.replace('\\', '/').replaceAll("/+$", "");
-	}
+	static String norm(String p) { return p.replace('\\', '/').replaceAll("/+$", ""); }
 
 	/** Which folder OBS records into (its output mode first: the key differs); a main-buffer clip needs ours. */
-	synchronized void folder(WebSocket w) {
-		if (w != null && dir != null && (!perWin || noSR)) ask(w, "GetProfileParameter", "m", "parameterCategory", "Output", "parameterName", "Mode");
-	}
+	synchronized void folder(WebSocket w) { if (w != null && dir != null && (!perWin || noSR)) ask(w, "GetProfileParameter", "m", "parameterCategory", "Output", "parameterName", "Mode"); }
 
 	/** OBS records into {@code to} from the next buffer start: the running one is cycled. */
 	void point(WebSocket w, String to) {
@@ -169,9 +159,7 @@ class ObsClips extends WebSocketListener {
 	}
 
 	/** The player's own folder back in OBS (from the buffer's next start). */
-	synchronized void giveBack() {
-		if (ws != null && up && handle && theirs != null && key != null) ask(ws, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", theirs);
-	}
+	synchronized void giveBack() { if (ws != null && up && handle && theirs != null && key != null) ask(ws, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", theirs); }
 
 	/** Main buffer only: is this client in OBS's live scene? (Source Record records our window whatever is live.) */
 	void shown(WebSocket w) {
@@ -251,9 +239,7 @@ class ObsClips extends WebSocketListener {
 	}
 
 	/** A file in our clips folder. */
-	boolean ours(String p) {
-		return under(p) != null;
-	}
+	boolean ours(String p) { return under(p) != null; }
 
 	/** OBS's path for a file in our clips folder, as RuneLite's file API sees it; null for anywhere else (no way out through ..). */
 	Filepath under(String p) {
@@ -289,9 +275,7 @@ class ObsClips extends WebSocketListener {
 		for (var t : batch) saved.accept(p, t);
 	}
 
-	static boolean ok(JsonObject d) {
-		return "true".equals(str(obj(d, "requestStatus"), "result"));
-	}
+	static boolean ok(JsonObject d) { return "true".equals(str(obj(d, "requestStatus"), "result")); }
 
 	public synchronized void onMessage(WebSocket w, String text) {
 		try {
@@ -423,13 +407,9 @@ class ObsClips extends WebSocketListener {
 		}
 	}
 
-	public synchronized void onFailure(WebSocket w, Throwable t, Response r) {
-		if (w == ws) failed(null);
-	}
+	public synchronized void onFailure(WebSocket w, Throwable t, Response r) { if (w == ws) failed(null); }
 
-	static void send(WebSocket w, int op, JsonObject d) {
-		w.send(obj("op", op, "d", d).toString());
-	}
+	static void send(WebSocket w, int op, JsonObject d) { w.send(obj("op", op, "d", d).toString()); }
 
 	/** An op-6 request: its type, its id, and its requestData as key/value pairs (none: no requestData). */
 	static void ask(WebSocket w, String type, String id, Object... data) {
@@ -468,7 +448,5 @@ class ObsClips extends WebSocketListener {
 	}
 
 
-	static String ext(String path) {
-		return path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
-	}
+	static String ext(String path) { return path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT); }
 }

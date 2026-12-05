@@ -98,9 +98,7 @@ class TimedClearParser {
 	 * "Chambers of Xeric: Challenge Mode" is the natural way to type it, and ToB/ToA modes DO carry a
 	 * colon — dropping it on BOTH sides of the compare makes colons irrelevant either way.
 	 */
-	static String norm(String s) {
-		return s == null ? "" : SPACES.matcher(s.toLowerCase(Locale.ROOT).replace(':', ' ')).replaceAll(" ").trim();
-	}
+	static String norm(String s) { return s == null ? "" : SPACES.matcher(s.toLowerCase(Locale.ROOT).replace(':', ' ')).replaceAll(" ").trim(); }
 
 	// A TzHaar-Ket-Rak challenge clear kills TzTok-Jad and mentions the Inferno nearby, so without a
 

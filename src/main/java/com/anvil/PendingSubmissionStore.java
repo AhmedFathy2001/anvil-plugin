@@ -35,9 +35,7 @@ class PendingSubmissionStore {
 	final Gson gson;
 
 	@Inject
-	PendingSubmissionStore(Gson gson) {
-		this.gson = gson.newBuilder().setPrettyPrinting().create();
-	}
+	PendingSubmissionStore(Gson gson) { this.gson = gson.newBuilder().setPrettyPrinting().create(); }
 
 	static class PendingSubmission {
 		int eventId, tileId, teamId, amount;
@@ -65,9 +63,7 @@ class PendingSubmissionStore {
 	}
 
 	/** The directory, created on demand, or null when there is nowhere to write. */
-	Filepath dir() {
-		return ensureDir(root);
-	}
+	Filepath dir() { return ensureDir(root); }
 
 	String save(PendingSubmission sub, byte[] pngBytes) {
 		var dir = dir();

@@ -20,19 +20,13 @@ class DropSource {
 	 * "Armoured zombie", so a tile picked from the wiki list never matched. In-game NPC names carry
 	 * no parentheses, so dropping the qualifier loses nothing that could have matched.
 	 */
-	static String inGameNpcName(String wikiName) {
-		return wikiName == null ? null : WIKI_QUALIFIER.matcher(wikiName).replaceFirst("").trim();
-	}
+	static String inGameNpcName(String wikiName) { return wikiName == null ? null : WIKI_QUALIFIER.matcher(wikiName).replaceFirst("").trim(); }
 
 	/** True when the reported loot {@code source} is one of a tile's configured (wiki-named) NPCs. */
-	static boolean sourceMatches(List<String> sourceNpcs, String source) {
-		return source != null && sourceNpcs != null && sourceNpcs.stream().anyMatch(npc -> npc != null && (source.equalsIgnoreCase(npc) || source.equalsIgnoreCase(inGameNpcName(npc))));
-	}
+	static boolean sourceMatches(List<String> sourceNpcs, String source) { return source != null && sourceNpcs != null && sourceNpcs.stream().anyMatch(npc -> npc != null && (source.equalsIgnoreCase(npc) || source.equalsIgnoreCase(inGameNpcName(npc)))); }
 
 	/** The server's entry for a pet, or null when it has nothing to say about it. */
-	static DropFacts.Pet petEntry(DropFacts facts, String petName) {
-		return facts == null || facts.pets == null || petName == null ? null : facts.pets.get(petName.toLowerCase(Locale.ROOT).trim());
-	}
+	static DropFacts.Pet petEntry(DropFacts facts, String petName) { return facts == null || facts.pets == null || petName == null ? null : facts.pets.get(petName.toLowerCase(Locale.ROOT).trim()); }
 
 	/**
 	 * Which monster this pet actually came from.

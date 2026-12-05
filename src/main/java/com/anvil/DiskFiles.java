@@ -59,9 +59,7 @@ class DiskFiles {
 		}
 	}
 
-	static void writeAtomic(Filepath target, String text) throws IOException {
-		writeAtomic(target, text.getBytes(UTF_8));
-	}
+	static void writeAtomic(Filepath target, String text) throws IOException { writeAtomic(target, text.getBytes(UTF_8)); }
 
 	/** The file's bytes, or null when it is missing or unreadable. */
 	static byte[] read(Filepath file) {

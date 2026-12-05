@@ -38,9 +38,7 @@ public class BingoApiClient {
 	static final RequestBody EMPTY = create(null, new byte[0]);
 
 	/** JPEG by its first bytes (proofs are JPEG; older pending files and notifications are PNG). */
-	static boolean isJpeg(byte[] b) {
-		return b != null && b.length > 2 && (b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xd8;
-	}
+	static boolean isJpeg(byte[] b) { return b != null && b.length > 2 && (b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xd8; }
 
 	final Gson gson;
 	// httpClient: package-private so tests can drive a request through the pause gate (AccountOptOutTest).
@@ -122,9 +120,7 @@ public class BingoApiClient {
 	}
 
 	/** The site base URL in use, or "" while signed out (see {@link #configure}). */
-	String getApiUrl() {
-		return apiUrl == null ? "" : apiUrl;
-	}
+	String getApiUrl() { return apiUrl == null ? "" : apiUrl; }
 
 	// ── WHICH CLAN THIS CLIENT IS TALKING TO ────────────────────────────────────────────────
 	//
@@ -166,19 +162,13 @@ public class BingoApiClient {
 	@Getter volatile String chosenClan = "", resolvedClan = "";
 
 	/** The member picked a clan in the sidebar, or picked Auto (null/blank). */
-	void setChosenClan(String slug) {
-		chosenClan = cleanSlug(slug);
-	}
+	void setChosenClan(String slug) { chosenClan = cleanSlug(slug); }
 
 	/** The site answered, and named the clan it answered for. */
-	void setResolvedClan(String slug) {
-		resolvedClan = cleanSlug(slug);
-	}
+	void setResolvedClan(String slug) { resolvedClan = cleanSlug(slug); }
 
 	/** The clan this client is actually addressing right now — a pick beats the server's guess. */
-	String getActiveClan() {
-		return !chosenClan.isEmpty() ? chosenClan : resolvedClan;
-	}
+	String getActiveClan() { return !chosenClan.isEmpty() ? chosenClan : resolvedClan; }
 
 	/**
 	 * Validated rather than trusted: a slug arrives over the wire and is about to be pasted into every
@@ -196,13 +186,9 @@ public class BingoApiClient {
 	 * Everything the plugin calls is clan-scoped except signing in, which is about a person and happens
 	 * before any clan is known ({@link #rootUrl}), and the config poll in Auto ({@link #configUrl}).
 	 */
-	String clanUrl(String path) {
-		return addressed(getActiveClan(), path);
-	}
+	String clanUrl(String path) { return addressed(getActiveClan(), path); }
 
-	String addressed(String slug, String path) {
-		return apiUrl + (slug.isEmpty() ? "" : "/c/" + slug) + path;
-	}
+	String addressed(String slug, String path) { return apiUrl + (slug.isEmpty() ? "" : "/c/" + slug) + path; }
 
 	/**
 	 * Where to ask for the config.
@@ -211,20 +197,14 @@ public class BingoApiClient {
 	 * so every poll is a fresh question — the answer names the clan, and the answer is allowed to
 	 * change when the member's live board does.
 	 */
-	String configUrl(String path) {
-		return addressed(chosenClan, path);
-	}
+	String configUrl(String path) { return addressed(chosenClan, path); }
 
 	/** A URL that must NOT carry a clan. */
-	String rootUrl(String path) {
-		return apiUrl + path;
-	}
+	String rootUrl(String path) { return apiUrl + path; }
 
 	/** The device sign-in pair — identity, not membership, and run BEFORE there is a token, so it
 	 * cannot wait for {@code apiUrl}: always the fixed site. */
-	static String authUrl(String path) {
-		return site + path;
-	}
+	static String authUrl(String path) { return site + path; }
 
 	/**
 	 * Sets the in-game RSN of the locally logged-in account. The plugin should call this
@@ -244,14 +224,10 @@ public class BingoApiClient {
 	 * {@code client.getAccountHash()}; values that mean "not logged in" (null or -1) are
 	 * treated as cleared.
 	 */
-	void setAccountHash(long hash) {
-		accountHash = hash == -1L ? null : Long.toString(hash);
-	}
+	void setAccountHash(long hash) { accountHash = hash == -1L ? null : Long.toString(hash); }
 
 	/** The Jagex Launcher's character name, or null when RuneLite wasn't started from the launcher. */
-	void setRsnHint(String name) {
-		rsnHint = name == null || name.trim().isEmpty() ? null : name.trim();
-	}
+	void setRsnHint(String name) { rsnHint = name == null || name.trim().isEmpty() ? null : name.trim(); }
 
 
 	/** Called on login and every hop: the world's flags and activity, already cleaned (WorldInfo). */
@@ -277,9 +253,7 @@ public class BingoApiClient {
 	 */
 	static volatile String site = CANONICAL_SITE;
 
-	static String site() {
-		return site;
-	}
+	static String site() { return site; }
 
 	/**
 	 * True when there is no Account Token yet — the state the Sign-in button serves.
@@ -287,9 +261,7 @@ public class BingoApiClient {
 	 * The Sign-in button is the way in for a fresh install — it fills the token in itself
 	 * (DeviceSignIn), so nobody has to copy anything out of the site.
 	 */
-	boolean needsSignIn() {
-		return empty(playerToken);
-	}
+	boolean needsSignIn() { return empty(playerToken); }
 
 	// ---- Device-code sign-in (home-native RFC 8628; see the site's /api/plugin/auth/*) ----------
 
@@ -307,9 +279,7 @@ public class BingoApiClient {
 
 	/** Begin the device sign-in. Deliberately UNAUTHENTICATED (the whole point is no token yet), and
 	 * only ever started by a click on Sign in. Null on transport/HTTP failure. */
-	public DeviceAuthStart authStart() {
-		return getOrNull(plainRequest(authUrl(API + "auth/start")).post(EMPTY), DeviceAuthStart.class);
-	}
+	public DeviceAuthStart authStart() { return getOrNull(plainRequest(authUrl(API + "auth/start")).post(EMPTY), DeviceAuthStart.class); }
 
 	/** GET /api/plugin/brief: the lines printed at login and the palette Anvil chat lines use. */
 	static class Brief {
@@ -332,14 +302,10 @@ public class BingoApiClient {
 	}
 
 	/** Asked like the config (the brief is built from the same answer). Null on any failure. */
-	Brief fetchBrief() {
-		return isConfigured() ? getOrNull(authedRequest(configUrl(API + "brief")).get(), Brief.class) : null;
-	}
+	Brief fetchBrief() { return isConfigured() ? getOrNull(authedRequest(configUrl(API + "brief")).get(), Brief.class) : null; }
 
 	/** GET /api/plugin/chat-chans: where the chatbox event chat input may post ({one, chans}). Null on failure. */
-	JsonObject chatChans() {
-		return getOrNull(authedRequest(clanUrl(API + "chat-chans")).get(), JsonObject.class);
-	}
+	JsonObject chatChans() { return getOrNull(authedRequest(clanUrl(API + "chat-chans")).get(), JsonObject.class); }
 
 
 	String ticketPath(boolean feed, int relayWorld, String fc) {
@@ -381,9 +347,7 @@ public class BingoApiClient {
 	}
 
 	/** An unauthenticated request carrying only the plugin version. */
-	static Request.Builder plainRequest(String url) {
-		return new Request.Builder().url(url).header("X-Anvil-Plugin-Version", PLUGIN_VERSION);
-	}
+	static Request.Builder plainRequest(String url) { return new Request.Builder().url(url).header("X-Anvil-Plugin-Version", PLUGIN_VERSION); }
 
 	/**
 	 * A GET that sends the Account Token when there is one — never X-RSN or the account hash: a lookup
@@ -447,9 +411,7 @@ public class BingoApiClient {
 	}
 
 	/** An Account Token request as the logged-in character. */
-	Request.Builder authedRequest(String url) {
-		return authedRequest(url, currentRsn, rsnHint, accountHash);
-	}
+	Request.Builder authedRequest(String url) { return authedRequest(url, currentRsn, rsnHint, accountHash); }
 
 	/**
 	 * The one place the identity headers are written, so a queued notification resent later goes out
@@ -471,14 +433,10 @@ public class BingoApiClient {
 		return b;
 	}
 
-	boolean isConfigured() {
-		return isSignedIn() && !accountPaused;
-	}
+	boolean isConfigured() { return isSignedIn() && !accountPaused; }
 
 	/** Signed in at all, whether or not the logged-in character is paused. For the panel's account row. */
-	boolean isSignedIn() {
-		return !getApiUrl().isEmpty() && !needsSignIn();
-	}
+	boolean isSignedIn() { return !getApiUrl().isEmpty() && !needsSignIn(); }
 
 	/** Result of POST /api/plugin/account. */
 	static class AccountActionResult {
@@ -623,9 +581,7 @@ public class BingoApiClient {
 	 * theirs, and the stats route takes a push for a character the token owns (the site's account-only
 	 * path), so the plugin keeps reporting — that's what makes the profile useful without a clan.
 	 */
-	boolean signedInWithoutClan() {
-		return isConfigured() && lastConfigNoClan;
-	}
+	boolean signedInWithoutClan() { return isConfigured() && lastConfigNoClan; }
 
 	// What the site can do, for someone the config can't tell: a person in no clan gets a 404 config
 	// and so no `server.capabilities`. /api/version is public and tiny; read at most every 10 minutes,
@@ -633,9 +589,7 @@ public class BingoApiClient {
 	volatile long versionCapsAt;
 
 	/** A capability /api/version advertised (the no-clan fallback for {@link PluginConfigResponse#serverSupports}). */
-	boolean siteAdvertises(String capability) {
-		return versionCaps.contains(capability);
-	}
+	boolean siteAdvertises(String capability) { return versionCaps.contains(capability); }
 
 	/** GET /api/plugin/config — event, team, player and everything the client tracks. */
 	PluginConfigResponse fetchConfig() throws IOException {
@@ -698,19 +652,13 @@ public class BingoApiClient {
 			.build(), "Proof", true);
 	}
 
-	static MultipartBody.Builder form() {
-		return new MultipartBody.Builder().setType(MultipartBody.FORM);
-	}
+	static MultipartBody.Builder form() { return new MultipartBody.Builder().setType(MultipartBody.FORM); }
 
 	/** The bytes as a JPEG or PNG part, by their first bytes. */
-	static RequestBody image(byte[] b) {
-		return create(isJpeg(b) ? JPEG : PNG, b);
-	}
+	static RequestBody image(byte[] b) { return create(isJpeg(b) ? JPEG : PNG, b); }
 
 	/** GET chat-flair/v?since= — the Supporter list's version and the deltas to it (ChatFlairSync). Public; null on failure. */
-	ChatFlair.Since fetchChatFlairSince(int v) {
-		return getOrNull(plainRequest(rootUrl(API + "chat-flair/v?since=" + v)).get(), ChatFlair.Since.class);
-	}
+	ChatFlair.Since fetchChatFlairSince(int v) { return getOrNull(plainRequest(rootUrl(API + "chat-flair/v?since=" + v)).get(), ChatFlair.Since.class); }
 
 	/** GET chat-flair/v/&lt;v&gt;?f=1 — the whole list at a version, plain JSON. Public; null on failure. The ?f=1 is a new
 	 * cache key: the CDN still holds the old double-gzipped answers under the bare path for a year. */
@@ -765,9 +713,7 @@ public class BingoApiClient {
 	/** A map that drops its eldest entry (least recently used with {@code lru}, else first put) past {@code max}. */
 	static <K, V> Map<K, V> capped(int max, boolean lru) {
 		return new LinkedHashMap<K, V>(16, 0.75f, lru) {
-			protected boolean removeEldestEntry(Map.Entry<K, V> e) {
-				return size() > max;
-			}
+			protected boolean removeEldestEntry(Map.Entry<K, V> e) { return size() > max; }
 		};
 	}
 
@@ -845,9 +791,7 @@ public class BingoApiClient {
 	}
 
 	/** {@code POST /api/plugin/ui}: one of a view's actions, answered with the view to show next. */
-	JsonObject postUi(String act, Map<String, String> args, Map<String, String> fields) {
-		return getOrNull(uiRequest(rootUrl(API + "ui")).post(json(obj("act", act, "args", strings(args), "fields", strings(fields)))), JsonObject.class);
-	}
+	JsonObject postUi(String act, Map<String, String> args, Map<String, String> fields) { return getOrNull(uiRequest(rootUrl(API + "ui")).post(json(obj("act", act, "args", strings(args), "fields", strings(fields)))), JsonObject.class); }
 
 	static JsonObject strings(Map<String, String> map) {
 		var o = new JsonObject();
@@ -865,9 +809,7 @@ public class BingoApiClient {
 	static final int THUMB_MAX_BYTES = 2 * 1024 * 1024;
 	/** Decoded panel pictures by path and size, least recently used first. */
 	Map<String, Icon> thumbs = synchronizedMap(new LinkedHashMap<String, Icon>(16, 0.75f, true) {
-		protected boolean removeEldestEntry(Map.Entry<String, Icon> e) {
-			return size() > 50;
-		}
+		protected boolean removeEldestEntry(Map.Entry<String, Icon> e) { return size() > 50; }
 
 		// Animated pictures hold every frame (up to ~24 MB each): no more than 8 of them either. Their
 		// own oldest goes, not the map's: evicting the eldest entry of any kind let GIFs pile up to 50.
@@ -904,9 +846,7 @@ public class BingoApiClient {
 		}
 		var imageRequest = accountPaused ? publicRequest(url.toString()) : authedRequest(url.toString());
 		readClient.newCall(imageRequest.get().build()).enqueue(new Callback() {
-			public void onFailure(Call call, IOException e) {
-				done.accept(null);
-			}
+			public void onFailure(Call call, IOException e) { done.accept(null); }
 
 			public void onResponse(Call call, Response r) {
 				Icon img = null;
@@ -932,9 +872,7 @@ public class BingoApiClient {
 	}
 
 	/** Manual Refresh must be able to see a replaced upload at the same media route immediately. */
-	void clearThumbs() {
-		thumbs.clear();
-	}
+	void clearThumbs() { thumbs.clear(); }
 
 
 	/** {@code src} scaled to fit inside w x h (never up). */
@@ -992,9 +930,7 @@ public class BingoApiClient {
 	 * dispatcher pool belongs to the client's own HTTP stack (the pool its async calls run on), so
 	 * this adds no thread of ours and the shared thread stays free.
 	 */
-	ExecutorService interactiveExecutor() {
-		return httpClient.dispatcher().executorService();
-	}
+	ExecutorService interactiveExecutor() { return httpClient.dispatcher().executorService(); }
 
 	/** {@code body} as a JSON object, or null when it isn't one. */
 	static JsonObject jsonObject(String body) {
@@ -1025,18 +961,14 @@ public class BingoApiClient {
 	}
 
 	/** {key, value, ...} into {@code o}, leaving out each null or "" value. */
-	static void some(JsonObject o, Object... kv) {
-		for (int i = 0; i < kv.length; i += 2) if (kv[i + 1] != null && !"".equals(kv[i + 1])) o.add((String) kv[i], el(kv[i + 1]));
-	}
+	static void some(JsonObject o, Object... kv) { for (int i = 0; i < kv.length; i += 2) if (kv[i + 1] != null && !"".equals(kv[i + 1])) o.add((String) kv[i], el(kv[i + 1])); }
 
 	static JsonElement el(Object v) {
 		return v == null ? JsonNull.INSTANCE : v instanceof JsonElement ? (JsonElement) v
 			: v instanceof Number ? new JsonPrimitive((Number) v) : v instanceof Boolean ? new JsonPrimitive((Boolean) v) : new JsonPrimitive(v.toString());
 	}
 
-	static RequestBody json(JsonObject payload) {
-		return create(JSON, payload.toString());
-	}
+	static RequestBody json(JsonObject payload) { return create(JSON, payload.toString()); }
 
 	/**
 	 * {@code GET /api/plugin/event/<id>/tile/<tileId>/progress} — every team's progress on one pinned
@@ -1142,9 +1074,7 @@ public class BingoApiClient {
 	}
 
 	/** A clan-scoped request carrying an explicit account token (the admin probe and roster sync). */
-	Request.Builder tokenRequest(String path, String accountToken) {
-		return plainRequest(clanUrl(path)).header("Authorization", "Bearer " + accountToken);
-	}
+	Request.Builder tokenRequest(String path, String accountToken) { return plainRequest(clanUrl(path)).header("Authorization", "Bearer " + accountToken); }
 
 	static class ClanMember {
 		String rsn, rank;
@@ -1182,9 +1112,7 @@ public class BingoApiClient {
 	 * looping forever (the "Get 5M in PvP Loot already complete, keeps retrying" bug).
 	 */
 	static class PermanentSubmissionException extends HttpStatusException {
-		PermanentSubmissionException(String message, int code) {
-			super(message, code);
-		}
+		PermanentSubmissionException(String message, int code) { super(message, code); }
 	}
 
 	/**
@@ -1235,9 +1163,7 @@ public class BingoApiClient {
 	}
 
 	/** "context: HTTP n — body", classified for the retry loop (the rule is pinned in StartProofTest). */
-	static HttpStatusException submissionError(String context, int code, String responseBody) {
-		return classified(context + ": HTTP " + code + " — " + responseBody, code, responseBody);
-	}
+	static HttpStatusException submissionError(String context, int code, String responseBody) { return classified(context + ": HTTP " + code + " — " + responseBody, code, responseBody); }
 
 	/** Permanent (a 4xx other than 401/408/429 — RetryPolicy) unless it's waiting on a starting shot. */
 	static HttpStatusException classified(String message, int code, String body) {
@@ -1254,9 +1180,7 @@ public class BingoApiClient {
 	 * sentence, not its JSON — a player reading chat should be told what to do, and
 	 * "{"error":...,"retryAfterMs":49445}" tells them to file a bug.
 	 */
-	String postJson(String path, JsonObject payload, String what, boolean classify) throws IOException {
-		return post(path, json(payload), what, classify);
-	}
+	String postJson(String path, JsonObject payload, String what, boolean classify) throws IOException { return post(path, json(payload), what, classify); }
 
 	String post(String path, RequestBody payload, String what, boolean classify) throws IOException {
 		// A full URL (configUrl) is already addressed.
@@ -1335,9 +1259,7 @@ public class BingoApiClient {
 		/** Instance/raid party headcount, which is reliable exactly where names aren't. 0 = unknown. */
 		final int partySize;
 
-		boolean isEmpty() {
-			return empty(teammates) && partySize <= 1;
-		}
+		boolean isEmpty() { return empty(teammates) && partySize <= 1; }
 	}
 
 	/**
@@ -1355,14 +1277,10 @@ public class BingoApiClient {
 	}
 
 	/** Boss KC: {@code {"stats":[{"name":"<in-game boss name>","kc":<absolute count>}]}}. */
-	void submitStatKc(Map<String, Integer> counts) throws IOException {
-		submitStats(counts, "stats", "name", "kc", "KC push failed");
-	}
+	void submitStatKc(Map<String, Integer> counts) throws IOException { submitStats(counts, "stats", "name", "kc", "KC push failed"); }
 
 	/** Skill XP: {@code {"skills":[{"name":"<skill>","xp":<absolute xp>}]}}. */
-	void submitStatXp(Map<String, Integer> xp) throws IOException {
-		submitStats(xp, "skills", "name", "xp", "Skill XP push failed");
-	}
+	void submitStatXp(Map<String, Integer> xp) throws IOException { submitStats(xp, "skills", "name", "xp", "Skill XP push failed"); }
 
 	/**
 	 * The hiscores counters that are neither a boss nor a skill — clue completions per tier, Colosseum
@@ -1372,9 +1290,7 @@ public class BingoApiClient {
 	 * the site's own key — they're read from named varbits, so the plugin already knows which counter
 	 * it holds. Unknown keys are dropped server-side rather than stored.
 	 */
-	void submitStatActivities(Map<String, Integer> values) throws IOException {
-		submitStats(values, "activities", "key", "value", "Activity push failed");
-	}
+	void submitStatActivities(Map<String, Integer> values) throws IOException { submitStats(values, "activities", "key", "value", "Activity push failed"); }
 
 	/**
 	 * POST /api/plugin/coffer/broadcast — this player's own coffer line from clan chat. The site parses
@@ -1392,9 +1308,7 @@ public class BingoApiClient {
 		post(API + "mode-lines", notifyBody(payload.toString(), png, filename), "Mode lines failed", false);
 	}
 
-	void submitCofferLine(String line, String clanName) throws IOException {
-		postJson(API + "coffer/broadcast", obj("line", line, "clanName", clanName), "Coffer line failed", false);
-	}
+	void submitCofferLine(String line, String clanName) throws IOException { postJson(API + "coffer/broadcast", obj("line", line, "clanName", clanName), "Coffer line failed", false); }
 
 	/**
 	 * POST /api/plugin/coffer — one absolute in-game Clan Coffer transition. The event key makes a
@@ -1434,9 +1348,7 @@ public class BingoApiClient {
 	 * <p>Never scoring: nothing here completes a tile or moves a standing.
 	 */
 	void submitProgress(Map<String, Integer> progress, String itemCategory,
-		List<AccountProgress.Item> items) throws IOException {
-		submitProgress(progress, itemCategory, items, null, 0);
-	}
+		List<AccountProgress.Item> items) throws IOException { submitProgress(progress, itemCategory, items, null, 0); }
 
 	/**
 	 * The same push, carrying the raw combat-achievement varps.
@@ -1476,9 +1388,7 @@ public class BingoApiClient {
 	}
 
 	/** POST /api/plugin/progress with one wave run: the waves it cleared and when it began (the site counts it once). */
-	void submitRun(String name, int from, int to, long at) throws IOException {
-		postJson(API + "progress", obj("runs", one(obj("a", name, "from", from, "to", to, "at", at))), "Run push failed", false);
-	}
+	void submitRun(String name, int from, int to, long at) throws IOException { postJson(API + "progress", obj("runs", one(obj("a", name, "from", from, "to", to, "at", at))), "Run push failed", false); }
 
 	/**
 	 * POST /api/plugin/game-clan — the logged-in character's OWN row from the in-game clan settings:
@@ -1486,22 +1396,16 @@ public class BingoApiClient {
 	 * list. A null name says "in no clan". The site shows it on the profile and gathers Anvil players
 	 * of a clan that isn't on Anvil onto one page.
 	 */
-	void submitGameClan(String clanName, Integer rank, String title, LocalDate joined) throws IOException {
-		postJson(API + "game-clan", obj("clan", clanName == null ? null : put(obj("name", clanName), "rank", rank, "title", title, "joinedOn", joined)), "Game clan push failed", false);
-	}
+	void submitGameClan(String clanName, Integer rank, String title, LocalDate joined) throws IOException { postJson(API + "game-clan", obj("clan", clanName == null ? null : put(obj("name", clanName), "rank", rank, "title", title, "joinedOn", joined)), "Game clan push failed", false); }
 
 	/**
 	 * POST /api/plugin/presence — the clan whose GUEST channel this character sits in now (null: none),
 	 * for the chat feed's guest bridge. Only the channel's name.
 	 */
-	void submitGuestChannel(String guestChannel) throws IOException {
-		postJson(API + "presence", obj("guestChannel", guestChannel), "Presence push failed", false);
-	}
+	void submitGuestChannel(String guestChannel) throws IOException { postJson(API + "presence", obj("guestChannel", guestChannel), "Presence push failed", false); }
 
 	/** DELETE /api/plugin/items: sharing was turned off, so what this character sent goes. True once nothing is left (a 403/404 never stored any). */
-	boolean deleteItems() throws IOException {
-		return execute(httpClient, authedRequest(clanUrl(API + "items")).delete(), (r, b) -> r.isSuccessful() || r.code() == 403 || r.code() == 404);
-	}
+	boolean deleteItems() throws IOException { return execute(httpClient, authedRequest(clanUrl(API + "items")).delete(), (r, b) -> r.isSuccessful() || r.code() == 403 || r.code() == 404); }
 
 	/**
 	 * POST /api/plugin/clog with {@code unlocks} — one collection-log unlock, sent as its chat line

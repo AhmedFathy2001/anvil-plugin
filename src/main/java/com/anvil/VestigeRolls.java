@@ -45,17 +45,11 @@ class VestigeRolls {
 
 	Map<String, State> byBoss = new HashMap<>();
 
-	static String key(String boss) {
-		return boss == null ? "" : boss.trim().toLowerCase(Locale.ROOT);
-	}
+	static String key(String boss) { return boss == null ? "" : boss.trim().toLowerCase(Locale.ROOT); }
 
-	State get(String boss) {
-		return byBoss.getOrDefault(key(boss), new State(0, false));
-	}
+	State get(String boss) { return byBoss.getOrDefault(key(boss), new State(0, false)); }
 
-	void put(String boss, State state) {
-		byBoss.put(key(boss), state);
-	}
+	void put(String boss, State state) { byBoss.put(key(boss), state); }
 
 	/**
 	 * Fold one unique-table drop into the boss's cycle. Returns null when the item isn't part of

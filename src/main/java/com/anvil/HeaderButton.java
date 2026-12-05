@@ -94,9 +94,7 @@ class HeaderButton {
 	/** The slot those parts were drawn in, so a change of neighbours can be noticed and acted on. */
 	int drawnAt = Integer.MIN_VALUE;
 
-	HeaderButton(Client client, int parentId, int anchorId, int rightOffset, String label, String action, BooleanSupplier enabled, Runnable onClick) {
-		this(client, parentId, anchorId, rightOffset, rightOffset, label, action, enabled, onClick);
-	}
+	HeaderButton(Client client, int parentId, int anchorId, int rightOffset, String label, String action, BooleanSupplier enabled, Runnable onClick) { this(client, parentId, anchorId, rightOffset, rightOffset, label, action, enabled, onClick); }
 
 	/**
 	 * Draw the button, or leave alone the one already there.
@@ -175,9 +173,7 @@ class HeaderButton {
 	}
 
 	/** A title centred in [titleX, titleX + titleW) against a button whose right edge is offset from barRight. */
-	static boolean overlaps(int titleX, int titleW, int textW, int barRight, int offset) {
-		return titleX + (titleW + textW) / 2 + GAP > barRight - offset - WIDTH;
-	}
+	static boolean overlaps(int titleX, int titleW, int textW, int barRight, int offset) { return titleX + (titleW + textW) / 2 + GAP > barRight - offset - WIDTH; }
 
 	/**
 	 * Which slot to sit in — the far one when a neighbour holds the near one, the near one otherwise.
@@ -211,9 +207,7 @@ class HeaderButton {
 	}
 
 	/** One of our widgets, named as ours and placed from the parent's right edge. */
-	static Widget child(Widget parent, int type, int x, int y, int w, int h, int yMode) {
-		return parent.createChild(-1, type).setName(NAME).setXPositionMode(WidgetPositionMode.ABSOLUTE_RIGHT).setYPositionMode(yMode).setOriginalX(x).setOriginalY(y).setOriginalWidth(w).setOriginalHeight(h);
-	}
+	static Widget child(Widget parent, int type, int x, int y, int w, int h, int yMode) { return parent.createChild(-1, type).setName(NAME).setXPositionMode(WidgetPositionMode.ABSOLUTE_RIGHT).setYPositionMode(yMode).setOriginalX(x).setOriginalY(y).setOriginalWidth(w).setOriginalHeight(h); }
 
 	/**
 	 * Re-evaluate while the window is open: draw, move, or clear as the situation now stands.
@@ -246,9 +240,7 @@ class HeaderButton {
 	 * A hidden widget does not render and is collected when the interface is next rebuilt.</p>
 	 */
 	/** Whether the button is on screen right now. */
-	boolean shown() {
-		return parts != null && parts[TEXT] != null && !parts[TEXT].isHidden();
-	}
+	boolean shown() { return parts != null && parts[TEXT] != null && !parts[TEXT].isHidden(); }
 
 	void hideParts() {
 		if (parts != null) for (var w : parts) if (w != null) w.setHidden(true);

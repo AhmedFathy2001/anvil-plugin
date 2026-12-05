@@ -78,13 +78,9 @@ class UiView extends JPanel {
 		default void gameFocus() {}
 
 		/** The signed-in character's name, so a live list can mark the viewer's own lines. */
-		default String myName() {
-			return null;
-		}
+		default String myName() { return null; }
 
-		default long count(int tile) {
-			return -1;
-		}
+		default long count(int tile) { return -1; }
 
 		/** A picture by site path (node {@code img}); motion may be frozen by client preference. */
 		default void image(String path, int w, int h, boolean motion, Consumer<Icon> done) {}
@@ -175,9 +171,7 @@ class UiView extends JPanel {
 	 * drawn asks for its latest; with none, the whole view does (nothing typed into it can be lost).
 	 * What's drawn stays until the answer lands, then swaps once. False when nothing was loaded yet.
 	 */
-	boolean refresh() {
-		return refresh(false);
-	}
+	boolean refresh() { return refresh(false); }
 
 	/**
 	 * {@code whole}: the page itself asks again (a tile just completed — the race road, "Up next" and
@@ -201,9 +195,7 @@ class UiView extends JPanel {
 		return root != null || !loads.isEmpty();
 	}
 
-	void refetch(String place, Object[] l) {
-		fetch(place, (String) l[0], (Map<String, String>) l[1], true);
-	}
+	void refetch(String place, Object[] l) { fetch(place, (String) l[0], (Map<String, String>) l[1], true); }
 
 	/** Show a line of text in place of everything, dropping any answer still on its way. */
 	void say(String text) {
@@ -767,13 +759,9 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 
-			public Dimension getPreferredSize() {
-				return new Dimension(0, bannerH - up + body.getPreferredSize().height);
-			}
+			public Dimension getPreferredSize() { return new Dimension(0, bannerH - up + body.getPreferredSize().height); }
 
-			public Dimension getMinimumSize() {
-				return getPreferredSize();
-			}
+			public Dimension getMinimumSize() { return getPreferredSize(); }
 
 			public void doLayout() {
 				strip.setBounds(0, 0, getWidth(), bannerH);
@@ -1258,9 +1246,7 @@ class UiView extends JPanel {
 	 * Redraw every {@code live} count from what this client now knows: its own progress the moment it
 	 * happens, a teammate's from the live push. A count only ever moves up from the site's {@code cur}.
 	 */
-	void tickLive() {
-		lives.forEach(Runnable::run);
-	}
+	void tickLive() { lives.forEach(Runnable::run); }
 
 	void live(JsonObject n, BiConsumer<Long, Long> show) {
 		var live = obj(n, "live");
@@ -1407,17 +1393,11 @@ class UiView extends JPanel {
 	/** A right-click menu on {@code c} and everything in it (Swing doesn't bubble a click up from a label). */
 	void menu(JComponent c, JsonArray items) {
 		listenAll(c, new MouseAdapter() {
-			public void mousePressed(MouseEvent e) {
-				show(e);
-			}
+			public void mousePressed(MouseEvent e) { show(e); }
 
-			public void mouseReleased(MouseEvent e) {
-				show(e);
-			}
+			public void mouseReleased(MouseEvent e) { show(e); }
 
-			void show(MouseEvent e) {
-				if (e.isPopupTrigger()) popup(items, UiView.this::act).show(e.getComponent(), e.getX(), e.getY());
-			}
+			void show(MouseEvent e) { if (e.isPopupTrigger()) popup(items, UiView.this::act).show(e.getComponent(), e.getX(), e.getY()); }
 		});
 	}
 
@@ -1445,9 +1425,7 @@ class UiView extends JPanel {
 		var base = c.getBackground();
 		var hover = r != null && r.hover != null ? r.hover : DARK_GRAY_HOVER_COLOR;
 		listenAll(c, new MouseAdapter() {
-			public void mousePressed(MouseEvent e) {
-				if (SwingUtilities.isLeftMouseButton(e) && ownClick(c, e)) pressing = true;
-			}
+			public void mousePressed(MouseEvent e) { if (SwingUtilities.isLeftMouseButton(e) && ownClick(c, e)) pressing = true; }
 
 			public void mouseReleased(MouseEvent e) {
 				pressing = false;
@@ -1479,9 +1457,7 @@ class UiView extends JPanel {
 		return tip.isEmpty() ? null : wrapHtml(esc(tip).replace("\n", "<br>"), 180);
 	}
 
-	static Font font(String f) {
-		return "bold".equals(f) ? BOLD : "regular".equals(f) ? REGULAR : SMALL;
-	}
+	static Font font(String f) { return "bold".equals(f) ? BOLD : "regular".equals(f) ? REGULAR : SMALL; }
 
 	static final Map<String, Color> COLORS = Map.of("white", Color.WHITE, "text", TEXT_COLOR, "muted", MUTED, "brand", BRAND_ORANGE,
 		"done", DONE_DOT, "error", PROGRESS_ERROR_COLOR, "claim", new Color(0x7D_C4_F0), "progress", PROGRESS_INPROGRESS_COLOR);
@@ -1499,20 +1475,14 @@ class UiView extends JPanel {
 				g.fillRect(x, y, size, size);
 			}
 
-			public int getIconWidth() {
-				return size;
-			}
+			public int getIconWidth() { return size; }
 
-			public int getIconHeight() {
-				return size;
-			}
+			public int getIconHeight() { return size; }
 		};
 	}
 
 	/** "tenure-1".."tenure-6" (a Supporter's tenure badge), else 0. */
-	static int tenureStep(String g) {
-		return g != null && g.length() == 8 && g.startsWith("tenure-") && g.charAt(7) >= '1' && g.charAt(7) <= '6' ? g.charAt(7) - '0' : 0;
-	}
+	static int tenureStep(String g) { return g != null && g.length() == 8 && g.startsWith("tenure-") && g.charAt(7) >= '1' && g.charAt(7) <= '6' ? g.charAt(7) - '0' : 0; }
 
 	/** The writer-rank quills (guide bylines), each in its own colour. */
 	static final Map<String, Color> QUILLS = Map.of("quill-bronze", new Color(0xc27c3e), "quill-silver", new Color(0xc9d1d9), "quill-gold", new Color(0xe0b453), "quill-star", new Color(0xffd35c));
@@ -1520,9 +1490,7 @@ class UiView extends JPanel {
 	static final Map<String, GlyphIcon.Shape> GLYPHS = Map.of("check", CHECK, "chevron-right", CHEVRON_RIGHT, "chevron-left", CHEVRON_LEFT, "chevron-down", CHEVRON_DOWN,
 		"external", EXTERNAL, "close", CLOSE, "star", STAR, "up", UP, "down", DOWN);
 
-	static GlyphIcon.Shape glyph(String g) {
-		return QUILLS.containsKey(g) ? g.endsWith("star") ? QUILL_STAR : QUILL : "lock".equals(g) ? LOCK : "unlock".equals(g) ? UNLOCK : GLYPHS.get(g);
-	}
+	static GlyphIcon.Shape glyph(String g) { return QUILLS.containsKey(g) ? g.endsWith("star") ? QUILL_STAR : QUILL : "lock".equals(g) ? LOCK : "unlock".equals(g) ? UNLOCK : GLYPHS.get(g); }
 
 	static Skill skill(String key) {
 		for (var s : Skill.values()) if (s.name().equalsIgnoreCase(key)) return s;
@@ -1547,9 +1515,7 @@ class UiView extends JPanel {
 		return true;
 	}
 
-	static String fold(String s) {
-		return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
-	}
+	static String fold(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); }
 
 	static String str(JsonObject o, String key) {
 		var e = o == null ? null : o.get(key);
@@ -1567,9 +1533,7 @@ class UiView extends JPanel {
 	}
 
 	/** {@link #arr}, or an empty array. */
-	static JsonArray all(JsonObject o, String key) {
-		return Objects.requireNonNullElseGet(arr(o, key), JsonArray::new);
-	}
+	static JsonArray all(JsonObject o, String key) { return Objects.requireNonNullElseGet(arr(o, key), JsonArray::new); }
 
 	static int num(JsonObject o, String key, int fallback) {
 		var e = o.get(key);

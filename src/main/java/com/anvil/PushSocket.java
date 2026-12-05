@@ -40,9 +40,7 @@ class PushSocket extends WebSocketListener {
 	volatile boolean live, relayOk;
 
 	/** Up and hearing changes, so polls may slow down. */
-	boolean live() {
-		return live;
-	}
+	boolean live() { return live; }
 
 	/** Listen for this board-and-team, or stop listening (null). Same scope again is a no-op. */
 	synchronized void scope(String next) {
@@ -222,9 +220,7 @@ class PushSocket extends WebSocketListener {
 	long helloAt;
 
 	/** Call with the monitor held. */
-	long backoff() {
-		return RetryPolicy.backoffMs(++failures, FIRST_RETRY_MS, MAX_RETRY_MS, Math.random());
-	}
+	long backoff() { return RetryPolicy.backoffMs(++failures, FIRST_RETRY_MS, MAX_RETRY_MS, Math.random()); }
 
 	synchronized void dropped(WebSocket ws, boolean ticketExpired) {
 		if (ws != socket) return; // an old socket we already replaced or closed

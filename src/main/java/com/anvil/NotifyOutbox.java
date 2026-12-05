@@ -170,9 +170,7 @@ class NotifyOutbox {
 	}
 
 	/** Plugin stopping: cancel the timer; the files stay for next time. */
-	synchronized void stop() {
-		cancel();
-	}
+	synchronized void stop() { cancel(); }
 
 	void cancel() {
 		if (task != null) {

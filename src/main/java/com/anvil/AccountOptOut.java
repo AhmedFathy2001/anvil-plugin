@@ -32,19 +32,13 @@ class AccountOptOut {
 		return new AccountOptOut(out);
 	}
 
-	String serialize() {
-		return String.join(",", digests);
-	}
+	String serialize() { return String.join(",", digests); }
 
 	/** Is this character opted out? Either key matches: the hash is rename-proof, the name works pre-login. */
-	boolean contains(long accountHash, String rsn) {
-		return digests.contains(hashKey(accountHash)) || containsName(rsn);
-	}
+	boolean contains(long accountHash, String rsn) { return digests.contains(hashKey(accountHash)) || containsName(rsn); }
 
 	/** The launcher's pre-login name: withhold the hint for a character that's opted out. */
-	boolean containsName(String rsn) {
-		return digests.contains(nameKey(rsn));
-	}
+	boolean containsName(String rsn) { return digests.contains(nameKey(rsn)); }
 
 	AccountOptOut with(long accountHash, String rsn) {
 		var next = new LinkedHashSet<>(digests);
@@ -62,14 +56,10 @@ class AccountOptOut {
 		return new AccountOptOut(next);
 	}
 
-	boolean isEmpty() {
-		return digests.isEmpty();
-	}
+	boolean isEmpty() { return digests.isEmpty(); }
 
 	/** "h" / "n" plus the first 16 hex chars of SHA-256 (DiskFiles.fingerprint): plenty to tell a handful of local characters apart. */
-	static String hashKey(long accountHash) {
-		return accountHash == -1L ? null : "h" + DiskFiles.fingerprint("hash:" + accountHash);
-	}
+	static String hashKey(long accountHash) { return accountHash == -1L ? null : "h" + DiskFiles.fingerprint("hash:" + accountHash); }
 
 	static String nameKey(String rsn) {
 		var norm = Rsn.normalize(rsn);

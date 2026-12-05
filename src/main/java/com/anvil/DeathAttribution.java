@@ -66,14 +66,10 @@ class DeathAttribution {
 	}
 
 	/** Whether {@code name}, as {@link #killer} returned it, is a player that had us targeted. */
-	synchronized boolean isPlayer(String name) {
-		return name != null && players.contains(name);
-	}
+	synchronized boolean isPlayer(String name) { return name != null && players.contains(name); }
 
 	/** We took a hit from something other than ourselves. Only the timing matters; see the class doc. */
-	synchronized void tookDamage(long nowMs) {
-		lastDamageAt = nowMs;
-	}
+	synchronized void tookDamage(long nowMs) { lastDamageAt = nowMs; }
 
 	/** Forget everything. A new login, a new region, a fresh death — none of it carries over. */
 	synchronized void clear() {
@@ -116,12 +112,8 @@ class DeathAttribution {
 	}
 
 	/** How many players had us targeted when we died (the site's "ganged by N players"); 0 once the last hit is stale. */
-	synchronized int players(long nowMs) {
-		return lastDamageAt <= 0 || nowMs - lastDamageAt > DAMAGE_WINDOW_MS ? 0 : (int) attackers.keySet().stream().filter(players::contains).count();
-	}
+	synchronized int players(long nowMs) { return lastDamageAt <= 0 || nowMs - lastDamageAt > DAMAGE_WINDOW_MS ? 0 : (int) attackers.keySet().stream().filter(players::contains).count(); }
 
 	/** How many things currently have us targeted — for the log line that explains an attribution. */
-	synchronized int attackerCount() {
-		return attackers.size();
-	}
+	synchronized int attackerCount() { return attackers.size(); }
 }

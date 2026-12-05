@@ -62,13 +62,9 @@ class ActivityStats {
 		SOURCES = Collections.unmodifiableMap(m);
 	}
 
-	static Source bit(int id) {
-		return new Source(Kind.VARBIT, id);
-	}
+	static Source bit(int id) { return new Source(Kind.VARBIT, id); }
 
-	static Source p(int id) {
-		return new Source(Kind.VARP, id);
-	}
+	static Source p(int id) { return new Source(Kind.VARP, id); }
 
 	/** Every key this can report, for callers that want to filter the site's list down to the real ones. */
 	static Set<String> readableKeys() {
@@ -77,9 +73,7 @@ class ActivityStats {
 		return keys;
 	}
 
-	static boolean isReadable(String key) {
-		return key != null && (SOURCES.containsKey(key) || CLUES_ALL.equals(key));
-	}
+	static boolean isReadable(String key) { return key != null && (SOURCES.containsKey(key) || CLUES_ALL.equals(key)); }
 
 	/**
 	 * True when a varbit/varp change could have moved one of these counters, so the caller can
@@ -138,7 +132,5 @@ class ActivityStats {
 	 * Total collection-log slots in the game, or 0 when unreadable. Needed to place the Gilded rank,
 	 * which is a proportion of the total rather than a fixed number (see {@link ClogRank}).
 	 */
-	static int clogSlotsMax(IntUnaryOperator varp) {
-		return Math.max(0, varp.applyAsInt(COLLECTION_COUNT_MAX));
-	}
+	static int clogSlotsMax(IntUnaryOperator varp) { return Math.max(0, varp.applyAsInt(COLLECTION_COUNT_MAX)); }
 }

@@ -10,13 +10,9 @@ import javax.swing.*;
  * nothing truncated is ever unreadable.
  */
 class ClipLabel extends JLabel {
-	ClipLabel() {
-		this("");
-	}
+	ClipLabel() { this(""); }
 
-	ClipLabel(String text) {
-		this(text, LEADING);
-	}
+	ClipLabel(String text) { this(text, LEADING); }
 
 
 	ClipLabel(String text, int align) {
@@ -25,9 +21,7 @@ class ClipLabel extends JLabel {
 	}
 
 	/** Site text with a symbol the RS font lacks is drawn in the system font (see {@link Ui#fit}). */
-	public Font getFont() {
-		return Ui.fit(super.getFont(), getText());
-	}
+	public Font getFont() { return Ui.fit(super.getFont(), getText()); }
 
 	public String getToolTipText(MouseEvent e) {
 		var own = super.getToolTipText(e);

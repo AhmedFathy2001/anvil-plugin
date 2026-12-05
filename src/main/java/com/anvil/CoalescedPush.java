@@ -55,9 +55,7 @@ class CoalescedPush {
 		this.afterSend = afterSend;
 	}
 
-	void queue(String key, int value) {
-		queue(Collections.singletonMap(key, value));
-	}
+	void queue(String key, int value) { queue(Collections.singletonMap(key, value)); }
 
 	/** Buffer {@code values} and restart the settle timer — unless nothing in them is new. */
 	synchronized void queue(Map<String, Integer> values) {
@@ -77,9 +75,7 @@ class CoalescedPush {
 	}
 
 	/** What's waiting to go — for saving across a logout or restart. */
-	synchronized Map<String, Integer> snapshot() {
-		return new HashMap<>(pending);
-	}
+	synchronized Map<String, Integer> snapshot() { return new HashMap<>(pending); }
 
 	/**
 	 * Fold saved values back in. They're absolute, so the larger of saved and queued wins per key —
@@ -94,9 +90,7 @@ class CoalescedPush {
 	}
 
 	/** Send what's waiting now (a value that completes a tile) — unless backing off a failing site. */
-	synchronized void sendNow() {
-		if (!pending.isEmpty() && failures == 0) schedule(0);
-	}
+	synchronized void sendNow() { if (!pending.isEmpty() && failures == 0) schedule(0); }
 
 	/** The site is reachable again: send what's waiting now instead of sitting out the backoff. */
 	synchronized void kick() {
@@ -137,9 +131,7 @@ class CoalescedPush {
 	}
 
 	/** The wait before the next retry after {@code failures} straight failures. First retry = the settle delay. */
-	static long retryDelayMs(int failures, long settleMs, double jitter) {
-		return RetryPolicy.backoffMs(failures, settleMs, Math.max(settleMs, RETRY_CAP_MS), jitter);
-	}
+	static long retryDelayMs(int failures, long settleMs, double jitter) { return RetryPolicy.backoffMs(failures, settleMs, Math.max(settleMs, RETRY_CAP_MS), jitter); }
 
 	/** Send the buffer (no screenshot). Requeues on failure. */
 	void flush() {

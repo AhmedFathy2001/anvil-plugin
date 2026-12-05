@@ -78,9 +78,7 @@ public class AnvilOverlay extends OverlayPanel {
 		return within((Instant[]) a[1], Instant.now());
 	}
 
-	static boolean within(Instant[] window, Instant now) {
-		return window != null && !now.isBefore(window[0]) && !now.isAfter(window[1]);
-	}
+	static boolean within(Instant[] window, Instant now) { return window != null && !now.isBefore(window[0]) && !now.isAfter(window[1]); }
 
 	/**
 	 * When the event runs, open-ended where a date is missing — or null when it never does: missing,

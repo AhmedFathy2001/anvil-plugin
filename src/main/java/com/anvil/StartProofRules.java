@@ -32,9 +32,7 @@ class StartProofRules {
 	 * Squares from the drawn spot, the way OSRS measures "within N squares" — the longer axis, not
 	 * the diagonal. -1 when there is nothing to measure (no pin, or no position to compare).
 	 */
-	static int distance(StartProof proof, Integer x, Integer y) {
-		return proof == null || proof.spot == null || x == null || y == null ? -1 : max(abs(x - proof.spot.x), abs(y - proof.spot.y));
-	}
+	static int distance(StartProof proof, Integer x, Integer y) { return proof == null || proof.spot == null || x == null || y == null ? -1 : max(abs(x - proof.spot.x), abs(y - proof.spot.y)); }
 
 	/**
 	 * Why this shot can't be filed yet, as a sentence for chat — or null when it can.
@@ -68,9 +66,7 @@ class StartProofRules {
 	 * square; a moment's pause keeps the frame from catching them mid-run or mid-teleport.
 	 */
 	static boolean autoReady(StartProof proof, long sessionLoginAtMs, long nowMs,
-		Integer x, Integer y, int stillTicks) {
-		return proof != null && proof.spot != null && x != null && y != null && stillTicks >= AUTO_STILL_TICKS && blockReason(proof, sessionLoginAtMs, nowMs, x, y) == null;
-	}
+		Integer x, Integer y, int stillTicks) { return proof != null && proof.spot != null && x != null && y != null && stillTicks >= AUTO_STILL_TICKS && blockReason(proof, sessionLoginAtMs, nowMs, x, y) == null; }
 
 	/** Ticks (0.6s each) standing on one square before an automatic shot. */
 	static final int AUTO_STILL_TICKS = 3;
@@ -118,7 +114,5 @@ class StartProofRules {
 	}
 
 	/** "12 min" / "2h 05m" — a session age a player reads at a glance. */
-	static String describeMinutes(long minutes) {
-		return minutes < 60 ? minutes + " min" : minutes / 60 + "h " + String.format("%02dm", minutes % 60);
-	}
+	static String describeMinutes(long minutes) { return minutes < 60 ? minutes + " min" : minutes / 60 + "h " + String.format("%02dm", minutes % 60); }
 }
