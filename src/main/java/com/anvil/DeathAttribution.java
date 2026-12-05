@@ -97,16 +97,11 @@ class DeathAttribution {
 	 * <p>Null when nothing had us targeted, or when the last damage we took is too old to connect
 	 * to this death at all.
 	 *
-	 * @param weWereFighting the last thing we landed a hit on, used only to break a tie
-	 */
-	synchronized String killer(String weWereFighting, long nowMs) {
-		return killer(weWereFighting, nowMs, n -> true);
-	}
-
-	/**
-	 * ...counting only the attackers {@code near} still finds beside us. A target can outlive the room:
+	 * <p>Counts only the attackers {@code near} still finds beside us. A target can outlive the room:
 	 * a CoX Jewelled Crab from the puzzle stayed "on" a player, and his death at Tekton two rooms later
 	 * read "Killed by Jewelled Crab (red)".
+	 *
+	 * @param weWereFighting the last thing we landed a hit on, used only to break a tie
 	 */
 	synchronized String killer(String weWereFighting, long nowMs, Predicate<String> near) {
 		if (lastDamageAt <= 0 || nowMs - lastDamageAt > DAMAGE_WINDOW_MS || attackers.isEmpty()) return null;

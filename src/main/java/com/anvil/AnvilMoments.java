@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static com.anvil.AnvilPlugin.empty;
 import lombok.*;
 import java.util.*;
 import java.util.stream.*;
@@ -106,7 +107,7 @@ class AnvilMoments {
 	 * is the one that knows its name.
 	 */
 	synchronized void record(Moment moment) {
-		if (moment == null || moment.key == null || moment.key.isEmpty()) return;
+		if (moment == null || empty(moment.key)) return;
 		pending.remove(moment.key);
 		pending.put(moment.key, moment);
 		trim();
@@ -120,23 +121,18 @@ class AnvilMoments {
 	 * Fill in the name of something already queued — a pet is announced by one chat line and named
 	 * by the next, and the feed wants the name.
 	 *
-	 * @return true when there was something to name
-	 */
-	synchronized boolean nameQueued(String key, String itemName, Integer itemId) {
-		return nameQueued(key, itemName, itemId, null, null);
-	}
-
-	/**
-	 * As above, and correct where it came from at the same time.
+	 * Also corrects where it came from.
 	 *
 	 * <p>A pet is queued before anything knows which pet it is, so its source can only be whatever
 	 * loot the client had just seen — the chest rather than the raid, a minion rather than the boss.
 	 * The name is what makes the real source knowable, so the two corrections arrive together. A null
 	 * {@code source} leaves the queued one alone: the caller learned nothing better.
+	 *
+	 * @return true when there was something to name
 	 */
 	synchronized boolean nameQueued(String key, String itemName, Integer itemId, String source, Integer kc) {
 		var existing = pending.get(key);
-		if (existing == null || itemName == null || itemName.isEmpty()) return false;
+		if (existing == null || empty(itemName)) return false;
 		pending.put(key, new Moment(existing.kind, itemId != null ? itemId : existing.itemId, itemName,
 			existing.quantity, existing.valueGp, source != null ? source : existing.source, existing.sourceKind,
 			source != null ? kc : existing.kc, existing.at, existing.key).placedAs(existing));
@@ -175,7 +171,7 @@ class AnvilMoments {
 	synchronized void restore(List<Moment> saved, long now, long maxAgeMs) {
 		if (saved == null) return;
 		var merged = new LinkedHashMap<String, Moment>();
-		for (var m : saved) if (m != null && m.key != null && !m.key.isEmpty() && m.kind != null && now - m.at <= maxAgeMs) merged.put(m.key, m);
+		for (var m : saved) if (m != null && !empty(m.key) && m.kind != null && now - m.at <= maxAgeMs) merged.put(m.key, m);
 		merged.putAll(pending);
 		pending.clear();
 		pending.putAll(merged);
