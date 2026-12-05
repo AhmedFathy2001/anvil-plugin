@@ -9329,6 +9329,13 @@ public class AnvilPlugin extends Plugin {
 	void handlePetDrop(boolean duplicate) {
 		var src = lootSourceAt(now());
 		var source = src[0];
+		// The pet line beats the loot at a raid chest (and a duplicate drops nothing): place it by where we
+		// are, else the boss just hit, so the site can name it from its source (one pet per raid or boss).
+		if (source == null) {
+			var raid = raidHere();
+			source = raid != null ? (raid.startsWith("toa") ? "Tombs of Amascut" : raid.startsWith("cox") ? "Chambers of Xeric" : raid.startsWith("tob") ? "Theatre of Blood" : null)
+				: lastTarget != null && now() - lastTargetAt < 30_000 ? lastTarget : null;
+		}
 		var kc = killCountFor(source);
 		// The feed entry, recorded here off the chat line, NOT from the notifier — a member with the
 		// drops channel switched off still got the pet. Keyed WITHOUT an item id, because at this point
