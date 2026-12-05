@@ -7399,7 +7399,7 @@ public class AnvilPlugin extends Plugin {
 			adoptChatPatterns(api.seedFromDisk(rc.load(ResponseDiskCache.CHAT_PATTERNS), OverridesResponse.class));
 		}
 		var at = now();
-		if (at - chatPatternsFetchedAt < (30 * 60_000L) /* CHAT_PATTERNS_EVERY_MS */) return;
+		if (at - chatPatternsFetchedAt < 30 * 60_000L /* CHAT_PATTERNS_EVERY_MS */) return;
 		chatPatternsFetchedAt = at;
 		adoptChatPatterns(api.fetchChatPatterns());
 	}
@@ -7732,12 +7732,11 @@ public class AnvilPlugin extends Plugin {
 				// The diagnostic "money line" for debug exports: the token is valid AND this RSN
 				// IS a player in a live bingo — but the account/token isn't linked to it, so
 				// tracking is silently OFF. Distinct from a genuine "not enrolled anywhere" below.
-				if (!empty(fresh.unlinkedActiveEvent)) log.warn("{} plays in {} unlinked; tracking off", ownName(), fresh.unlinkedActiveEvent);
 				var un = fresh.unlinkedActiveEvent;
+				if (!empty(un)) log.warn("{} plays in {} unlinked; tracking off", ownName(), un);
 				if (un != null && !un.equals(unlinkedWarnedFor)) {
 					unlinkedWarnedFor = un;
-					var rsn = ownName();
-					tell(msg("unlinkedInEvent", rsn != null ? rsn : "This account", un));
+					tell(msg("unlinkedInEvent", Objects.requireNonNullElse(ownName(), "This account"), un));
 				}
 				return;
 			}
@@ -7828,7 +7827,7 @@ public class AnvilPlugin extends Plugin {
 	void reprobeAdmin() {
 		if (isAdmin || !siteOn()) return;
 		var now = now();
-		if (now - lastAdminProbeAt < (5 * 60_000L) /* ADMIN_REPROBE_MS */) return;
+		if (now - lastAdminProbeAt < 5 * 60_000L /* ADMIN_REPROBE_MS */) return;
 		lastAdminProbeAt = now;
 		if (isAdmin = api.fetchIsAdmin(config.playerToken())) log.info("Admin confirmed on retry");
 	}
@@ -8400,7 +8399,8 @@ public class AnvilPlugin extends Plugin {
 			var mine = false;
 			if (o.has("clips")) for (var el : o.getAsJsonArray("clips")) {
 				var c = el.getAsJsonObject();
-				var t = c.get("token") == null || c.get("token").isJsonNull() ? null : c.get("token").getAsString();
+				var tk = c.get("token");
+				var t = tk == null || tk.isJsonNull() ? null : tk.getAsString();
 				if (t == null) warn(msg("clipNowhere"));
 				var me = k != null && k.equals(str(c, "key"));
 				// An automatic clip says what it's clipping (the hotkey already said "clipping...").
@@ -8474,7 +8474,7 @@ public class AnvilPlugin extends Plugin {
 	void askObs() {
 		if (!obsAsk) return;
 		obsAsk = false;
-		SwingUtilities.invokeLater(() -> {
+		invokeLater(() -> {
 			var yes = JOptionPane.showConfirmDialog(panel, msg("obsAsk"), "Anvil clips", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
 			cfgSet("clipFolderAsked", "1");
 			// The setting holds the answer (it reconnects OBS, which points the folder on connect).
@@ -8731,6 +8731,7 @@ public class AnvilPlugin extends Plugin {
 		var actor = e.getActor();
 		var name = actor.getName();
 		var named = !empty(name);
+		var pl = actor instanceof Player ? (Player) actor : null;
 
 		// Remember the last NPC that died near us so a timed "Duration:" line can attribute itself
 		// to the boss we just killed without a hardcoded activity table.
@@ -8741,7 +8742,7 @@ public class AnvilPlugin extends Plugin {
 
 		// Deathless raids: any player dying while we're inside an instance counts against the
 		// current run (raid instances are private, so any player here is a party member).
-		if (actor instanceof Player && wasInInstance) {
+		if (pl != null && wasInInstance) {
 			instanceDeaths++;
 			limCheck();
 		}
@@ -8765,9 +8766,9 @@ public class AnvilPlugin extends Plugin {
 		}
 		// A clanmate or friend dying near us: clip-only on the site, and NO name goes up (nothing about
 		// other players leaves the client). Keyed per minute, so a wipe is one report.
-		if (actor instanceof Player && momentsOn() && (((Player) actor).isClanMember() || ((Player) actor).isFriend())) {
+		if (pl != null && momentsOn() && (pl.isClanMember() || pl.isFriend())) {
 			var t = now();
-			moments.record(new Moment("ally", null, null, 1, null, null, ((Player) actor).isFriend() ? "friend" : "clan", null, t, "ally|" + t / 60_000));
+			moments.record(new Moment("ally", null, null, 1, null, null, pl.isFriend() ? "friend" : "clan", null, t, "ally|" + t / 60_000));
 			pushMomentsSoon(1_000);
 		}
 
@@ -8778,7 +8779,7 @@ public class AnvilPlugin extends Plugin {
 		// ours; the Player gives the victim name for the roster / RSN-bounty match. Consumed once
 		// so a single death credits once. Caveat: if two attackers both damaged the victim, both
 		// credit — the baked screenshot is the audit trail.
-		if (!(actor instanceof Player) || !named) return;
+		if (pl == null || !named) return;
 		var now = now();
 		Long last;
 		synchronized (lastHitPlayerAt) {
@@ -9211,9 +9212,7 @@ public class AnvilPlugin extends Plugin {
 		/** When the pet line landed — the name is only looked for inside {@link #PET_NAME_WINDOW_MS}. */
 		long at = now();
 		/** Captured on the client thread when the pet line arrives. */
-		final String rsn,
-		source;
-		final String sourceKind;
+		final String rsn, source, sourceKind;
 		final Integer killCount;
 		/**
 		 * Whether this pet will actually be POSTED. The wait for the name happens either way — the
@@ -9230,9 +9229,8 @@ public class AnvilPlugin extends Plugin {
 		 * can place, which is what makes the post fall back to {@link #source}.
 		 */
 		String resolvedSource;
-		Integer resolvedKc;
-		/** Resolved on the client thread with the collection-log name. */
-		Integer itemId;
+		/** itemId: resolved on the client thread with the collection-log name. */
+		Integer resolvedKc, itemId;
 	}
 
 	Object petLock = new Object();
@@ -9579,7 +9577,12 @@ public class AnvilPlugin extends Plugin {
 			// Unparseable, or Hazeel Cult's "kind of completed" (not a completion), or the widget re-loaded
 			// for a quest already posted this session.
 			if (quest == null || quest.contains("partial completion") || !announcedQuests.add(quest.toLowerCase())) return;
-			postQuestCompletion(quest);
+			// To the clan achievements channel when its difficulty (questTiers in anvil_text.json) clears the
+			// setting; an unlisted quest only posts on "All". Message-only; difficulty in display form ("Experienced").
+			var me = me();
+			var difficulty = text.questTiers.get(quest.toLowerCase());
+			if (me != null && (me.quests.contains("*") || me.quests.contains(difficulty)))
+				postShot("quests", facts("quest").put("quest", quest).put("difficulty", difficulty == null ? null : difficulty.charAt(0) + difficulty.substring(1).toLowerCase()), "anvil-quest.png");
 			// The clan's achievements (the panel's Feed) and the chat feed, whatever the Discord setting:
 			// the site keys it by quest name, so a re-read scroll never lands twice.
 			recordFeedMoment(new Moment("quest", null, quest, 1, null, null, null, null, now(), ("quest|" + quest).toLowerCase(ROOT)));
@@ -9606,18 +9609,6 @@ public class AnvilPlugin extends Plugin {
 		if (RFD_TAGS.stream().anyMatch(questAndVerb::contains)) quest = "Recipe for Disaster - " + quest;
 		var questName = quest;
 		return WORD_QUEST_IN_NAME_TAGS.stream().anyMatch(questName::contains) ? quest + " Quest" : quest;
-	}
-
-	/**
-	 * Posts a quest completion to the clan achievements channel when its difficulty (questTiers in
-	 * anvil_text.json) clears the setting; an unlisted quest only posts on "All". Message-only.
-	 */
-	void postQuestCompletion(String questName) {
-		var me = me();
-		var difficulty = text.questTiers.get(questName.toLowerCase());
-		if (me == null || !me.quests.contains("*") && !me.quests.contains(difficulty)) return;
-		// Message-only, like a tier clear. Difficulty goes as its display form ("Experienced").
-		postShot("quests", facts("quest").put("quest", questName).put("difficulty", difficulty == null ? null : difficulty.charAt(0) + difficulty.substring(1).toLowerCase()), "anvil-quest.png");
 	}
 
 	/**
@@ -11048,7 +11039,7 @@ public class AnvilPlugin extends Plugin {
 		onClient(() -> {
 			var guest = client.getGuestClanChannel();
 			var name = guest != null ? guest.getName() : null;
-			if (!Objects.equals(name, lastGuestChannel) || name != null && now() - lastGuestChannelAt >= (4 * 60_000L) /* GUEST_PRESENCE_REFRESH_MS */) sendGuestChannel(name);
+			if (!Objects.equals(name, lastGuestChannel) || name != null && now() - lastGuestChannelAt >= 4 * 60_000L /* GUEST_PRESENCE_REFRESH_MS */) sendGuestChannel(name);
 		});
 	}
 
@@ -11080,7 +11071,7 @@ public class AnvilPlugin extends Plugin {
 	void autoSyncClanRoster() {
 		if (autoRosterBusy || !isAdmin || empty(config.playerToken()) || !siteOn()) return;
 		var now = now();
-		if (lastRosterSyncAt != 0 && now - lastRosterSyncAt < (30 * 60 * 1000) /* AUTO_ROSTER_MIN_GAP_MS */) return;
+		if (lastRosterSyncAt != 0 && now - lastRosterSyncAt < 30 * 60 * 1000 /* AUTO_ROSTER_MIN_GAP_MS */) return;
 		autoRosterBusy = true;
 		lastRosterSyncAt = now;
 		rosterAnnounce = true;
