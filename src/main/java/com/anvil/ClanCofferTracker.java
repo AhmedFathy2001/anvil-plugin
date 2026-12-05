@@ -84,7 +84,6 @@ class ClanCofferTracker {
 		if (!namesSelf) return null;
 		// "has/have deposited", "donated", "withdrew", "has/have withdrawn"…
 		if (lower.contains("deposited") || lower.contains("donated")) return Kind.DEPOSIT;
-		if (lower.contains("withdrew") || lower.contains("withdrawn")) return Kind.WITHDRAWAL;
-		return null;
+		return lower.contains("withdrew") || lower.contains("withdrawn") ? Kind.WITHDRAWAL : null;
 	}
 }

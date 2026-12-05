@@ -117,8 +117,7 @@ class DeathAttribution {
 
 	/** How many players had us targeted when we died (the site's "ganged by N players"); 0 once the last hit is stale. */
 	synchronized int players(long nowMs) {
-		if (lastDamageAt <= 0 || nowMs - lastDamageAt > DAMAGE_WINDOW_MS) return 0;
-		return (int) attackers.keySet().stream().filter(players::contains).count();
+		return lastDamageAt <= 0 || nowMs - lastDamageAt > DAMAGE_WINDOW_MS ? 0 : (int) attackers.keySet().stream().filter(players::contains).count();
 	}
 
 	/** How many things currently have us targeted — for the log line that explains an attribution. */

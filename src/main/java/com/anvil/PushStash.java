@@ -48,8 +48,7 @@ class PushStash {
 	/** The file stem for a character: by account hash when known, else by name. Null when neither is. */
 	static String keyFor(String rsn, String accountHash) {
 		if (!empty(accountHash)) return fingerprint("h:" + accountHash);
-		if (rsn != null && !rsn.trim().isEmpty()) return fingerprint("r:" + rsn.trim().toLowerCase(Locale.ROOT));
-		return null;
+		return rsn != null && !rsn.trim().isEmpty() ? fingerprint("r:" + rsn.trim().toLowerCase(Locale.ROOT)) : null;
 	}
 
 	/** Merge two stashes — counts are absolute, so the larger wins; moments by key, newer wins. */

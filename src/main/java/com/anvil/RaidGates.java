@@ -21,8 +21,7 @@ class RaidGates {
 	 */
 	static String raidLevel(String activity, int minLevel, int level) {
 		if (minLevel <= 0 || !isToa(activity)) return null;
-		if (level <= 0) return msg("raidLvlUnread");
-		return level >= minLevel ? null : msg("raidLvlLow", level, minLevel);
+		return level <= 0 ? msg("raidLvlUnread") : level >= minLevel ? null : msg("raidLvlLow", level, minLevel);
 	}
 
 	/**
