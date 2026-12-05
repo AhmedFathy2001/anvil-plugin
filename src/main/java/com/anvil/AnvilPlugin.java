@@ -2132,6 +2132,8 @@ public class AnvilPlugin extends Plugin {
 		clogSyncRequested = false;
 		client.menuAction(-1, InterfaceID.Collection.SEARCH_TOGGLE, MenuAction.CC_OP, 1, -1, "Search", null);
 		client.runScript(2240 /* COLLECTION_INIT */);
+		// A log sync re-reads RuneLite's saved bests too: a seeded time only replaces a slower one.
+		if (!empty(syncRsn)) importPbs(syncRsn, true);
 		return STARTED;
 	}
 
@@ -10900,6 +10902,10 @@ public class AnvilPlugin extends Plugin {
 	 * a seeded time only ever replaces a slower one.
 	 */
 	void importPbs(String rsnKey) {
+		importPbs(rsnKey, false);
+	}
+
+	void importPbs(String rsnKey, boolean again) {
 		// No RS profile yet: try again next login rather than marking it done.
 		if (!config.importRuneLitePbs() || !config.syncPersonalBests() || empty(configManager.getRSProfileKey())) return;
 		// The names to ask for. Without them there is nothing to probe, so we leave the flag unset
@@ -10909,7 +10915,7 @@ public class AnvilPlugin extends Plugin {
 		// String.hashCode is specified, so the same list gives the same signature on every client
 		// and every release. An older flag ("1", or an earlier list) simply doesn't match.
 		var signature = "" + (activities == null ? 0 : activities.hashCode());
-		if (empty(activities) || signature.equals(cfgGet(accountKey(CFG_PB_IMPORTED, rsnKey)))) return;
+		if (empty(activities) || !again && signature.equals(cfgGet(accountKey(CFG_PB_IMPORTED, rsnKey)))) return;
 		// ASK, don't list. RuneLite stores these under the RS-profile scope, and its only key-listing
 		// API reads the main profile — so the obvious loop over getConfigurationKeys() silently found
 		// nothing at all, whatever prefix it was given. getRSProfileConfiguration reads the right
