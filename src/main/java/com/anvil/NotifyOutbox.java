@@ -170,9 +170,7 @@ class NotifyOutbox {
 	}
 
 	/** Plugin stopping: cancel the timer; the files stay for next time. */
-	synchronized void stop() {
-		cancel();
-	}
+	synchronized void stop() { cancel(); }
 
 	void cancel() {
 		if (task != null) {
@@ -183,7 +181,7 @@ class NotifyOutbox {
 
 	/** Call with the monitor held. */
 	void prune(long now) {
-		var evict = overflow(items, now, MAX_ITEMS, MAX_AGE_MS, (20L * 1024 * 1024) /* MAX_BYTES */);
+		var evict = overflow(items, now, MAX_ITEMS, MAX_AGE_MS, 20L << 20 /* MAX_BYTES: 20 MB */);
 		if (evict.isEmpty()) return;
 		items.removeAll(evict);
 		log.info("Dropped {} stale notification(s)", evict.size());

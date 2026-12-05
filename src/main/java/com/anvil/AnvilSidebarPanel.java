@@ -149,17 +149,11 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * single shared thread (see {@link BingoApiClient#interactiveExecutor}).
 	 */
 	/** Runs {@code f} on the plugin, if there is one (AnvilSidebarDataSource.withPlugin). */
-	void plug(Consumer<AnvilPlugin> f) {
-		data.withPlugin(f);
-	}
+	void plug(Consumer<AnvilPlugin> f) { data.withPlugin(f); }
 
-	<T> T from(Function<AnvilPlugin, T> f, T none) {
-		return data.fromPlugin(f, none);
-	}
+	<T> T from(Function<AnvilPlugin, T> f, T none) { return data.fromPlugin(f, none); }
 
-	Executor interactive() {
-		return api != null ? api.interactiveExecutor() : executor;
-	}
+	Executor interactive() { return api != null ? api.interactiveExecutor() : executor; }
 
 	@Inject
 	AnvilSidebarPanel(AnvilSidebarDataSource dataSource, BingoApiClient apiClient, ConfigManager cm, ScheduledExecutorService ex,
@@ -208,9 +202,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 				lookupCompleter.refresh();
 			}
 
-			public void focusLost(FocusEvent e) {
-				setBoxLine(MEDIUM_GRAY_COLOR);
-			}
+			public void focusLost(FocusEvent e) { setBoxLine(MEDIUM_GRAY_COLOR); }
 		});
 
 		styleLookupModes();
@@ -330,9 +322,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	static final String LOOKUP_HINT = msg("lookupHint");
 
-	void setBoxLine(Color c) {
-		lookupBox.setBorder(createCompoundBorder(createMatteBorder(0, 0, 1, 0, c), createEmptyBorder(6, 8, 6, 8)));
-	}
+	void setBoxLine(Color c) { lookupBox.setBorder(createCompoundBorder(createMatteBorder(0, 0, 1, 0, c), createEmptyBorder(6, 8, 6, 8))); }
 
 
 
@@ -362,13 +352,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * Signed in to a site that builds the panel's cards — the condition for the strip to show at all, and
 	 * for a lookup to open in the panel (false ⇒ the caller opens the browser instead).
 	 */
-	boolean playerCardsAvailable() {
-		return !api.needsSignIn() && data.supportsPluginUi();
-	}
+	boolean playerCardsAvailable() { return !api.needsSignIn() && data.supportsPluginUi(); }
 
-	void applyPicker() {
-		clanPicker.setVisible(pickerWanted && tab == CLAN);
-	}
+	void applyPicker() { clanPicker.setVisible(pickerWanted && tab == CLAN); }
 
 	void selectTab(Tab next) {
 		tab = next;
@@ -384,9 +370,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		redraw(this);
 	}
 
-	void toLookup() {
-		if (tab != LOOKUP) selectTab(LOOKUP);
-	}
+	void toLookup() { if (tab != LOOKUP) selectTab(LOOKUP); }
 
 	/** Look a character up in the Lookup tab — the right-click "Anvil" entry lands here. */
 	void showLookup(String rawName) {
@@ -465,17 +449,11 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		selectTab(FEED);
 	}
 
-	public long count(int tile) {
-		return from(p -> p.tileCount(tile), -1L);
-	}
+	public long count(int tile) { return from(p -> p.tileCount(tile), -1L); }
 
-	public String myName() {
-		return data.myRsn();
-	}
+	public String myName() { return data.myRsn(); }
 
-	public void gameFocus() {
-		plug(AnvilPlugin::gameFocus);
-	}
+	public void gameFocus() { plug(AnvilPlugin::gameFocus); }
 
 	public JComponent nativePart(String name) {
 		var proof = "start-proof".equals(name) ? data.startProof() : null;
@@ -487,17 +465,11 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		async(() -> api.postUi(act, args, fields), done);
 	}
 
-	public void site(String path) {
-		LinkBrowser.browse(api.siteLink(path));
-	}
+	public void site(String path) { LinkBrowser.browse(api.siteLink(path)); }
 
-	public void held() {
-		freshTrip = true;
-	}
+	public void held() { freshTrip = true; }
 
-	public void bank(String ids, String layout) {
-		plug(p -> p.bankFilter(ids, layout));
-	}
+	public void bank(String ids, String layout) { plug(p -> p.bankFilter(ids, layout)); }
 
 	public void copy(String path) {
 		async(() -> api.getOrNull(api.uiRequest(api.rootUrl(path)).get(), JsonObject.class), v -> {
@@ -514,9 +486,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		});
 	}
 
-	public void lookup(String rsn) {
-		showLookup(rsn);
-	}
+	public void lookup(String rsn) { showLookup(rsn); }
 
 	public void clan(String slug) {
 		toLookup();
@@ -588,14 +558,10 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		});
 	}
 
-	void feedRead() {
-		if (onScreen && tab == FEED) tabLabels.get(FEED).setText("Feed");
-	}
+	void feedRead() { if (onScreen && tab == FEED) tabLabels.get(FEED).setText("Feed"); }
 
 	/** Push rows for the Feed tab's lists (AnvilPlugin.applyPush), from any thread. */
-	void feedPush(JsonObject m) {
-		invokeLater(() -> feedView.feedPush(m));
-	}
+	void feedPush(JsonObject m) { invokeLater(() -> feedView.feedPush(m)); }
 
 	/**
 	 * Your own card and goals. Opening the tab fetches them again; a refresh only notices a change of
@@ -654,9 +620,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		});
 	}
 
-	void setLookupMode(String mode) {
-		setLookupMode(mode, null);
-	}
+	void setLookupMode(String mode) { setLookupMode(mode, null); }
 
 	void setLookupMode(String mode, Map<String, String> trip) {
 		lookupClans = "Clans".equals(mode);
@@ -668,9 +632,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		else sayLookupHint();
 	}
 
-	void sayLookupHint() {
-		lookupView.say(lookupClans ? "Search a clan by name." : LOOKUP_HINT);
-	}
+	void sayLookupHint() { lookupView.say(lookupClans ? "Search a clan by name." : LOOKUP_HINT); }
 
 	void styleLookupModes() {
 		var guides = from(p -> p.siteHas("guides-panel"), false);
@@ -863,9 +825,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		refresh();
 	}
 
-	void setToken(String token) {
-		configManager.setConfiguration("osrsbingo", "playerToken", token);
-	}
+	void setToken(String token) { configManager.setConfiguration("osrsbingo", "playerToken", token); }
 
 	/** The tracked character wears Supporter flair (any tier), so the link offers perks, not a pitch. */
 	boolean isSupporter() {
@@ -874,9 +834,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		return e != null && Boolean.TRUE.equals(e.s);
 	}
 
-	void openSupporter() {
-		LinkBrowser.browse(api.siteLink(isSupporter() ? "/settings/supporter" : "/supporter"));
-	}
+	void openSupporter() { LinkBrowser.browse(api.siteLink(isSupporter() ? "/settings/supporter" : "/supporter")); }
 
 	void showAccountMenu(Component anchor) {
 		var menu = new JPopupMenu();
@@ -973,9 +931,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** The Supporter list moved: the tracked name's colours may have. Any thread. */
-	void flairChanged() {
-		invokeLater(this::refreshAccountRow);
-	}
+	void flairChanged() { invokeLater(this::refreshAccountRow); }
 
 	/**
 	 * The tracked name after "Tracking": bold, in its Supporter look when it has one (a gradient, moving
@@ -1010,9 +966,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** A flair colour on the panel's dark surface: the owner's own dark look as-is, else the adapted main one. */
-	static Color nameColor(boolean own, String c) {
-		return own ? teamColor("#" + ChatPalette.nameColor(c), WHITE) : ChatPalette.readableColor(c, false, WHITE);
-	}
+	static Color nameColor(boolean own, String c) { return own ? teamColor("#" + ChatPalette.nameColor(c), WHITE) : ChatPalette.readableColor(c, false, WHITE); }
 
 
 	/**
@@ -1030,9 +984,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		accountLabel.setToolTipText(tooltip);
 	}
 
-	void setAccountStatus(String text) {
-		setStatus(accountStatus, text, accountRowPanel);
-	}
+	void setAccountStatus(String text) { setStatus(accountStatus, text, accountRowPanel); }
 
 	/**
 	 * A status line under a control, wrapped as HTML so a long line breaks instead of being clipped at
@@ -1079,9 +1031,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** Ask again: the clan picker and sign-in state from the config the plugin holds, the tab from the site. */
-	void refresh() {
-		refresh(false);
-	}
+	void refresh() { refresh(false); }
 
 	/** EDT: show or update the seasonal-sharing switch (seasonal world, setting changed, config polled). */
 	void seasonalChanged() {
@@ -1306,9 +1256,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			return (c.space ? "Space · " : "") + (more > 0 ? head + "  +" + more + " more" : head);
 		}
 
-		public String toString() {
-			return label;
-		}
+		public String toString() { return label; }
 	}
 
 
@@ -1396,14 +1344,10 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** A card's white bold title and the gap under it. */
-	static JPanel cardTitle(String text) {
-		return capH(addAll(column(), bold(text), gap(6)));
-	}
+	static JPanel cardTitle(String text) { return capH(addAll(column(), bold(text), gap(6))); }
 
 	/** Small white bold text. */
-	static JLabel bold(String text) {
-		return label(text, SMALL.deriveFont(Font.BOLD), WHITE);
-	}
+	static JLabel bold(String text) { return label(text, SMALL.deriveFont(Font.BOLD), WHITE); }
 
 
 	/** How far a clip's name sits from the panel edge — the swatch's width plus its gap. */
@@ -1440,9 +1384,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			data.toggleBannerSound(clip);
 			renderSettings();
 		}).addMouseListener(new MouseAdapter() {
-			public void mouseEntered(MouseEvent e) {
-				bg(row, DARK_GRAY_HOVER_COLOR);
-			}
+			public void mouseEntered(MouseEvent e) { bg(row, DARK_GRAY_HOVER_COLOR); }
 
 			public void mouseExited(MouseEvent e) {
 				if (row.getMousePosition(true) == null) row.setBackground(DARKER_GRAY_COLOR); // into a child is still inside
@@ -1573,13 +1515,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 
 	/** An orange {@link #flatButton} holding a whole row, so a lone action doesn't sit in half a line. */
-	static JPanel fullWidthButton(String label, String tooltip, Runnable onClick) {
-		return fullWidth(flatButton(label, tooltip, BRAND_ORANGE, onClick));
-	}
+	static JPanel fullWidthButton(String label, String tooltip, Runnable onClick) { return fullWidth(flatButton(label, tooltip, BRAND_ORANGE, onClick)); }
 
-	static JPanel fullWidth(JButton button) {
-		return buttons(new GridLayout(1, 1), button);
-	}
+	static JPanel fullWidth(JButton button) { return buttons(new GridLayout(1, 1), button); }
 
 	/**
 	 * Buttons in a grid row. The height cap matters: a grid inside a vertical BoxLayout will happily
@@ -1621,9 +1559,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 				if (b.isEnabled() && b.getBackground() == BUTTON_BG) b.setBackground(WIDGET_BORDER); // the hover: a step lighter
 			}
 
-			public void mouseExited(MouseEvent e) {
-				if (b.getBackground() == WIDGET_BORDER) b.setBackground(BUTTON_BG);
-			}
+			public void mouseExited(MouseEvent e) { if (b.getBackground() == WIDGET_BORDER) b.setBackground(BUTTON_BG); }
 		});
 	}
 

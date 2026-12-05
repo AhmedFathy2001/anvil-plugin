@@ -30,9 +30,7 @@ class StartSpotMarker {
 	WorldMapPoint mapPoint;
 
 	/** The spot to mark, or null for none. Spots are drawn on the surface, so the plane is 0. */
-	static WorldPoint target(PluginConfigResponse.StartProof proof) {
-		return proof == null || proof.spot == null ? null : new WorldPoint(proof.spot.x, proof.spot.y, 0);
-	}
+	static WorldPoint target(PluginConfigResponse.StartProof proof) { return proof == null || proof.spot == null ? null : new WorldPoint(proof.spot.x, proof.spot.y, 0); }
 
 	/**
 	 * Client thread, every tick. Sets the arrow and pin once when the target appears or moves and takes
@@ -60,7 +58,5 @@ class StartSpotMarker {
 	}
 
 	/** Ask Shortest Path for a route to {@code target}. Client thread. */
-	void route(WorldPoint target) {
-		if (target != null) eventBus.post(new PluginMessage("shortestpath", "path", Collections.singletonMap("target", target)));
-	}
+	void route(WorldPoint target) { if (target != null) eventBus.post(new PluginMessage("shortestpath", "path", Collections.singletonMap("target", target))); }
 }

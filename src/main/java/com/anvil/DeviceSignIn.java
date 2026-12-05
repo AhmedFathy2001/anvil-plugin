@@ -93,7 +93,7 @@ class DeviceSignIn {
 		browserOpener.accept(url);
 		status.accept(msg("signInApprove", start.user_code, url));
 
-		var intervalMs = Math.max(1, start.interval > 0 ? start.interval : 5 /* DEFAULT_INTERVAL_S */) * 1000L;
+		var intervalMs = (start.interval > 0 ? start.interval : 5 /* DEFAULT_INTERVAL_S */) * 1000L;
 		var deadline = now()
 			+ (start.expires_in > 0 ? start.expires_in : 600 /* DEFAULT_EXPIRES_S */) * 1000L;
 		poll(start.device_code, intervalMs, deadline);
@@ -141,9 +141,7 @@ class DeviceSignIn {
 	}
 
 	/** Stop polling: any step not yet run is skipped and the callbacks never fire. */
-	void cancel() {
-		cancelled = true;
-	}
+	void cancel() { cancelled = true; }
 
 	void schedule(Runnable step, long delayMs) {
 		scheduler.accept(() -> {

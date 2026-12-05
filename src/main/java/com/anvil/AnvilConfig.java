@@ -39,9 +39,7 @@ public interface AnvilConfig extends Config {
 	enum Names {
 		Animated, Still_colours, Off;
 
-		public String toString() {
-			return name().replace('_', ' ');
-		}
+		public String toString() { return name().replace('_', ' '); }
 	}
 
 	@ConfigItem(keyName = "chatNames", name = "Supporter names in chat", description = "Supporters' name colours and badges in the chatbox. The name list is downloaded; nothing about who you see is sent.", position = 2, section = chatSection)
@@ -54,9 +52,7 @@ public interface AnvilConfig extends Config {
 	enum Relay {
 		Off, See_others, See_send, See_send_PMs;
 
-		public String toString() {
-			return this == See_others ? "See others" : name().replace("_", " + ");
-		}
+		public String toString() { return this == See_others ? "See others" : name().replace("_", " + "); }
 	}
 
 	@ConfigItem(keyName = "anvilChat", name = "Anvil chat", description = "See: other Anvil players' lines, marked with a small anvil. Send: your public, clan and friends chat lines also go to Anvil chat (game chat is unchanged). PMs: your private messages too, only to players with Anvil chat on.", position = 1, section = relaySection)

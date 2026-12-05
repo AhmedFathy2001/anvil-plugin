@@ -1,6 +1,6 @@
 package com.anvil;
 
-import static com.anvil.AnvilPlugin.msg;
+import static com.anvil.AnvilPlugin.*;
 import lombok.*;
 import java.util.*;
 
@@ -45,17 +45,11 @@ class VestigeRolls {
 
 	Map<String, State> byBoss = new HashMap<>();
 
-	static String key(String boss) {
-		return boss == null ? "" : boss.trim().toLowerCase(Locale.ROOT);
-	}
+	static String key(String boss) { return boss == null ? "" : boss.trim().toLowerCase(Locale.ROOT); }
 
-	State get(String boss) {
-		return byBoss.getOrDefault(key(boss), new State(0, false));
-	}
+	State get(String boss) { return byBoss.getOrDefault(key(boss), new State(0, false)); }
 
-	void put(String boss, State state) {
-		byBoss.put(key(boss), state);
-	}
+	void put(String boss, State state) { byBoss.put(key(boss), state); }
 
 	/**
 	 * Fold one unique-table drop into the boss's cycle. Returns null when the item isn't part of
@@ -75,7 +69,7 @@ class VestigeRolls {
 	 * the plugin wasn't watching) — start the cycle over from this drop and stop claiming exact.
 	 */
 	static Result advance(State was, boolean isVestige, int rollsPerVestige, String vestigeName) {
-		var vestige = vestigeName == null || vestigeName.isEmpty() ? "vestige" : vestigeName;
+		var vestige = empty(vestigeName) ? "vestige" : vestigeName;
 		if (isVestige) return new Result(new State(0, true), true, false, msg("vestReset", vestige, rollsPerVestige));
 
 		int next = was.rolls + 1;

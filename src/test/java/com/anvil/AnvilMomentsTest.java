@@ -49,7 +49,7 @@ public class AnvilMomentsTest
 		// The chat line announces a pet without saying which one; the collection-log line follows.
 		String key = AnvilMoments.keyFor("pet", "Zulrah", null, 5_000L);
 		moments.record(new AnvilMoments.Moment("pet", null, null, 1, null, "Zulrah", "npc", 210, 5_000L, key));
-		assertTrue(moments.nameQueued(key, "Pet snakeling", 12921));
+		assertTrue(moments.nameQueued(key, "Pet snakeling", 12921, null, null));
 
 		assertEquals(1, moments.size());
 		AnvilMoments.Moment queued = moments.nextBatch().get(0);
@@ -64,7 +64,7 @@ public class AnvilMomentsTest
 	public void namingSomethingThatIsNotQueuedDoesNothing()
 	{
 		AnvilMoments moments = new AnvilMoments();
-		assertFalse(moments.nameQueued("nothing-here", "Beaver", 13322));
+		assertFalse(moments.nameQueued("nothing-here", "Beaver", 13322, null, null));
 		assertTrue(moments.isEmpty());
 	}
 

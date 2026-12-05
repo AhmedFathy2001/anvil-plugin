@@ -38,17 +38,11 @@ class GameValueCounters {
 		String type;
 		int id;
 
-		boolean isVarp() {
-			return "varp".equalsIgnoreCase(type);
-		}
+		boolean isVarp() { return "varp".equalsIgnoreCase(type); }
 
-		boolean valid() {
-			return id > 0 && (isVarp() || "varbit".equalsIgnoreCase(type));
-		}
+		boolean valid() { return id > 0 && (isVarp() || "varbit".equalsIgnoreCase(type)); }
 
-		String key() {
-			return (isVarp() ? "p" : "b") + id;
-		}
+		String key() { return (isVarp() ? "p" : "b") + id; }
 	}
 
 	/** One catalog entry as the site ships it. */
@@ -75,13 +69,9 @@ class GameValueCounters {
 		 */
 		List<Source> unless;
 
-		boolean decreasing() {
-			return "decrease".equalsIgnoreCase(direction);
-		}
+		boolean decreasing() { return "decrease".equalsIgnoreCase(direction); }
 
-		int cap() {
-			return maxDelta > 0 ? maxDelta : DEFAULT_MAX_DELTA;
-		}
+		int cap() { return maxDelta > 0 ? maxDelta : DEFAULT_MAX_DELTA; }
 
 		boolean valid() {
 			if (name == null || name.trim().isEmpty() || sources == null || sources.isEmpty()) return false;
@@ -118,9 +108,7 @@ class GameValueCounters {
 		entries = clean;
 	}
 
-	List<Entry> entries() {
-		return entries;
-	}
+	List<Entry> entries() { return entries; }
 
 	/**
 	 * Called every logged-in tick (idempotent): the first one after a session ended — or after the
@@ -135,9 +123,7 @@ class GameValueCounters {
 	}
 
 	/** LOADING: same account, values persist — pause reads and resume after settling, keep baselines. */
-	void onLoading() {
-		settleTicks = 0;
-	}
+	void onLoading() { settleTicks = 0; }
 
 	/** Login screen / hop / connection lost: the next account's values are not this one's. */
 	void onSessionEnd() {

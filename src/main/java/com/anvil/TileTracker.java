@@ -96,17 +96,13 @@ class TileTracker {
 		if (pins.isEmpty()) overlayManager.remove(combined);
 	}
 
-	void redraw() {
-		drawn = new ArrayList<>(pins.values());
-	}
+	void redraw() { drawn = new ArrayList<>(pins.values()); }
 
 	/**
 	 * A fresh start: the next login restores its pins even if it's the account that was logged in when
 	 * the plugin stopped.
 	 */
-	synchronized void startUp() {
-		account = -1;
-	}
+	synchronized void startUp() { account = -1; }
 
 	/**
 	 * The account now logged in ({@code -1} at the login screen): take the last one's pins down and
@@ -144,9 +140,7 @@ class TileTracker {
 	 * Pin ({@code on}) or unpin — an explicit state, not a flip, so a button drawn before the pin took
 	 * itself down (a finished tile) can't put it back up when clicked.
 	 */
-	synchronized void set(int eventId, int tileId, boolean on) {
-		if (isPinned(eventId, tileId) != on) toggle(eventId, tileId);
-	}
+	synchronized void set(int eventId, int tileId, boolean on) { if (isPinned(eventId, tileId) != on) toggle(eventId, tileId); }
 
 	/** Pin or unpin. */
 	synchronized void toggle(int eventId, int tileId) {
@@ -173,9 +167,7 @@ class TileTracker {
 		for (int id : ids) refresh(id);
 	}
 
-	synchronized Widget pin(int tileId) {
-		return pins.get(tileId);
-	}
+	synchronized Widget pin(int tileId) { return pins.get(tileId); }
 
 	/** Refetch one pinned tile (no-op when it isn't pinned). Blocking. */
 	void refresh(int tileId) {
@@ -317,9 +309,7 @@ class TileTracker {
 		return w;
 	}
 
-	String key() {
-		return CFG_PINS + "." + account;
-	}
+	String key() { return CFG_PINS + "." + account; }
 
 	void save() {
 		if (account == -1) return;
@@ -365,9 +355,7 @@ class TileTracker {
 			setMovable(true);
 		}
 
-		public String getName() {
-			return "AnvilTileTrackerPanel";
-		}
+		public String getName() { return "AnvilTileTrackerPanel"; }
 
 		public Dimension render(Graphics2D graphics) {
 			if (AnvilPlugin.capturing) return null;
@@ -383,10 +371,8 @@ class TileTracker {
 	/** The site's answer (lib/tileTracker): the viewer's team first, then the rest by progress. */
 	static class Progress {
 		/** lib/eventTime's phase: "upcoming", "active", "ended" or "force-ended". */
-		String phase, startsAt;
-		int tileId;
-		String label;
-		int points, goal;
+		String phase, startsAt, label;
+		int goal;
 		List<Team> teams;
 		/** Fetch result for "the site says this tile is not on your boards". */
 		static final Progress GONE = new Progress(),

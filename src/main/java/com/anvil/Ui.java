@@ -33,9 +33,7 @@ class Ui {
 	static final Map<Font, Font> FALLBACK = new java.util.concurrent.ConcurrentHashMap<>();
 
 	/** {@code f}, or the system font at its size and style when {@code f} lacks a glyph of {@code t} (a Mac draws a box for ✓ → … in the RS fonts). */
-	static Font fit(Font f, String t) {
-		return f == null || t == null || f.canDisplayUpTo(t) < 0 ? f : FALLBACK.computeIfAbsent(f, k -> new Font(Font.DIALOG, k.getStyle(), k.getSize()));
-	}
+	static Font fit(Font f, String t) { return f == null || t == null || f.canDisplayUpTo(t) < 0 ? f : FALLBACK.computeIfAbsent(f, k -> new Font(Font.DIALOG, k.getStyle(), k.getSize())); }
 
 	/** Secondary text: counts, hints, the quieter half of a row. */
 	static final Color MUTED = new Color(0x9a9a9a);
@@ -69,14 +67,10 @@ class Ui {
 	}
 
 	/** Escape markup characters for text placed inside HTML we build ourselves. */
-	static String esc(String s) {
-		return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-	}
+	static String esc(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
 
 	/** {@code html} wrapped to {@code widthPt} so a long line breaks instead of clipping at the panel's edge. */
-	static String wrapHtml(String html, int widthPt) {
-		return "<html><body style='width:" + widthPt + "pt'>" + html + "</body></html>";
-	}
+	static String wrapHtml(String html, int widthPt) { return "<html><body style='width:" + widthPt + "pt'>" + html + "</body></html>"; }
 
 	/** A label in {@code font} and {@code color}, its text sanitized ({@link #plainText}). */
 	static JLabel label(String text, Font font, Color color) {
@@ -86,9 +80,7 @@ class Ui {
 		return l;
 	}
 
-	static JLabel small(String text, Color color) {
-		return label(text, SMALL, color);
-	}
+	static JLabel small(String text, Color color) { return label(text, SMALL, color); }
 
 	/**
 	 * Cap a component's height at what it wants right now, so a vertical BoxLayout stops stretching it.
@@ -126,9 +118,7 @@ class Ui {
 		listenAll(c, new MouseAdapter() {
 			boolean down;
 
-			public void mousePressed(MouseEvent e) {
-				down = SwingUtilities.isLeftMouseButton(e) && ownClick(c, e);
-			}
+			public void mousePressed(MouseEvent e) { down = SwingUtilities.isLeftMouseButton(e) && ownClick(c, e); }
 
 			public void mouseReleased(MouseEvent e) {
 				if (down && SwingUtilities.isLeftMouseButton(e) && c.contains(SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), c))) action.run();
@@ -159,14 +149,10 @@ class Ui {
 	}
 
 	/** A {@link #column} as a card: the darker surface with an 8px inset. */
-	static JPanel block() {
-		return pad(bg(column(), DARKER_GRAY_COLOR), 8, 8, 8, 8);
-	}
+	static JPanel block() { return pad(bg(column(), DARKER_GRAY_COLOR), 8, 8, 8, 8); }
 
 	/** A transparent, left-aligned BorderLayout row with {@code hgap} between its parts. */
-	static JPanel row(int hgap) {
-		return left(bare(new JPanel(new BorderLayout(hgap, 0))));
-	}
+	static JPanel row(int hgap) { return left(bare(new JPanel(new BorderLayout(hgap, 0)))); }
 
 	/** {@code c} with an empty border of these insets. */
 	static <T extends JComponent> T pad(T c, int t, int l, int b, int r) {
@@ -201,9 +187,7 @@ class Ui {
 		c.repaint();
 	}
 
-	static Component gap(int h) {
-		return Box.createVerticalStrut(h);
-	}
+	static Component gap(int h) { return Box.createVerticalStrut(h); }
 
 	/** The search fields' look: white text and caret on the darker surface, an orange selection. */
 	static void styleSearch(JTextField f) {
@@ -223,29 +207,19 @@ class Ui {
 	/** Runs {@code changed} on every edit of the field's text. */
 	static void onEdit(JTextComponent f, Runnable changed) {
 		f.getDocument().addDocumentListener(new DocumentListener() {
-			public void insertUpdate(DocumentEvent e) {
-				changed.run();
-			}
+			public void insertUpdate(DocumentEvent e) { changed.run(); }
 
-			public void removeUpdate(DocumentEvent e) {
-				changed.run();
-			}
+			public void removeUpdate(DocumentEvent e) { changed.run(); }
 
-			public void changedUpdate(DocumentEvent e) {
-				changed.run();
-			}
+			public void changedUpdate(DocumentEvent e) { changed.run(); }
 		});
 	}
 
 	/** A transparent, left-aligned grid {@code cols} across. */
-	static JPanel grid(int cols, int hgap, int vgap) {
-		return left(bare(new JPanel(new GridLayout(0, cols, hgap, vgap))));
-	}
+	static JPanel grid(int cols, int hgap, int vgap) { return left(bare(new JPanel(new GridLayout(0, cols, hgap, vgap)))); }
 
 	/** {@code part} of {@code whole} as 0..100, rounded down so a goal never reads as reached before it is. */
-	static int percent(long part, long whole) {
-		return whole <= 0 ? 0 : (int) Math.max(0, Math.min(100, Math.floor(part * 100.0 / whole)));
-	}
+	static int percent(long part, long whole) { return whole <= 0 ? 0 : (int) Math.max(0, Math.min(100, Math.floor(part * 100.0 / whole))); }
 
 	/**
 	 * The one way a count is shown, panel and overlays alike: "9,999", "12K", "4.1M", "4.6B" — the game's
@@ -260,13 +234,9 @@ class Ui {
 	}
 
 	/** "1 player", "1,204 players". */
-	static String plural(long n, String one) {
-		return plural(n, one, one + "s");
-	}
+	static String plural(long n, String one) { return plural(n, one, one + "s"); }
 
-	static String plural(long n, String one, String many) {
-		return String.format(Locale.ROOT, "%,d %s", n, n == 1 ? one : many);
-	}
+	static String plural(long n, String one, String many) { return String.format(Locale.ROOT, "%,d %s", n, n == 1 ? one : many); }
 
 	/** A team's colour; the server stores "#rrggbb", and anything else reads as {@code fallback}. */
 	static Color teamColor(String hex, Color fallback) {
@@ -274,9 +244,7 @@ class Ui {
 	}
 
 	/** "3d ago" from either timestamp format the site sends ("2026-10-12 08:00:00" or ISO). */
-	static String ago(String at) {
-		return ago(at, Instant.now());
-	}
+	static String ago(String at) { return ago(at, Instant.now()); }
 
 	static String ago(String at, Instant now) {
 		if (at == null || at.isEmpty()) return "";

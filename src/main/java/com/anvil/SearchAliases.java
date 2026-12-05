@@ -14,9 +14,7 @@ class SearchAliases {
 	static final Pattern NON_ALNUM = Pattern.compile("[^a-z0-9]+");
 
 	/** Lower-cased with every run of punctuation and spaces turned into one space: "K'ril  Tsutsaroth" → "k ril tsutsaroth". */
-	static String fold(String s) {
-		return NON_ALNUM.matcher(s.toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
-	}
+	static String fold(String s) { return NON_ALNUM.matcher(s.toLowerCase(Locale.ROOT)).replaceAll(" ").trim(); }
 
 	/** {@code text} plus the other name of every boss it mentions — search it like any other text. */
 	static String augment(String text) {

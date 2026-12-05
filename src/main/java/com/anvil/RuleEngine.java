@@ -98,9 +98,7 @@ class RuleEngine {
 		/** Judged on the site only: never counted or said here (raid tiles: {@link #raid}). */
 		boolean site;
 
-		String key() {
-			return empty(keys) ? "" : keys.iterator().next();
-		}
+		String key() { return empty(keys) ? "" : keys.iterator().next(); }
 	}
 
 	static class Proof {
@@ -137,9 +135,7 @@ class RuleEngine {
 	/** An award credited off its kill line: the loot event that brings the same item later is that one (a fire cape). */
 	Map<Integer, Long> heldItems = new HashMap<>();
 
-	synchronized void hold(int itemId, long until) {
-		heldItems.put(itemId, until);
-	}
+	synchronized void hold(int itemId, long until) { heldItems.put(itemId, until); }
 	Map<String, TreeSet<Long>> xpMinutes = new HashMap<>();
 	/** Gains held per tile until the batch goes or the tile completes. */
 	Map<Integer, Long> held = new HashMap<>();
@@ -148,9 +144,7 @@ class RuleEngine {
 	/** A name's absolute count off the game's count line just read for it, else null. */
 	volatile Function<String, Integer> counts = n -> null;
 
-	synchronized void set(Table t) {
-		table = t;
-	}
+	synchronized void set(Table t) { table = t; }
 
 	/** Could this item be rare enough to post? An npc or pickpocket drop on the site's rare table. */
 	boolean rare(String kind, String source, int itemId) {
@@ -160,9 +154,7 @@ class RuleEngine {
 		return ids != null && ids.contains(itemId);
 	}
 
-	boolean active() {
-		return table != null;
-	}
+	boolean active() { return table != null; }
 
 	boolean blackout() {
 		var t = table;
@@ -454,9 +446,7 @@ class RuleEngine {
 	}
 
 	/** A `tile` fact: the tile, the amount, and extras in pairs (a null value is left out). */
-	static JsonObject tile(int id, long n, Object... kv) {
-		return put(put(fact("tile"), "t", id, "n", n), kv);
-	}
+	static JsonObject tile(int id, long n, Object... kv) { return put(put(fact("tile"), "t", id, "n", n), kv); }
 
 	static JsonObject put(JsonObject f, Object... kv) {
 		for (int i = 0; i + 1 < kv.length; i += 2) {
@@ -478,14 +468,10 @@ class RuleEngine {
 	}
 
 	/** A boss / activity count moved (a KC line). */
-	synchronized Out kc(String name, long gained) {
-		return stat("kc", name, gained, null, 0);
-	}
+	synchronized Out kc(String name, long gained) { return stat("kc", name, gained, null, 0); }
 
 	/** A stat name as the site spells rule names: letters and digits, so "Kree'Arra" and "kree arra" meet. */
-	static String key(String s) {
-		return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
-	}
+	static String key(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); }
 
 	Out stat(String on, String name, long gained, TreeSet<Long> minutes, long minute) {
 		var out = new Out();
@@ -575,9 +561,7 @@ class RuleEngine {
 		return false;
 	}
 
-	static JsonObject fact(String k) {
-		return put(new JsonObject(), "k", k);
-	}
+	static JsonObject fact(String k) { return put(new JsonObject(), "k", k); }
 
 	static JsonObject fact(String k, String source, String kind) {
 		var f = fact(k);
@@ -598,9 +582,7 @@ class RuleEngine {
 	}
 
 	/** One line per kind per board (label's " · board"), "+N more"; past 3 boards, "Tracked kill on 5 boards: …". */
-	static List<String> fold(List<String> lines) {
-		return fold(lines, 3);
-	}
+	static List<String> fold(List<String> lines) { return fold(lines, 3); }
 
 	/** {@code maxBoards}: past this many boards one kind becomes a single "… on N boards" line. */
 	static List<String> fold(List<String> lines, int maxBoards) {
@@ -620,9 +602,7 @@ class RuleEngine {
 		return out;
 	}
 
-	static String more(String s, int n) {
-		return n > 1 ? s + " +" + (n - 1) + " more" : s;
-	}
+	static String more(String s, int n) { return n > 1 ? s + " +" + (n - 1) + " more" : s; }
 
 	static String gp(long gp) {
 		return gp >= 1_000_000 ? String.format(Locale.ROOT, "%.1fM gp", gp / 1_000_000.0)

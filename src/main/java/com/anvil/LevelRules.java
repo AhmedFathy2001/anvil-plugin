@@ -49,9 +49,7 @@ class LevelRules {
 	}
 
 	/** The highest round total crossed ({@code prev < M <= now}) that either set wants, or 0. */
-	static int totalMilestone(int prev, int now, Sets s) {
-		return Math.max(totalMilestone(prev, now, s.clan), totalMilestone(prev, now, s.personal));
-	}
+	static int totalMilestone(int prev, int now, Sets s) { return Math.max(totalMilestone(prev, now, s.clan), totalMilestone(prev, now, s.personal)); }
 
 	static int totalMilestone(int prev, int now, LevelRules r) {
 		if (r == null || r.totalStep <= 0) return 0;
@@ -60,7 +58,5 @@ class LevelRules {
 		return m > prev && m >= r.totalFrom ? m : 0;
 	}
 
-	static boolean wantsMax(Sets s) {
-		return s.clan != null && s.clan.maxTotal || s.personal != null && s.personal.maxTotal;
-	}
+	static boolean wantsMax(Sets s) { return s.clan != null && s.clan.maxTotal || s.personal != null && s.personal.maxTotal; }
 }

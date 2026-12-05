@@ -15,9 +15,7 @@ import lombok.extern.slf4j.*;
 @Slf4j
 class Clipboards {
 	/** True when the text made it onto the clipboard, so a caller can say so rather than assume. */
-	static boolean copy(String value) {
-		return value != null && !value.isEmpty() && set(new StringSelection(value));
-	}
+	static boolean copy(String value) { return value != null && !value.isEmpty() && set(new StringSelection(value)); }
 
 	static boolean set(Transferable contents) {
 		try {

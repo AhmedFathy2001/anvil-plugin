@@ -27,9 +27,7 @@ class ChatFlair {
 		String c;
 		List<String> g;
 
-		public String toString() {
-			return c + "/" + g;
-		}
+		public String toString() { return c + "/" + g; }
 	}
 
 	static class Entry extends Surface {
@@ -44,9 +42,7 @@ class ChatFlair {
 		transient List<String> darkGradient, opaqueGradient;
 
 		/** A Patron: the star. */
-		boolean patron() {
-			return Boolean.TRUE.equals(s);
-		}
+		boolean patron() { return Boolean.TRUE.equals(s); }
 	}
 
 	/**
@@ -84,9 +80,7 @@ class ChatFlair {
 
 	volatile Held held = new Held(0, new String[0], new char[0], new Entry[0]);
 
-	int version() {
-		return held.v;
-	}
+	int version() { return held.v; }
 
 	/** Take a whole list. False when it is unusable (then nothing changes). */
 	synchronized boolean adopt(Wire w) {
@@ -191,18 +185,12 @@ class ChatFlair {
 		return w;
 	}
 
-	boolean isEmpty() {
-		return held.names.length == 0;
-	}
+	boolean isEmpty() { return held.names.length == 0; }
 
-	int size() {
-		return held.names.length;
-	}
+	int size() { return held.names.length; }
 
 	/** The site's normalizeRsn: lower case, any run of spaces / underscores (and the game's nbsp) as one space. */
-	static String normalize(String name) {
-		return SPACES.matcher(name.replace(' ', ' ').trim().toLowerCase(Locale.ROOT)).replaceAll(" ");
-	}
+	static String normalize(String name) { return SPACES.matcher(name.replace(' ', ' ').trim().toLowerCase(Locale.ROOT)).replaceAll(" "); }
 
 	// Compiled once: normalize runs for every chat sender and every friends / channel list row.
 	static final Pattern SPACES = Pattern.compile("[\\s_]+"), TAGS = Pattern.compile("<[^>]*>");
@@ -224,9 +212,7 @@ class ChatFlair {
 		return e == null ? null : tierLabel(e);
 	}
 
-	static String tierLabel(Entry e) {
-		return "Anvil " + (e.patron() ? "Patron" : e.g != null && e.g.size() >= 2 ? "Champion" : "Supporter");
-	}
+	static String tierLabel(Entry e) { return "Anvil " + (e.patron() ? "Patron" : e.g != null && e.g.size() >= 2 ? "Champion" : "Supporter"); }
 
 	/**
 	 * Hover inside a line's text (an Anvil line naming someone: "Tile complete: … — by ★Drenvox!"):
@@ -410,17 +396,13 @@ class ChatFlair {
 	 * painted already. Text alone proves nothing — anyone can type "[Clan] Bob:" — so the caller passes
 	 * only the widget the layout says is a sender column (senderColumn).
 	 */
-	String paintSender(String raw, String star, boolean opaque, double shift) {
-		return paintSender(raw, star, opaque, false, shift);
-	}
+	String paintSender(String raw, String star, boolean opaque, double shift) { return paintSender(raw, star, opaque, false, shift); }
 
 	/**
 	 * A split-private-chat line ("From Name: hi" / "To Name: hi"), which the game writes as one widget:
 	 * only for widgets of that container (never the chatbox), and only with From / To before the name.
 	 */
-	String paintPmLine(String raw, String star, boolean opaque, double shift) {
-		return paintSender(raw, star, opaque, true, shift);
-	}
+	String paintPmLine(String raw, String star, boolean opaque, double shift) { return paintSender(raw, star, opaque, true, shift); }
 
 	String paintSender(String raw, String star, boolean opaque, boolean pmLine, double shift) {
 		if (empty(raw) || isEmpty() || raw.indexOf(':') < 0) return null;
@@ -518,14 +500,10 @@ class ChatFlair {
 	 * {@code d}, or more when the name (all its icons and text, {@code need}) overruns where the game put
 	 * the message, e.g. an icon another plugin added after the layout. 0 {@code need}: just {@code d}.
 	 */
-	static int shift(int d, int need, int offset) {
-		return max(d, need > 0 ? need - offset : 0);
-	}
+	static int shift(int d, int need, int offset) { return max(d, need > 0 ? need - offset : 0); }
 
 	/** The drawn width of a whole painted sender (every icon, the star, the text) plus a one-space gap; 0 with no font. */
-	static int need(String painted, net.runelite.api.FontTypeFace font, IntUnaryOperator iconWidth) {
-		return font == null ? 0 : measure(painted, font::getTextWidth, iconWidth) + font.getTextWidth(" ");
-	}
+	static int need(String painted, net.runelite.api.FontTypeFace font, IntUnaryOperator iconWidth) { return font == null ? 0 : measure(painted, font::getTextWidth, iconWidth) + font.getTextWidth(" "); }
 
 	/** Another shown widget on row {@code at}'s line, to its left (left = true) or right. */
 	static boolean beside(int at, int n, int[] ax, int[] ay, boolean[] shown, boolean left) {
@@ -572,9 +550,7 @@ class ChatFlair {
 	}
 
 	/** A sender widget that is just the column ("…Name:"), not a whole line: the line's text sits beside it. */
-	static boolean column(String raw) {
-		return shown(raw).text.trim().endsWith(":");
-	}
+	static boolean column(String raw) { return shown(raw).text.trim().endsWith(":"); }
 
 	/**
 	 * The part of a clan title after the clan's name (" (18)", the live member count), or null when the
@@ -594,9 +570,7 @@ class ChatFlair {
 	 * was set for this same sender line. A matching value from a different sender is the game's plain
 	 * layout that happens to coincide, and still needs moving.
 	 */
-	static boolean alreadyRoomed(int value, int roomed, String plain, String roomedFor) {
-		return value == roomed && plain != null && plain.equals(roomedFor);
-	}
+	static boolean alreadyRoomed(int value, int roomed, String plain, String roomedFor) { return value == roomed && plain != null && plain.equals(roomedFor); }
 
 	/**
 	 * Raw chat text's drawn width: the visible characters measured by the font ({@code textWidth}, given
@@ -638,13 +612,9 @@ class ChatFlair {
 	}
 
 	/** The same key for any text (no lookup): what the chatbox walk compares against the kept ones. */
-	static String key(String raw) {
-		return raw == null ? null : key(shown(raw));
-	}
+	static String key(String raw) { return raw == null ? null : key(shown(raw)); }
 
-	static String key(Shown s) {
-		return s.text.substring(leadEnd(s.text));
-	}
+	static String key(Shown s) { return s.text.substring(leadEnd(s.text)); }
 
 	/** Where the leading "[channel]" groups and spaces end. */
 	static int leadEnd(String t) {
@@ -720,9 +690,7 @@ class ChatFlair {
 		return -1;
 	}
 
-	static boolean nameChar(char c) {
-		return isLetterOrDigit(c) || c == '_' || c == '-';
-	}
+	static boolean nameChar(char c) { return isLetterOrDigit(c) || c == '_' || c == '-'; }
 
 	/**
 	 * Replace the visible characters [from, to) — a plain name in the raw text — with the painted name,

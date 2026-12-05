@@ -26,18 +26,12 @@ class SyncBackoff {
 	long nextAttemptAt;
 	int failures;
 
-	SyncBackoff() {
-		this(FIRST_MS, MAX_MS);
-	}
+	SyncBackoff() { this(FIRST_MS, MAX_MS); }
 
-	SyncBackoff(long firstMs, long maxMs) {
-		this(firstMs, maxMs, () -> ThreadLocalRandom.current().nextDouble());
-	}
+	SyncBackoff(long firstMs, long maxMs) { this(firstMs, maxMs, () -> ThreadLocalRandom.current().nextDouble()); }
 
 	/** Is a push allowed right now? True until something fails. */
-	boolean ready(long now) {
-		return now >= nextAttemptAt;
-	}
+	boolean ready(long now) { return now >= nextAttemptAt; }
 
 	/** A push worked — back to normal cadence. */
 	void onSuccess() {
@@ -52,11 +46,7 @@ class SyncBackoff {
 	}
 
 	/** Seconds until the next attempt, for a log line that explains the silence. */
-	long secondsUntilReady(long now) {
-		return Math.max(0, (nextAttemptAt - now + 999) / 1000);
-	}
+	long secondsUntilReady(long now) { return Math.max(0, (nextAttemptAt - now + 999) / 1000); }
 
-	void reset() {
-		onSuccess();
-	}
+	void reset() { onSuccess(); }
 }

@@ -1,7 +1,7 @@
 package com.anvil;
 
 import static java.lang.Math.*;
-import static com.anvil.AnvilPlugin.msg;
+import static com.anvil.AnvilPlugin.*;
 import static com.anvil.StartProofRules.Check.State.*;
 import lombok.*;
 import com.anvil.PluginConfigResponse.StartProof;
@@ -32,10 +32,7 @@ class StartProofRules {
 	 * Squares from the drawn spot, the way OSRS measures "within N squares" — the longer axis, not
 	 * the diagonal. -1 when there is nothing to measure (no pin, or no position to compare).
 	 */
-	static int distance(StartProof proof, Integer x, Integer y) {
-		if (proof == null || proof.spot == null || x == null || y == null) return -1;
-		return max(abs(x - proof.spot.x), abs(y - proof.spot.y));
-	}
+	static int distance(StartProof proof, Integer x, Integer y) { return proof == null || proof.spot == null || x == null || y == null ? -1 : max(abs(x - proof.spot.x), abs(y - proof.spot.y)); }
 
 	/**
 	 * Why this shot can't be filed yet, as a sentence for chat — or null when it can.
@@ -69,9 +66,7 @@ class StartProofRules {
 	 * square; a moment's pause keeps the frame from catching them mid-run or mid-teleport.
 	 */
 	static boolean autoReady(StartProof proof, long sessionLoginAtMs, long nowMs,
-		Integer x, Integer y, int stillTicks) {
-		return proof != null && proof.spot != null && x != null && y != null && stillTicks >= AUTO_STILL_TICKS && blockReason(proof, sessionLoginAtMs, nowMs, x, y) == null;
-	}
+		Integer x, Integer y, int stillTicks) { return proof != null && proof.spot != null && x != null && y != null && stillTicks >= AUTO_STILL_TICKS && blockReason(proof, sessionLoginAtMs, nowMs, x, y) == null; }
 
 	/** Ticks (0.6s each) standing on one square before an automatic shot. */
 	static final int AUTO_STILL_TICKS = 3;
@@ -95,8 +90,7 @@ class StartProofRules {
 		if (proof == null || proof.maxSessionMinutes <= 0) return null;
 		if (sessionLoginAtMs == UNKNOWN_LOGIN) return new Check(BAD, msg("chkRelog", proof.maxSessionMinutes));
 		var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
-		if (minutes > proof.maxSessionMinutes) return new Check(BAD, msg("chkOld", describeMinutes(minutes), proof.maxSessionMinutes));
-		return new Check(OK, msg("chkFresh", describeMinutes(minutes), proof.maxSessionMinutes));
+		return minutes > proof.maxSessionMinutes ? new Check(BAD, msg("chkOld", describeMinutes(minutes), proof.maxSessionMinutes)) : new Check(OK, msg("chkFresh", describeMinutes(minutes), proof.maxSessionMinutes));
 	}
 
 	/** The position requirement as the card shows it, or null when the spot has no pin to measure from. */
@@ -104,8 +98,7 @@ class StartProofRules {
 		if (proof == null || proof.spot == null) return null;
 		int away = distance(proof, x, y);
 		if (away < 0) return new Check(UNKNOWN, msg("chkPosUnknown"));
-		if (away > proof.spot.radius) return new Check(BAD, msg("chkAway", away, proof.spot.radius));
-		return new Check(OK, msg("chkAtSpot"));
+		return away > proof.spot.radius ? new Check(BAD, msg("chkAway", away, proof.spot.radius)) : new Check(OK, msg("chkAtSpot"));
 	}
 
 	/**
@@ -115,13 +108,11 @@ class StartProofRules {
 	 * countdown rather than a threat.
 	 */
 	static String describeWindow(StartProof proof, long nowMs) {
-		if (proof == null || proof.windowEndsAt == null || proof.windowEndsAt.isEmpty()) return null;
+		if (proof == null || empty(proof.windowEndsAt)) return null;
 		var minutes = (Ui.utcMillis(proof.windowEndsAt) - nowMs) / 60_000L; // unreadable: -1, so past
 		return minutes <= 0 ? null : describeMinutes(minutes);
 	}
 
 	/** "12 min" / "2h 05m" — a session age a player reads at a glance. */
-	static String describeMinutes(long minutes) {
-		return minutes < 60 ? minutes + " min" : minutes / 60 + "h " + String.format("%02dm", minutes % 60);
-	}
+	static String describeMinutes(long minutes) { return minutes < 60 ? minutes + " min" : minutes / 60 + "h " + String.format("%02dm", minutes % 60); }
 }

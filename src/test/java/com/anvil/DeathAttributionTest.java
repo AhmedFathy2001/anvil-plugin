@@ -25,7 +25,7 @@ public class DeathAttributionTest
 		d.targetedUs("The Whisperer", false, T);
 		d.tookDamage(T + 100);
 		// We spent the fight hitting a mechanic. It did not kill us.
-		assertEquals("The Whisperer", d.killer("Volatile earth", T + 200));
+		assertEquals("The Whisperer", d.killer("Volatile earth", T + 200, n -> true));
 	}
 
 	@Test
@@ -35,7 +35,7 @@ public class DeathAttributionTest
 		d.targetedUs("Tekton", false, T);
 		d.targetedUs("Abyssal portal", false, T + 50); // more recent, but not who we were fighting
 		d.tookDamage(T + 100);
-		assertEquals("Tekton", d.killer("Tekton", T + 200));
+		assertEquals("Tekton", d.killer("Tekton", T + 200, n -> true));
 	}
 
 	@Test
@@ -46,7 +46,7 @@ public class DeathAttributionTest
 		d.targetedUs("Vasa Nistirio", false, T + 500);
 		d.tookDamage(T + 600);
 		// We were hitting neither; the newest acquisition is the one that finished it.
-		assertEquals("Vasa Nistirio", d.killer("Muttadile", T + 700));
+		assertEquals("Vasa Nistirio", d.killer("Muttadile", T + 700, n -> true));
 	}
 
 	@Test
@@ -57,7 +57,7 @@ public class DeathAttributionTest
 		d.targetedUs("Nylocas Toxobolos", false, T + 100);
 		d.targetedUs("Nylocas Ischyros", false, T + 900); // switched back onto us
 		d.tookDamage(T + 950);
-		assertEquals("Nylocas Ischyros", d.killer(null, T + 1_000));
+		assertEquals("Nylocas Ischyros", d.killer(null, T + 1_000, n -> true));
 	}
 
 	@Test
@@ -67,7 +67,7 @@ public class DeathAttributionTest
 		d.targetedUs("Zulrah", false, T);
 		d.tookDamage(T + 100);
 		d.stoppedTargetingUs("Zulrah");
-		assertNull(d.killer("Zulrah", T + 200));
+		assertNull(d.killer("Zulrah", T + 200, n -> true));
 	}
 
 	@Test
@@ -76,7 +76,7 @@ public class DeathAttributionTest
 		// A mechanic, a fall, poison after the fight. Naming what we were hitting is exactly the bug.
 		DeathAttribution d = new DeathAttribution();
 		d.tookDamage(T);
-		assertNull(d.killer("Jug", T + 100));
+		assertNull(d.killer("Jug", T + 100, n -> true));
 	}
 
 	@Test
@@ -85,7 +85,7 @@ public class DeathAttributionTest
 		DeathAttribution d = new DeathAttribution();
 		d.targetedUs("Vorkath", false, T);
 		d.tookDamage(T);
-		assertNull(d.killer("Vorkath", T + 60_000));
+		assertNull(d.killer("Vorkath", T + 60_000, n -> true));
 	}
 
 	@Test
@@ -93,7 +93,7 @@ public class DeathAttributionTest
 	{
 		DeathAttribution d = new DeathAttribution();
 		d.targetedUs("Vorkath", false, T);
-		assertNull(d.killer("Vorkath", T + 100));
+		assertNull(d.killer("Vorkath", T + 100, n -> true));
 	}
 
 	@Test
@@ -104,7 +104,7 @@ public class DeathAttributionTest
 		d.tookDamage(T);
 		d.clear();
 		assertEquals(0, d.attackerCount());
-		assertNull(d.killer("Vorkath", T + 100));
+		assertNull(d.killer("Vorkath", T + 100, n -> true));
 	}
 
 	@Test
@@ -118,7 +118,7 @@ public class DeathAttributionTest
 		// Capped, and it is the OLDEST that get dropped — the newest arrivals are the suspects.
 		assertEquals(24, d.attackerCount());
 		d.tookDamage(T + 500);
-		assertEquals("Attacker 199", d.killer(null, T + 600));
+		assertEquals("Attacker 199", d.killer(null, T + 600, n -> true));
 	}
 
 	@Test
@@ -129,7 +129,7 @@ public class DeathAttributionTest
 		d.targetedUs("", false, T);
 		d.tookDamage(T);
 		assertEquals(0, d.attackerCount());
-		assertNull(d.killer(null, T + 100));
+		assertNull(d.killer(null, T + 100, n -> true));
 	}
 
 	@Test
@@ -139,7 +139,7 @@ public class DeathAttributionTest
 		d.targetedUs("Zezima", true, T);
 		d.targetedUs("Revenant knight", false, T + 10);
 		d.tookDamage(T + 20);
-		assertEquals("Zezima", d.killer("Zezima", T + 30));
+		assertEquals("Zezima", d.killer("Zezima", T + 30, n -> true));
 		assertTrue(d.isPlayer("Zezima"));
 		assertFalse(d.isPlayer("Revenant knight"));
 		d.stoppedTargetingUs("Zezima");

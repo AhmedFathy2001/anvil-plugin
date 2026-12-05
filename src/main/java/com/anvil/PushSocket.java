@@ -40,9 +40,7 @@ class PushSocket extends WebSocketListener {
 	volatile boolean live, relayOk;
 
 	/** Up and hearing changes, so polls may slow down. */
-	boolean live() {
-		return live;
-	}
+	boolean live() { return live; }
 
 	/** Listen for this board-and-team, or stop listening (null). Same scope again is a no-op. */
 	synchronized void scope(String next) {
@@ -129,10 +127,7 @@ class PushSocket extends WebSocketListener {
 		synchronized (this) {
 			i = ++askId;
 		}
-		q.addProperty("t", "q");
-		q.addProperty("i", i);
-		q.addProperty("m", r.method());
-		q.addProperty("p", r.url().encodedPath() + (r.url().encodedQuery() == null ? "" : "?" + r.url().encodedQuery()));
+		RuleEngine.put(q, "t", "q", "i", i, "m", r.method(), "p", r.url().encodedPath() + (r.url().encodedQuery() == null ? "" : "?" + r.url().encodedQuery()));
 		q.add("h", h);
 		if (auth != null) q.addProperty("a", 1);
 		var f = new CompletableFuture<JsonObject>();
@@ -225,9 +220,7 @@ class PushSocket extends WebSocketListener {
 	long helloAt;
 
 	/** Call with the monitor held. */
-	long backoff() {
-		return RetryPolicy.backoffMs(++failures, FIRST_RETRY_MS, MAX_RETRY_MS, Math.random());
-	}
+	long backoff() { return RetryPolicy.backoffMs(++failures, FIRST_RETRY_MS, MAX_RETRY_MS, Math.random()); }
 
 	synchronized void dropped(WebSocket ws, boolean ticketExpired) {
 		if (ws != socket) return; // an old socket we already replaced or closed

@@ -36,9 +36,7 @@ class PushStash {
 		/** Fingerprint of the sign-in token the facts were queued under: another sign-in doesn't send them. */
 		String account;
 
-		boolean isEmpty() {
-			return empty(kc) && empty(xp) && empty(activity) && empty(moments) && facts.size() == 0;
-		}
+		boolean isEmpty() { return empty(kc) && empty(xp) && empty(activity) && empty(moments) && facts.size() == 0; }
 	}
 
 	final Gson gson;
@@ -48,8 +46,7 @@ class PushStash {
 	/** The file stem for a character: by account hash when known, else by name. Null when neither is. */
 	static String keyFor(String rsn, String accountHash) {
 		if (!empty(accountHash)) return fingerprint("h:" + accountHash);
-		if (rsn != null && !rsn.trim().isEmpty()) return fingerprint("r:" + rsn.trim().toLowerCase(Locale.ROOT));
-		return null;
+		return rsn != null && !rsn.trim().isEmpty() ? fingerprint("r:" + rsn.trim().toLowerCase(Locale.ROOT)) : null;
 	}
 
 	/** Merge two stashes — counts are absolute, so the larger wins; moments by key, newer wins. */
@@ -125,7 +122,5 @@ class PushStash {
 	}
 
 	/** Signed out: drop every character's saved pushes. */
-	void clearAll() {
-		listFiles(ensureDir(dir), n -> n.startsWith("pushes-")).forEach(DiskFiles::deleteQuietly);
-	}
+	void clearAll() { listFiles(ensureDir(dir), n -> n.startsWith("pushes-")).forEach(DiskFiles::deleteQuietly); }
 }

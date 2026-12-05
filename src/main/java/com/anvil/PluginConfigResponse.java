@@ -15,9 +15,7 @@ class PluginConfigResponse {
 		List<String> capabilities;
 	}
 
-	boolean serverSupports(String capability) {
-		return server != null && server.capabilities != null && server.capabilities.contains(capability);
-	}
+	boolean serverSupports(String capability) { return server != null && server.capabilities != null && server.capabilities.contains(capability); }
 
 	// ── WHICH CLAN, AND WHICH OTHERS ──────────────────────────────────────────────────────────
 	//
@@ -89,9 +87,7 @@ class PluginConfigResponse {
 		// tilesComplete is zero on a weekly: a competition has a leaderboard, not a board to fill.
 
 		/** True for a SOTW/BOTW — no board to fill, so no progress bar and no tile tally. */
-		boolean isWeekly() {
-			return "weekly".equals(kind);
-		}
+		boolean isWeekly() { return "weekly".equals(kind); }
 	}
 
 	/**
@@ -100,14 +96,10 @@ class PluginConfigResponse {
 	 * A single clan is not a choice, so it is not a dropdown — the panel hides the control entirely
 	 * rather than showing one option that does nothing.
 	 */
-	List<ClanRef> switchableClans() {
-		return clans == null ? Collections.emptyList() : clans;
-	}
+	List<ClanRef> switchableClans() { return clans == null ? Collections.emptyList() : clans; }
 
 	/** The slug this response was resolved for, or null on a site that does not say. */
-	String activeClanSlug() {
-		return activeClan == null || activeClan.slug == null || activeClan.slug.isEmpty() ? null : activeClan.slug;
-	}
+	String activeClanSlug() { return activeClan == null || activeClan.slug == null || activeClan.slug.isEmpty() ? null : activeClan.slug; }
 
 	EventInfo event;
 	TeamInfo team;
@@ -137,23 +129,17 @@ class PluginConfigResponse {
 	List<HomeBoard> boards;
 
 	/** Is any board live? Its tiles ride the tracked lists and the rule table, tagged by board. */
-	boolean live() {
-		return boards != null && !boards.isEmpty();
-	}
+	boolean live() { return boards != null && !boards.isEmpty(); }
 
 	/** Set while this character is in a running Boss Rush: its kills are reported with no board live. */
 	Boolean rush;
 	/** A tracked tile judges ToA invocations: read the party's Invocations tab, and nudge in the lobby when it hasn't been. */
 	Boolean toaInvos;
 
-	boolean rushLive() {
-		return Boolean.TRUE.equals(rush);
-	}
+	boolean rushLive() { return Boolean.TRUE.equals(rush); }
 
 	/** Is this board one of them? */
-	boolean live(int eventId) {
-		return boards != null && boards.stream().anyMatch(b -> b.eventId == eventId);
-	}
+	boolean live(int eventId) { return boards != null && boards.stream().anyMatch(b -> b.eventId == eventId); }
 
 	/**
 	 * THE WHOLE BOARD'S FRACTION, from the server — not from what this plugin can see.
@@ -232,13 +218,9 @@ class PluginConfigResponse {
 		 */
 		Boolean autoShot, guide;
 
-		boolean auto() {
-			return autoShot == null || autoShot;
-		}
+		boolean auto() { return autoShot == null || autoShot; }
 
-		boolean guide() {
-			return guide == null || guide;
-		}
+		boolean guide() { return guide == null || guide; }
 
 		/** The drawn spot on the world map: where, and how many squares from it still counts. */
 		static class Spot {

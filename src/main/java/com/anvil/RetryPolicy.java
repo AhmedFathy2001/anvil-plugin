@@ -13,9 +13,7 @@ class RetryPolicy {
 	 * that the next attempt clears), 408 (timed out) and 429 (slow down). 5xx and network failures
 	 * are transient; anything below 400 is not a refusal at all.
 	 */
-	static boolean isPermanent(int code) {
-		return code >= 400 && code < 500 && code != 401 && code != 408 && code != 429;
-	}
+	static boolean isPermanent(int code) { return code >= 400 && code < 500 && code != 401 && code != 408 && code != 429; }
 
 	/**
 	 * The wait before attempt {@code failures + 1}: {@code firstMs} doubling per failure, capped at

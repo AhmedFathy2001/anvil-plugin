@@ -1,6 +1,6 @@
 package com.anvil;
 
-import static com.anvil.AnvilPlugin.msg;
+import static com.anvil.AnvilPlugin.*;
 import java.util.*;
 
 /**
@@ -10,9 +10,7 @@ import java.util.*;
  */
 class RaidGates {
 	/** Only ToA has a raid level; a floor on any other raid's tile is ignored rather than failing it. */
-	static boolean isToa(String activity) {
-		return activity != null && activity.toLowerCase(Locale.ROOT).contains("tombs of amascut");
-	}
+	static boolean isToa(String activity) { return activity != null && activity.toLowerCase(Locale.ROOT).contains("tombs of amascut"); }
 
 	/**
 	 * {@code level} is the raid level the raid ENDED at — read at the chest, because a failed
@@ -21,8 +19,7 @@ class RaidGates {
 	 */
 	static String raidLevel(String activity, int minLevel, int level) {
 		if (minLevel <= 0 || !isToa(activity)) return null;
-		if (level <= 0) return msg("raidLvlUnread");
-		return level >= minLevel ? null : msg("raidLvlLow", level, minLevel);
+		return level <= 0 ? msg("raidLvlUnread") : level >= minLevel ? null : msg("raidLvlLow", level, minLevel);
 	}
 
 	/**
@@ -31,7 +28,7 @@ class RaidGates {
 	 * means someone was never on screen, so the run can't be vouched for.
 	 */
 	static String wholePartyFromTeam(Collection<String> seen, Set<String> team, int partySize) {
-		if (team == null || team.isEmpty()) return msg("raidNoRoster");
+		if (empty(team)) return msg("raidNoRoster");
 		int named = 0;
 		for (var name : seen) {
 			var n = Rsn.normalize(name);

@@ -43,9 +43,7 @@ class Encounter {
 		on = false;
 	}
 
-	void see(int id, boolean supply) {
-		if (on && id > 0) (supply ? supplies : gear).add(id);
-	}
+	void see(int id, boolean supply) { if (on && id > 0) (supply ? supplies : gear).add(id); }
 
 	void used(String option, int id) {
 		if (!on || id <= 0 || option == null) return;

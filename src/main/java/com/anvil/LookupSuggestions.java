@@ -27,9 +27,7 @@ class LookupSuggestions extends KeyAdapter {
 		/** Friends, clan members online, players nearby, then the rest of the clan: the order they're offered in. */
 		List<List<String>> lists = new ArrayList<>();
 
-		Names(Collection<String> clanOnline, Collection<String> friends, Collection<String> nearby, Collection<String> clan) {
-			for (var c : Arrays.asList(friends, clanOnline, nearby, clan)) lists.add(c == null ? List.of() : new ArrayList<>(c));
-		}
+		Names(Collection<String> clanOnline, Collection<String> friends, Collection<String> nearby, Collection<String> clan) { for (var c : Arrays.asList(friends, clanOnline, nearby, clan)) lists.add(c == null ? List.of() : new ArrayList<>(c)); }
 	}
 
 	/**

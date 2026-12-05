@@ -106,9 +106,7 @@ class BannerSoundService {
 	}
 
 	/** True if this kind has at least one .wav (i.e. it could play something of its own). */
-	boolean hasClips(Kind kind) {
-		return !wavFiles(kind).isEmpty();
-	}
+	boolean hasClips(Kind kind) { return !wavFiles(kind).isEmpty(); }
 
 	/**
 	 * How old a folder listing may get before it's re-read. The panel asks on every draw, on the EDT,
@@ -204,9 +202,7 @@ class BannerSoundService {
 		return out;
 	}
 
-	void play(Kind kind) {
-		if (config.bannerSound()) later(() -> playBlocking(kind));
-	}
+	void play(Kind kind) { if (config.bannerSound()) later(() -> playBlocking(kind)); }
 
 	/** Runs {@code r} on the audio thread; false when that is shut down. */
 	boolean later(Runnable r) {

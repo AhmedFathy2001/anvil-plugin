@@ -53,9 +53,7 @@ class ClogSync {
 	}
 
 	/** Pages to send in the next request, oldest first. Does NOT clear them — see {@link #onSent}. */
-	List<ClogPage> nextBatch() {
-		return new ArrayList<>(pending.values()).subList(0, Math.min(BATCH_PAGES, pending.size()));
-	}
+	List<ClogPage> nextBatch() { return new ArrayList<>(pending.values()).subList(0, Math.min(BATCH_PAGES, pending.size())); }
 
 	/**
 	 * Mark a batch delivered. Only called after the server has accepted it, so a failed push leaves
@@ -71,9 +69,7 @@ class ClogSync {
 	}
 
 	/** How many distinct pages we've delivered — the numerator of the "68% synced" nudge. */
-	int syncedPages() {
-		return sent.size();
-	}
+	int syncedPages() { return sent.size(); }
 
 	/** Forget everything. Called when the account changes — one player's log is not another's. */
 	void reset() {
@@ -89,9 +85,7 @@ class ClogSync {
 	 * Challenge Mode") and spaces, so a name-first format would need escaping. A hex hash can't
 	 * contain a pipe, which makes the parse total.
 	 */
-	String serializeState() {
-		return writeLines(sent, Long::toHexString);
-	}
+	String serializeState() { return writeLines(sent, Long::toHexString); }
 
 	/** {@code <value>|<name>} per line — the shape this and {@link PersonalBests} persist. */
 	static <V> String writeLines(Map<String, V> map, Function<V, String> value) {

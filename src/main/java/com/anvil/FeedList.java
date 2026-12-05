@@ -59,9 +59,7 @@ class FeedList extends JPanel {
 	int cap, unseen;
 	RowModel model = new RowModel();
 	JList<JsonObject> list = new JList<>(model) {
-		public boolean getScrollableTracksViewportWidth() {
-			return true;
-		}
+		public boolean getScrollableTracksViewportWidth() { return true; }
 
 		/** A row's whole text, for when the width cut it short. */
 		public String getToolTipText(MouseEvent e) {
@@ -105,14 +103,14 @@ class FeedList extends JPanel {
 	Map<Integer, Icon> icons = new HashMap<>(), spriteIcons = new HashMap<>();
 	Map<String, Icon> skillIcons = new HashMap<>();
 
-	FeedList(JsonObject n, Host host, ItemManager items, SpriteManager sprites, SkillIconManager skills, Consumer<JsonObject> act) {
+	FeedList(JsonObject n, Host ho, ItemManager im, SpriteManager sm, SkillIconManager sk, Consumer<JsonObject> ac) {
 		super(new BorderLayout(0, 4));
 		id = str(n, "id");
-		this.host = host;
-		this.items = items;
-		this.sprites = sprites;
-		this.skills = skills;
-		this.act = act;
+		host = ho;
+		items = im;
+		sprites = sm;
+		skills = sk;
+		act = ac;
 		cap = max(20, intOr(n, "cap", 200));
 		int h = max(120, intOr(n, "h", 420));
 		flush.setRepeats(false);
@@ -152,9 +150,7 @@ class FeedList extends JPanel {
 				setHover(chip >= 0 ? i : -1, chip);
 			}
 
-			public void mouseExited(MouseEvent e) {
-				setHover(-1, -1);
-			}
+			public void mouseExited(MouseEvent e) { setHover(-1, -1); }
 		};
 		list.addMouseMotionListener(hover);
 		list.addMouseListener(hover);
@@ -194,9 +190,7 @@ class FeedList extends JPanel {
 		newPill.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		newPill.setVisible(false);
 		newPill.addMouseListener(new MouseAdapter() {
-			public void mouseClicked(MouseEvent e) {
-				toLatest();
-			}
+			public void mouseClicked(MouseEvent e) { toLatest(); }
 		});
 
 		// Wrapped, not cut: the empty line is the only thing in the list.
@@ -421,9 +415,7 @@ class FeedList extends JPanel {
 		if (b != null) list.repaint(b);
 	}
 
-	void schedule() {
-		if (!flush.isRunning()) flush.start();
-	}
+	void schedule() { if (!flush.isRunning()) flush.start(); }
 
 	/** Everything that arrived since the last flush, in one model change. */
 	void flush() {
@@ -515,9 +507,7 @@ class FeedList extends JPanel {
 		// Escape hands the keyboard back to the game without sending.
 		input.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "anvil-game");
 		input.getActionMap().put("anvil-game", new AbstractAction() {
-			public void actionPerformed(ActionEvent e) {
-				host.gameFocus();
-			}
+			public void actionPerformed(ActionEvent e) { host.gameFocus(); }
 		});
 		var hint = small(str(send, "hint") + " — Enter to send", MUTED);
 		error.setVisible(false);
@@ -564,9 +554,7 @@ class FeedList extends JPanel {
 	static class MaxLength extends DocumentFilter {
 		final int max;
 
-		public void insertString(FilterBypass fb, int offset, String s, AttributeSet a) throws BadLocationException {
-			replace(fb, offset, 0, s, a);
-		}
+		public void insertString(FilterBypass fb, int offset, String s, AttributeSet a) throws BadLocationException { replace(fb, offset, 0, s, a); }
 
 		public void replace(FilterBypass fb, int offset, int length, String s, AttributeSet a) throws BadLocationException {
 			int room = max - (fb.getDocument().getLength() - length);
@@ -577,13 +565,9 @@ class FeedList extends JPanel {
 	// ---- Clicks ------------------------------------------------------------------------------------
 
 	class Clicks extends MouseAdapter {
-		public void mousePressed(MouseEvent e) {
-			popup(e);
-		}
+		public void mousePressed(MouseEvent e) { popup(e); }
 
-		public void mouseReleased(MouseEvent e) {
-			if (!popup(e) && SwingUtilities.isLeftMouseButton(e)) click(e);
-		}
+		public void mouseReleased(MouseEvent e) { if (!popup(e) && SwingUtilities.isLeftMouseButton(e)) click(e); }
 
 		boolean popup(MouseEvent e) {
 			if (!e.isPopupTrigger()) return false;
@@ -637,9 +621,7 @@ class FeedList extends JPanel {
 		});
 	}
 
-	void post(JsonObject on, Map<String, String> fields, Consumer<JsonObject> done) {
-		host.post(str(on, "act"), strings(on.get("args")), fields, done);
-	}
+	void post(JsonObject on, Map<String, String> fields, Consumer<JsonObject> done) { host.post(str(on, "act"), strings(on.get("args")), fields, done); }
 
 	// ---- The model: one list, changed in batches -------------------------------------------------
 
@@ -647,13 +629,9 @@ class FeedList extends JPanel {
 		List<JsonObject> rows = new ArrayList<>();
 		Set<String> ids = new HashSet<>();
 
-		public int getSize() {
-			return rows.size();
-		}
+		public int getSize() { return rows.size(); }
 
-		public JsonObject getElementAt(int index) {
-			return rows.get(index);
-		}
+		public JsonObject getElementAt(int index) { return rows.get(index); }
 
 
 
@@ -700,9 +678,7 @@ class FeedList extends JPanel {
 			return -1;
 		}
 
-		void changed(int i) {
-			fireContentsChanged(this, i, i);
-		}
+		void changed(int i) { fireContentsChanged(this, i, i); }
 	}
 
 	// ---- One renderer, reused for every row --------------------------------------------------------
@@ -749,9 +725,7 @@ class FeedList extends JPanel {
 		return c;
 	}
 
-	static Icon resized(BufferedImage img) {
-		return new ImageIcon(ImageUtil.resizeImage(img, ICON_W, ICON_H, true));
-	}
+	static Icon resized(BufferedImage img) { return new ImageIcon(ImageUtil.resizeImage(img, ICON_W, ICON_H, true)); }
 
 	static final Map<String, Integer> SPRITES = Map.of("quest", SpriteID.QUESTS_PAGE_ICON_BLUE_QUESTS, "diary", SpriteID.QUESTS_PAGE_ICON_GREEN_ACHIEVEMENT_DIARIES,
 		"combat", SpriteID.TAB_COMBAT, "collection-log", SpriteID.HISCORE_COLLECTIONS_LOGGED, "total", SpriteID.SKILL_TOTAL);
@@ -770,13 +744,9 @@ class FeedList extends JPanel {
 			in.paintIcon(c, g, x + (ICON_W - in.getIconWidth()) / 2, y + (ICON_W - 2 - in.getIconHeight()) / 2);
 		}
 
-		public int getIconWidth() {
-			return ICON_W;
-		}
+		public int getIconWidth() { return ICON_W; }
 
-		public int getIconHeight() {
-			return ICON_W - 2;
-		}
+		public int getIconHeight() { return ICON_W - 2; }
 	}
 
 	/** A blank icon the size of a row's picture. */
@@ -913,9 +883,7 @@ class FeedList extends JPanel {
 	}
 
 	/** Where a sliding gradient is in its 6s cycle (0 to 2, reflecting back), or 0 when it doesn't slide. */
-	static float phase(JsonObject r) {
-		return moves(r) ? (GradientLabel.animationTimeMillis() % 6000) / 6000f * 2 : 0;
-	}
+	static float phase(JsonObject r) { return moves(r) ? (GradientLabel.animationTimeMillis() % 6000) / 6000f * 2 : 0; }
 
 	/** A Supporter's tenure badge in their first colour, centred on {@code f}'s capitals at baseline {@code y}; its width. */
 	static int badge(Graphics2D g, Font f, int step, Color[] grad, Color ink, int x, int y) {
@@ -987,28 +955,18 @@ class FeedList extends JPanel {
 	}
 
 	/** A row whose name gradient should be sliding right now. */
-	static boolean moves(JsonObject r) {
-		return GradientLabel.animate && flag(r, "move") && stops(r) != null;
-	}
+	static boolean moves(JsonObject r) { return GradientLabel.animate && flag(r, "move") && stops(r) != null; }
 
 	/** A see-through panel stacking its parts {@code vgap} apart. */
-	static JPanel clear(int vgap) {
-		return bare(new JPanel(new BorderLayout(0, vgap)));
-	}
+	static JPanel clear(int vgap) { return bare(new JPanel(new BorderLayout(0, vgap))); }
 
 	/** {@code k}'s boolean, false when it's absent. */
-	static boolean flag(JsonObject o, String k) {
-		return o.has(k) && o.get(k).getAsBoolean();
-	}
+	static boolean flag(JsonObject o, String k) { return o.has(k) && o.get(k).getAsBoolean(); }
 
-	static int intOr(JsonObject o, String k, int d) {
-		return o.has(k) ? o.get(k).getAsInt() : d;
-	}
+	static int intOr(JsonObject o, String k, int d) { return o.has(k) ? o.get(k).getAsInt() : d; }
 
 	/** "3m", the row's age without the " ago". */
-	static String when(JsonObject r) {
-		return ago(str(r, "at")).replace(" ago", "");
-	}
+	static String when(JsonObject r) { return ago(str(r, "at")).replace(" ago", ""); }
 
 	/** The row under the mouse, or -1. */
 	int rowAt(MouseEvent e) {
@@ -1024,9 +982,7 @@ class FeedList extends JPanel {
 	}
 
 	/** HOST / MOD / TEAM: a role worth spelling out. Anything else in a row's tag is its team's name. */
-	static boolean isRole(String tag) {
-		return tag.matches("HOST|MOD|TEAM");
-	}
+	static boolean isRole(String tag) { return tag.matches("HOST|MOD|TEAM"); }
 
 	/** Words into lines no wider than {@code width}; a word longer than a line is broken where it must be. */
 	static List<String> wrap(String text, FontMetrics fm, int width) {
@@ -1161,9 +1117,7 @@ class FeedList extends JPanel {
 		return BingoApiClient.one(g);
 	}
 
-	static int chipWidth(FontMetrics fm, JsonObject c) {
-		return fm.stringWidth(chipText(c)) + 2 * CHIP_PAD;
-	}
+	static int chipWidth(FontMetrics fm, JsonObject c) { return fm.stringWidth(chipText(c)) + 2 * CHIP_PAD; }
 
 	/**
 	 * The reaction chip {@code fromRight} px left of the row's right edge (inside its 6px inset), or

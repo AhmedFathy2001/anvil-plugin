@@ -65,9 +65,7 @@ public class BingoClogBannerOverlay extends Overlay {
 	}
 
 	/** Backwards-compatible entry point used by the existing drop call site. */
-	boolean show(String label, int current, int required) {
-		return show("Anvil Bingo", current >= required ? "Tile complete!" : "Progress:", required > 1 ? label + " (" + current + "/" + required + ")" : label);
-	}
+	boolean show(String label, int current, int required) { return show("Anvil Bingo", current >= required ? "Tile complete!" : "Progress:", required > 1 ? label + " (" + current + "/" + required + ")" : label); }
 
 	/** Full three-line control. False when it folded into the "+N more" banner (play no sound). */
 	boolean show(String top, String middle, String bottom) {
@@ -176,8 +174,7 @@ public class BingoClogBannerOverlay extends Overlay {
 		if (!p.intersects(me.x, me.y, BASE_W, BASE_H)) return null;
 		int gap = 12, vx = client.getViewportXOffset(), right = p.x + p.width + gap;
 		if (p.x - gap - vx >= BASE_W) return new Point(p.x - gap - BASE_W - me.x, p.y - me.y);
-		if (vx + client.getViewportWidth() - right >= BASE_W) return new Point(right - me.x, p.y - me.y);
-		return new Point(0, p.y + p.height + gap - me.y);
+		return vx + client.getViewportWidth() - right >= BASE_W ? new Point(right - me.x, p.y - me.y) : new Point(0, p.y + p.height + gap - me.y);
 	}
 
 	/** Draws {@link #wrap wrapped} lines centred horizontally, {@code topY} being the CSS-style top of the

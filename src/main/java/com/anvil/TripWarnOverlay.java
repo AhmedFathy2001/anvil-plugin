@@ -30,9 +30,7 @@ class TripWarnOverlay extends OverlayPanel {
 		warn = w;
 	}
 
-	boolean red() {
-		return "false".equals(UiView.str(warn, "ok")) && AnvilPlugin.now() < until;
-	}
+	boolean red() { return "false".equals(UiView.str(warn, "ok")) && AnvilPlugin.now() < until; }
 
 	public Dimension render(Graphics2D g) {
 		var w = warn;

@@ -35,9 +35,7 @@ class GradientLabel extends JLabel {
 	static Window watched;
 	/** Follows the client window coming to the front and going behind (listening only, no input). */
 	static final WindowAdapter FRONT = new WindowAdapter() {
-		public void windowActivated(WindowEvent e) {
-			active = true;
-		}
+		public void windowActivated(WindowEvent e) { active = true; }
 
 		public void windowDeactivated(WindowEvent e) {
 
@@ -90,11 +88,11 @@ class GradientLabel extends JLabel {
 		repaint();
 	}
 
-	GradientLabel(Color[] stops, boolean moving) {
-		this.stops = stops;
-		this.moving = moving;
-		fractions = new float[stops.length];
-		for (int i = 0; i < stops.length; i++) fractions[i] = stops.length == 1 ? 0f : (float) i / (stops.length - 1);
+	GradientLabel(Color[] s, boolean m) {
+		stops = s;
+		moving = m;
+		fractions = new float[s.length];
+		for (int i = 0; i < s.length; i++) fractions[i] = s.length == 1 ? 0f : (float) i / (s.length - 1);
 	}
 
 	public void addNotify() {
@@ -109,8 +107,7 @@ class GradientLabel extends JLabel {
 		super.removeNotify();
 		MOVING.remove(this);
 		if (MOVING.isEmpty()) TICK.stop();
-		base = null;
-		frame = null;
+		base = frame = null;
 		baseKey = null;
 	}
 

@@ -66,14 +66,10 @@ class DeathAttribution {
 	}
 
 	/** Whether {@code name}, as {@link #killer} returned it, is a player that had us targeted. */
-	synchronized boolean isPlayer(String name) {
-		return name != null && players.contains(name);
-	}
+	synchronized boolean isPlayer(String name) { return name != null && players.contains(name); }
 
 	/** We took a hit from something other than ourselves. Only the timing matters; see the class doc. */
-	synchronized void tookDamage(long nowMs) {
-		lastDamageAt = nowMs;
-	}
+	synchronized void tookDamage(long nowMs) { lastDamageAt = nowMs; }
 
 	/** Forget everything. A new login, a new region, a fresh death — none of it carries over. */
 	synchronized void clear() {
@@ -97,16 +93,11 @@ class DeathAttribution {
 	 * <p>Null when nothing had us targeted, or when the last damage we took is too old to connect
 	 * to this death at all.
 	 *
-	 * @param weWereFighting the last thing we landed a hit on, used only to break a tie
-	 */
-	synchronized String killer(String weWereFighting, long nowMs) {
-		return killer(weWereFighting, nowMs, n -> true);
-	}
-
-	/**
-	 * ...counting only the attackers {@code near} still finds beside us. A target can outlive the room:
+	 * <p>Counts only the attackers {@code near} still finds beside us. A target can outlive the room:
 	 * a CoX Jewelled Crab from the puzzle stayed "on" a player, and his death at Tekton two rooms later
 	 * read "Killed by Jewelled Crab (red)".
+	 *
+	 * @param weWereFighting the last thing we landed a hit on, used only to break a tie
 	 */
 	synchronized String killer(String weWereFighting, long nowMs, Predicate<String> near) {
 		if (lastDamageAt <= 0 || nowMs - lastDamageAt > DAMAGE_WINDOW_MS || attackers.isEmpty()) return null;
@@ -121,13 +112,8 @@ class DeathAttribution {
 	}
 
 	/** How many players had us targeted when we died (the site's "ganged by N players"); 0 once the last hit is stale. */
-	synchronized int players(long nowMs) {
-		if (lastDamageAt <= 0 || nowMs - lastDamageAt > DAMAGE_WINDOW_MS) return 0;
-		return (int) attackers.keySet().stream().filter(players::contains).count();
-	}
+	synchronized int players(long nowMs) { return lastDamageAt <= 0 || nowMs - lastDamageAt > DAMAGE_WINDOW_MS ? 0 : (int) attackers.keySet().stream().filter(players::contains).count(); }
 
 	/** How many things currently have us targeted — for the log line that explains an attribution. */
-	synchronized int attackerCount() {
-		return attackers.size();
-	}
+	synchronized int attackerCount() { return attackers.size(); }
 }

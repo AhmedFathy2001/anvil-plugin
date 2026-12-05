@@ -19,14 +19,10 @@ import java.util.*;
  */
 class TileNotes {
 	/** Only real tiles can be pinned (the site serves no progress for a virtual id). */
-	static boolean pinnable(int tileId) {
-		return tileId > 0;
-	}
+	static boolean pinnable(int tileId) { return tileId > 0; }
 
 	/** "3/5 runs" for a tile needing several qualifying runs; null for a plain one-clear timed tile. */
-	static String runs(long done, int required) {
-		return required <= 1 ? null : fmt(max(0, min(done, required))) + "/" + fmt(required) + " runs";
-	}
+	static String runs(long done, int required) { return required <= 1 ? null : fmt(max(0, min(done, required))) + "/" + fmt(required) + " runs"; }
 
 
 	/** Part tileId → its combo's tileId. */
@@ -59,11 +55,7 @@ class TileNotes {
 	}
 
 	/** A part named with its combo, for chat: "GOTR rare or searches — 100 searches". */
-	static String partLabel(String comboLabel, String partLabel) {
-		return comboLabel == null || comboLabel.trim().isEmpty() ? partLabel : comboLabel.trim() + " \u2014 " + (partLabel == null ? "" : partLabel.trim());
-	}
+	static String partLabel(String comboLabel, String partLabel) { return comboLabel == null || comboLabel.trim().isEmpty() ? partLabel : comboLabel.trim() + " \u2014 " + (partLabel == null ? "" : partLabel.trim()); }
 
-	static String fmt(long n) {
-		return String.format(Locale.ROOT, "%,d", n);
-	}
+	static String fmt(long n) { return String.format(Locale.ROOT, "%,d", n); }
 }

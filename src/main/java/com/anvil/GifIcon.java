@@ -33,10 +33,10 @@ class GifIcon implements Icon {
 	long playedMs;
 	int shown;
 
-	GifIcon(BufferedImage[] frames, int[] ends) {
-		this.frames = frames;
-		this.ends = ends;
-		total = ends[ends.length - 1];
+	GifIcon(BufferedImage[] f, int[] e) {
+		frames = f;
+		ends = e;
+		total = e[e.length - 1];
 	}
 
 	/** The copy handed out last: the next one carries on from its frame, so a redraw doesn't restart the GIF. */
@@ -52,13 +52,9 @@ class GifIcon implements Icon {
 		return last = c;
 	}
 
-	public int getIconWidth() {
-		return frames[0].getWidth();
-	}
+	public int getIconWidth() { return frames[0].getWidth(); }
 
-	public int getIconHeight() {
-		return frames[0].getHeight();
-	}
+	public int getIconHeight() { return frames[0].getHeight(); }
 
 	public void paintIcon(Component c, Graphics g, int x, int y) {
 		if (c != null && frames.length > 1) {
@@ -112,10 +108,6 @@ class GifIcon implements Icon {
 	int frameAt(long t) {
 		for (int i = 0; i < ends.length; i++) if (t < ends[i]) return i;
 		return ends.length - 1;
-	}
-
-	int shownFrame() {
-		return shown;
 	}
 
 	/**
@@ -192,9 +184,7 @@ class GifIcon implements Icon {
 		return placed ? f : null;
 	}
 
-	static String attr(NamedNodeMap a, String k) {
-		return a.getNamedItem(k).getNodeValue();
-	}
+	static String attr(NamedNodeMap a, String k) { return a.getNamedItem(k).getNodeValue(); }
 
 	static BufferedImage copyOf(BufferedImage src) {
 		var out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);

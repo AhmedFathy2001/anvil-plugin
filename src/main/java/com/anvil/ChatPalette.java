@@ -67,9 +67,7 @@ class ChatPalette {
 	 * A name drawn letter by letter across 2–4 gradient stops ("#rrggbb"), or null when fewer than two
 	 * stops are valid. {@code safeName} must already be free of chat tags; spaces carry no colour.
 	 */
-	static String gradientName(String safeName, List<String> stops) {
-		return gradientName(safeName, stops, 0);
-	}
+	static String gradientName(String safeName, List<String> stops) { return gradientName(safeName, stops, 0); }
 
 	/**
 	 * The one chat-name renderer: callers choose the source or surface-derived palette, then this
@@ -193,9 +191,7 @@ class ChatPalette {
 		return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
 	}
 
-	static double luminance(int rgb) {
-		return 0.2126 * channel(rgb >> 16) + 0.7152 * channel(rgb >> 8) + 0.0722 * channel(rgb);
-	}
+	static double luminance(int rgb) { return 0.2126 * channel(rgb >> 16) + 0.7152 * channel(rgb >> 8) + 0.0722 * channel(rgb); }
 
 	static double channel(int v) {
 		var c = (v & 0xff) / 255.0;

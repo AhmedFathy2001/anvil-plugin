@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static com.anvil.AnvilPlugin.empty;
 import lombok.*;
 import java.util.*;
 import java.util.stream.*;
@@ -106,55 +107,42 @@ class AnvilMoments {
 	 * is the one that knows its name.
 	 */
 	synchronized void record(Moment moment) {
-		if (moment == null || moment.key == null || moment.key.isEmpty()) return;
+		if (moment == null || empty(moment.key)) return;
 		pending.remove(moment.key);
 		pending.put(moment.key, moment);
 		trim();
 	}
 
-	void trim() {
-		while (pending.size() > MAX_QUEUED) pending.remove(pending.keySet().iterator().next());
-	}
+	void trim() { while (pending.size() > MAX_QUEUED) pending.remove(pending.keySet().iterator().next()); }
 
 	/**
 	 * Fill in the name of something already queued — a pet is announced by one chat line and named
 	 * by the next, and the feed wants the name.
 	 *
-	 * @return true when there was something to name
-	 */
-	synchronized boolean nameQueued(String key, String itemName, Integer itemId) {
-		return nameQueued(key, itemName, itemId, null, null);
-	}
-
-	/**
-	 * As above, and correct where it came from at the same time.
+	 * Also corrects where it came from.
 	 *
 	 * <p>A pet is queued before anything knows which pet it is, so its source can only be whatever
 	 * loot the client had just seen — the chest rather than the raid, a minion rather than the boss.
 	 * The name is what makes the real source knowable, so the two corrections arrive together. A null
 	 * {@code source} leaves the queued one alone: the caller learned nothing better.
+	 *
+	 * @return true when there was something to name
 	 */
 	synchronized boolean nameQueued(String key, String itemName, Integer itemId, String source, Integer kc) {
 		var existing = pending.get(key);
-		if (existing == null || itemName == null || itemName.isEmpty()) return false;
+		if (existing == null || empty(itemName)) return false;
 		pending.put(key, new Moment(existing.kind, itemId != null ? itemId : existing.itemId, itemName,
 			existing.quantity, existing.valueGp, source != null ? source : existing.source, existing.sourceKind,
 			source != null ? kc : existing.kc, existing.at, existing.key).placedAs(existing));
 		return true;
 	}
 
-	synchronized boolean isEmpty() {
-		return pending.isEmpty();
-	}
+	synchronized boolean isEmpty() { return pending.isEmpty(); }
 
-	synchronized int size() {
-		return pending.size();
-	}
+	synchronized int size() { return pending.size(); }
 
 	/** The next batch to send. Stays queued until {@link #onSent} confirms it — a failed push retries. */
-	synchronized List<Moment> nextBatch() {
-		return pending.values().stream().limit(BATCH).collect(Collectors.toList());
-	}
+	synchronized List<Moment> nextBatch() { return pending.values().stream().limit(BATCH).collect(Collectors.toList()); }
 
 	/** Drop what the site has taken. */
 	synchronized void onSent(List<Moment> batch) {
@@ -163,9 +151,7 @@ class AnvilMoments {
 	}
 
 	/** Everything waiting, oldest first — for saving across a logout or restart. */
-	synchronized List<Moment> snapshot() {
-		return new ArrayList<>(pending.values());
-	}
+	synchronized List<Moment> snapshot() { return new ArrayList<>(pending.values()); }
 
 	/**
 	 * Queue saved moments again, skipping any older than {@code maxAgeMs} — the site files a moment by
@@ -175,7 +161,7 @@ class AnvilMoments {
 	synchronized void restore(List<Moment> saved, long now, long maxAgeMs) {
 		if (saved == null) return;
 		var merged = new LinkedHashMap<String, Moment>();
-		for (var m : saved) if (m != null && m.key != null && !m.key.isEmpty() && m.kind != null && now - m.at <= maxAgeMs) merged.put(m.key, m);
+		for (var m : saved) if (m != null && !empty(m.key) && m.kind != null && now - m.at <= maxAgeMs) merged.put(m.key, m);
 		merged.putAll(pending);
 		pending.clear();
 		pending.putAll(merged);
@@ -183,9 +169,7 @@ class AnvilMoments {
 	}
 
 	/** Forget everything — a different account logging in doesn't inherit this one's moments. */
-	synchronized void reset() {
-		pending.clear();
-	}
+	synchronized void reset() { pending.clear(); }
 
 	/**
 	 * A key for one thing that happened.

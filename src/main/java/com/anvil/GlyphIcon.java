@@ -25,27 +25,19 @@ class GlyphIcon implements Icon {
 		CHEVRON_LEFT(.62, .22, .34, .5, .62, .78), CHEVRON_RIGHT(.38, .22, .66, .5, .38, .78), CHEVRON_DOWN(.22, .38, .5, .66, .78, .38), EXTERNAL,
 		CHECK(.2, .52, .42, .74, .8, .28), CLOSE, ELLIPSIS, GEAR, STAR, UP, DOWN, QUILL, QUILL_STAR, LOCK, UNLOCK;
 		final double[] xy;
-		Shape(double... xy) {
-			this.xy = xy;
-		}
+		Shape(double... xy) { this.xy = xy; }
 	}
 
 	final Shape shape;
 	final int size;
 	final Color color;
 
-	GlyphIcon(Shape shape, int size) {
-		this(shape, size, null);
-	}
+	GlyphIcon(Shape shape, int size) { this(shape, size, null); }
 
 
-	public int getIconWidth() {
-		return size;
-	}
+	public int getIconWidth() { return size; }
 
-	public int getIconHeight() {
-		return size;
-	}
+	public int getIconHeight() { return size; }
 
 	public void paintIcon(Component c, Graphics graphics, int x, int y) {
 		var g = Ui.smooth(graphics);

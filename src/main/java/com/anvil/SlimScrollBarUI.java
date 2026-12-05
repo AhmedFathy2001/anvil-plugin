@@ -28,13 +28,9 @@ class SlimScrollBarUI extends BasicScrollBarUI {
 		bar.setUnitIncrement(16);
 	}
 
-	protected JButton createDecreaseButton(int orientation) {
-		return zeroButton();
-	}
+	protected JButton createDecreaseButton(int orientation) { return zeroButton(); }
 
-	protected JButton createIncreaseButton(int orientation) {
-		return zeroButton();
-	}
+	protected JButton createIncreaseButton(int orientation) { return zeroButton(); }
 
 	static JButton zeroButton() {
 		var b = new JButton();
@@ -55,7 +51,5 @@ class SlimScrollBarUI extends BasicScrollBarUI {
 		g2.dispose();
 	}
 
-	protected Dimension getMinimumThumbSize() {
-		return new Dimension(WIDTH, 24);
-	}
+	protected Dimension getMinimumThumbSize() { return new Dimension(WIDTH, 24); }
 }
