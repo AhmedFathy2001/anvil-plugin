@@ -1441,6 +1441,7 @@ public class AnvilPlugin extends Plugin {
 		onClient(() -> {
 			var sampled = AccountProgress.sample(client);
 			if (sampled.isEmpty()) return;
+			AccountProgress.values(client, cfg.gameValues, sampled);
 			var changed = new LinkedHashMap<String, Integer>();
 			int gen;
 			synchronized (sentProgress) {
@@ -2131,6 +2132,8 @@ public class AnvilPlugin extends Plugin {
 		clogSyncRequested = false;
 		client.menuAction(-1, InterfaceID.Collection.SEARCH_TOGGLE, MenuAction.CC_OP, 1, -1, "Search", null);
 		client.runScript(2240 /* COLLECTION_INIT */);
+		// A log sync re-reads RuneLite's saved bests too: a seeded time only replaces a slower one.
+		if (!empty(syncRsn)) importPbs(syncRsn, true);
 		return STARTED;
 	}
 
@@ -4944,7 +4947,7 @@ public class AnvilPlugin extends Plugin {
 	 * delve times added up, the Colosseum's its own running wave time, the caves' the clock since wave 1.
 	 */
 	String runName;
-	int runLvl, runSec;
+	int runLvl, runSec, runFrom;
 	long runAt;
 	JsonArray runSp = new JsonArray(), runEat = new JsonArray(), runDrink = new JsonArray();
 
@@ -4964,7 +4967,8 @@ public class AnvilPlugin extends Plugin {
 		var name = regionId() == 9043 /* INFERNO_REGION */ ? "inferno" : regionId() == 9551 /* FIGHT_CAVES_REGION */ ? "fight cave" : null;
 		if (name == null) return;
 		int wave = parseInt(m.group("wave"));
-		if (wave > 1) runStep(name, wave - 1, null);
+		// Wave N starting clears N-1 only when this run saw N-1 start: a relog replays the line of the wave it resumes.
+		if (wave > 1 && name.equals(runName) && wave - 1 > runLvl) runStep(name, wave - 1, null);
 		else {
 			runEnd();
 			runName = name;
@@ -4979,6 +4983,7 @@ public class AnvilPlugin extends Plugin {
 			runName = name;
 			runAt = now();
 		}
+		if (runFrom == 0) runFrom = lvl;
 		runSec = sec != null ? sec : (int) ((now() - runAt) / 1000);
 		runSp.add(runSec);
 		runEat.add(enc.on ? enc.ate.size() : -1);
@@ -5061,6 +5066,15 @@ public class AnvilPlugin extends Plugin {
 	void runEnd() {
 		limFailed.clear();
 		var name = runName;
+		// The Colosseum waves it cleared, for the site's per-wave counts (lib/gameValues); it counts a run once, by its start.
+		int from = runFrom, to = runLvl;
+		long at = runAt;
+		if (to > 0 && "fortis colosseum".equals(name) && site != null && site.gameValues != null && siteOn()) submit(() -> {
+			try {
+				api.submitRun(name, from, to, at);
+			} catch (IOException e) {
+			}
+		});
 		var key = runLvl > 0 && live() && name != null ? rules.raidKey(k -> k.contains(name)) : null;
 		if (key != null) {
 			var o = raid("key", key, "sec", runSec, "dl", runLvl, "deaths", instanceDeaths, "party", 1);
@@ -5072,7 +5086,7 @@ public class AnvilPlugin extends Plugin {
 			emit(o);
 		}
 		runName = null;
-		runLvl = runSec = 0;
+		runLvl = runSec = runFrom = 0;
 		runSp = new JsonArray();
 		runEat = new JsonArray();
 		runDrink = new JsonArray();
@@ -10888,6 +10902,10 @@ public class AnvilPlugin extends Plugin {
 	 * a seeded time only ever replaces a slower one.
 	 */
 	void importPbs(String rsnKey) {
+		importPbs(rsnKey, false);
+	}
+
+	void importPbs(String rsnKey, boolean again) {
 		// No RS profile yet: try again next login rather than marking it done.
 		if (!config.importRuneLitePbs() || !config.syncPersonalBests() || empty(configManager.getRSProfileKey())) return;
 		// The names to ask for. Without them there is nothing to probe, so we leave the flag unset
@@ -10897,7 +10915,7 @@ public class AnvilPlugin extends Plugin {
 		// String.hashCode is specified, so the same list gives the same signature on every client
 		// and every release. An older flag ("1", or an earlier list) simply doesn't match.
 		var signature = "" + (activities == null ? 0 : activities.hashCode());
-		if (empty(activities) || signature.equals(cfgGet(accountKey(CFG_PB_IMPORTED, rsnKey)))) return;
+		if (empty(activities) || !again && signature.equals(cfgGet(accountKey(CFG_PB_IMPORTED, rsnKey)))) return;
 		// ASK, don't list. RuneLite stores these under the RS-profile scope, and its only key-listing
 		// API reads the main profile — so the obvious loop over getConfigurationKeys() silently found
 		// nothing at all, whatever prefix it was given. getRSProfileConfiguration reads the right

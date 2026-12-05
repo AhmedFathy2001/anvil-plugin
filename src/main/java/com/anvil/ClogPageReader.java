@@ -23,8 +23,11 @@ import net.runelite.api.widgets.*;
 class ClogPageReader {
 	/** "Obtained: 5/9" — the log's own progress line, and our correctness check. */
 	static final Pattern OBTAINED = Pattern.compile("obtained:\\s*(\\d+)\\s*/\\s*(\\d+)");
-	/** "Abyssal Sire kills: 1,204" / "Chest openings: 87" — label and value, commas stripped. */
-	static final Pattern COUNT_LINE = Pattern.compile("^(.+?):\\s*([\\d,]+)$");
+	/**
+	 * "Abyssal Sire kills: 1,204" — label and value, commas stripped. Or a time, "Personal best: 9:32"
+	 * (h:mm:ss, .cc): sent in centiseconds under "cs:" + label, which the site keeps apart from counts.
+	 */
+	static final Pattern COUNT_LINE = Pattern.compile("^(.+?):\\s*(?:([\\d,]+)|(?:(\\d\\d?):)?(\\d+):(\\d\\d)(?:\\.(\\d\\d))?)$");
 	/** Widget tags: the log wraps names in colour tags we don't want in the payload. */
 	static final Pattern TAGS = Pattern.compile("<[^>]*>");
 
@@ -43,7 +46,9 @@ class ClogPageReader {
 		// redraw of every page the player scrolls past.
 		Map<String, Integer> counts = null;
 
-		var lines = header.getStaticChildren();
+		// The title, "Obtained" and counter lines are created by the game's script: DYNAMIC children (as
+		// RuneLite's own chat commands read them). Static ones are empty, which left every page unread.
+		var lines = header.getDynamicChildren();
 		if (lines == null) return null;
 		for (var line : lines) {
 			if (line == null) continue;
@@ -62,10 +67,11 @@ class ClogPageReader {
 			}
 			var count = COUNT_LINE.matcher(text);
 			if (count.matches()) {
-				int value = parseInt(count.group(2).replace(",", ""));
+				var n = count.group(2);
+				int value = n != null ? parseInt(n.replace(",", "")) : centis(count);
 				if (value >= 0) {
 					if (counts == null) counts = new LinkedHashMap<>(4);
-					counts.put(count.group(1).trim(), value);
+					counts.put((n != null ? "" : "cs:") + count.group(1).trim(), value);
 				}
 			}
 		}
@@ -107,6 +113,13 @@ class ClogPageReader {
 	 */
 	static boolean isObtained(Widget cell) {
 		return cell != null && cell.getItemId() > 0 && (cell.getOpacity() == 0 || cell.getItemQuantity() > 0);
+	}
+
+	/** A {@link #COUNT_LINE} time ([h:]m:ss[.cc]) in centiseconds. */
+	static int centis(Matcher m) {
+		int t = 0;
+		for (int g = 3; g < 7; g++) t = t * (g < 6 ? 60 : 100) + (m.group(g) == null ? 0 : parseInt(m.group(g)));
+		return t;
 	}
 
 	static String strip(String raw) {

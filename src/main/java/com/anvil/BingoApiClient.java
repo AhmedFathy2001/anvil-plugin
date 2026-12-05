@@ -1485,6 +1485,11 @@ public class BingoApiClient {
 		// went wrong, which has cost a day already.
 	}
 
+	/** POST /api/plugin/progress with one wave run: the waves it cleared and when it began (the site counts it once). */
+	void submitRun(String name, int from, int to, long at) throws IOException {
+		postJson(API + "progress", obj("runs", one(obj("a", name, "from", from, "to", to, "at", at))), "Run push failed", false);
+	}
+
 	/**
 	 * POST /api/plugin/game-clan — the logged-in character's OWN row from the in-game clan settings:
 	 * which clan, its rank number and the clan's title for it, and the join date. Never the member

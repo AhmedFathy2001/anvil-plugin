@@ -87,15 +87,15 @@ public class ActivityStatsTest
 		varbits.put(VarbitID.COLLECTION_CLUES_HARD_COMPLETED, 9);
 
 		Map<String, Integer> out = ActivityStats.read(
-			Arrays.asList("lastManStanding", "pvpArena", "bhHunter", "riftsClosed", "soulWarsZeal", "cluesHard"),
+			Arrays.asList("pvpArena", "bhHunter", "bhRogue", "leaguePoints", "cluesHard"),
 			reader(varbits), ZERO);
 
 		assertEquals(1, out.size());
 		assertEquals(Integer.valueOf(9), out.get("cluesHard"));
-		assertNull(out.get("lastManStanding"));
-		assertNull(out.get("soulWarsZeal"));
+		assertNull(out.get("pvpArena"));
 
-		assertFalse(ActivityStats.isReadable("riftsClosed"));
+		assertFalse(ActivityStats.isReadable("pvpArena"));
+		assertTrue(ActivityStats.isReadable("riftsClosed"));
 		assertTrue(ActivityStats.isReadable("cluesHard"));
 		assertTrue(ActivityStats.isReadable("cluesAll"));
 	}
