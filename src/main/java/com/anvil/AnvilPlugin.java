@@ -6965,12 +6965,14 @@ public class AnvilPlugin extends Plugin {
 			var t = f.createChild(-1, WidgetType.TEXT);
 			for (var w : new Widget[]{r, t}) w.setOriginalX(last.getOriginalX()).setOriginalY(y + h).setOriginalWidth(last.getOriginalWidth()).setOriginalHeight(h);
 			r.setFilled(bg.isFilled()).setOpacity(bg.getOpacity()).setTextColor(bg.getTextColor()).revalidate();
-			t.setText(HeaderButton.NAME).setName(HeaderButton.NAME).setFontId(last.getFontId()).setTextColor(0xffffff).setTextShadowed(last.getTextShadowed())
+			t.setText(HeaderButton.NAME).setName(HeaderButton.NAME).setFontId(last.getFontId()).setTextColor(last.getTextColor()).setTextShadowed(last.getTextShadowed())
 					.setXTextAlignment(last.getXTextAlignment()).setYTextAlignment(last.getYTextAlignment()).setHasListener(true);
 			t.setAction(0, "Sync to"); // the game adds the name: "Sync to Anvil"
 			t.setOnOpListener((JavaScriptCallback) e -> syncProfileNow());
-			t.setOnMouseOverListener((JavaScriptCallback) e -> t.setTextColor(0xff981f));
-			t.setOnMouseLeaveListener((JavaScriptCallback) e -> t.setTextColor(0xffffff));
+			// Like the game's rows: their orange at rest, white under the mouse.
+			int idle = last.getTextColor();
+			t.setOnMouseOverListener((JavaScriptCallback) e -> t.setTextColor(0xffffff));
+			t.setOnMouseLeaveListener((JavaScriptCallback) e -> t.setTextColor(idle));
 			t.revalidate();
 		}
 		// As tall as its rows: the game's own, plus ours while it shows. The margin under the last row
