@@ -1400,9 +1400,8 @@ public class AnvilPlugin extends Plugin {
 					if (myName == null) return;
 					var s = client.getClanSettings();
 					var none = s == null || s.getName() == null;
-					if (none) {
-						if (++noClanChecks < 2) return;
-					} else noClanChecks = 0;
+					if (!none) noClanChecks = 0;
+					else if (++noClanChecks < 2) return;
 					var self = none ? null : s.findMember(myName);
 					// Settings that don't list us yet are still loading.
 					if (!none && self == null) return;
@@ -2230,9 +2229,13 @@ public class AnvilPlugin extends Plugin {
 	/** Read the visible coffer after its item widgets have had a few ticks to populate. */
 	void pollClanCoffer() {
 		if (!cofferOpen || !cofferSyncOn() || site == null || ++cofferTicks < 3) return;
-		var balance = readClanCofferBalance();
-		if (balance == null) return;
-		var observation = clanCofferTracker.observe(balance, now());
+		// Coin quantity in the Clan Coffer item container; zero is a valid empty coffer.
+		var root = client.getWidget(ClansStorageMain.ITEMS);
+		if (root == null || root.isHidden()) return;
+		long[] total = {0};
+		walk(root, w -> total[0] += w.getItemId() == ItemID.COINS ? max(0, w.getItemQuantity()) : 0);
+		if (total[0] > Integer.MAX_VALUE) return;
+		var observation = clanCofferTracker.observe((int) total[0], now());
 		if (observation == null) return;
 		var eventKey = UUID.randomUUID().toString();
 		submit(() -> {
@@ -2244,15 +2247,6 @@ public class AnvilPlugin extends Plugin {
 				log.warn("Coffer sync failed: {}", e.getMessage());
 			}
 		});
-	}
-
-	/** Coin quantity in the Clan Coffer item container; zero is a valid empty coffer. */
-	Integer readClanCofferBalance() {
-		var root = client.getWidget(ClansStorageMain.ITEMS);
-		if (root == null || root.isHidden()) return null;
-		long[] total = {0};
-		walk(root, w -> total[0] += w.getItemId() == ItemID.COINS ? max(0, w.getItemQuantity()) : 0);
-		return total[0] > Integer.MAX_VALUE ? null : (int) total[0];
 	}
 
 	/** Depth-first over every child set, each widget once. */
