@@ -55,6 +55,9 @@ class ActivityStats {
 		m.put("cluesMaster", bit(VarbitID.COLLECTION_CLUES_MASTER_COMPLETED));
 		m.put("colosseumGlory", new Source(Kind.VARP, VarPlayerID.COLOSSEUM_GLORY));
 		m.put("collectionsLogged", new Source(Kind.VARP, VarPlayerID.COLLECTION_COUNT));
+		m.put("riftsClosed", new Source(Kind.VARP, VarPlayerID.TOTAL_GOTR_KILLS));
+		m.put("soulWarsZeal", new Source(Kind.VARP, VarPlayerID.SOUL_WARS_ZEAL));
+		m.put("lastManStanding", new Source(Kind.VARP, VarPlayerID.BR_RANK));
 		SOURCES = Collections.unmodifiableMap(m);
 	}
 
