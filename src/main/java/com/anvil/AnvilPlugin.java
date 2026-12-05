@@ -4205,7 +4205,7 @@ public class AnvilPlugin extends Plugin {
 			var lootAt = lastLootKillAt.get(key);
 			if (lootAt != null && now() - lootAt < 6000 /* KILL_DEDUP_MS */) return;
 		}
-		if (!trackingOff()) emit(rules.kill(singletonMap(npcName, 1), null, null)); // one NpcLootReceived / KC line == one kill
+		emit(rules.kill(singletonMap(npcName, 1), null, null)); // one NpcLootReceived / KC line == one kill
 	}
 
 	/**
@@ -4909,7 +4909,7 @@ public class AnvilPlugin extends Plugin {
 	void toaTag(JsonObject f) {
 		if (toaEntryLvl <= 0 || !toaInvosWanted()) return;
 		var k = f.has("k") ? f.get("k").getAsString() : "";
-		if (!"kill".equals(k) && !"loot".equals(k) && !"raid".equals(k) && !"tile".equals(k) && !"toa".equals(k)) return;
+		if (!List.of("kill", "loot", "raid", "tile", "toa").contains(k)) return;
 		var j = f.has("enc") ? f.getAsJsonObject("enc") : new JsonObject();
 		if (toaInvos != null) {
 			j.add("i", toaInvos);
@@ -5398,7 +5398,7 @@ public class AnvilPlugin extends Plugin {
 			if (!empty(rsn)) meta.add("RSN: " + rsn);
 			if (cfg != null && cfg.team != null && cfg.team.name != null) meta.add("Team: " + cfg.team.name);
 			if (cfg != null && cfg.event != null && cfg.event.name != null) meta.add("Event: " + cfg.event.name);
-			meta.add("UTC: " + ZonedDateTime.now(ZoneOffset.UTC).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+			meta.add("UTC: " + LocalDateTime.now(ZoneOffset.UTC).toString().substring(0, 16).replace('T', ' '));
 			// Title (gold), detail (white), meta lines (light grey).
 			Font tf = new Font(Font.SANS_SERIF, Font.BOLD, 14), df = new Font(Font.SANS_SERIF, Font.BOLD, 18), mf = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
 			FontMetrics tfm = g.getFontMetrics(tf), dfm = g.getFontMetrics(df), mfm = g.getFontMetrics(mf);
