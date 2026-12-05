@@ -131,6 +131,8 @@ class PluginConfigResponse {
 		 */
 		int eventId;
 		String eventName;
+		/** This character's team on the board (0 on an older site). */
+		int teamId;
 	}
 
 	/** Every live board this character is on, the addressed one first: the plugin tracks them all. */
