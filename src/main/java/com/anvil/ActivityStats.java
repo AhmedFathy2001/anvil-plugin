@@ -1,5 +1,6 @@
 package com.anvil;
 
+import static net.runelite.api.gameval.VarPlayerID.*;
 import lombok.*;
 import java.util.*;
 import java.util.function.*;
@@ -53,16 +54,20 @@ class ActivityStats {
 		m.put("cluesHard", bit(VarbitID.COLLECTION_CLUES_HARD_COMPLETED));
 		m.put("cluesElite", bit(VarbitID.COLLECTION_CLUES_ELITE_COMPLETED));
 		m.put("cluesMaster", bit(VarbitID.COLLECTION_CLUES_MASTER_COMPLETED));
-		m.put("colosseumGlory", new Source(Kind.VARP, VarPlayerID.COLOSSEUM_GLORY));
-		m.put("collectionsLogged", new Source(Kind.VARP, VarPlayerID.COLLECTION_COUNT));
-		m.put("riftsClosed", new Source(Kind.VARP, VarPlayerID.TOTAL_GOTR_KILLS));
-		m.put("soulWarsZeal", new Source(Kind.VARP, VarPlayerID.SOUL_WARS_ZEAL));
-		m.put("lastManStanding", new Source(Kind.VARP, VarPlayerID.BR_RANK));
+		m.put("colosseumGlory", p(COLOSSEUM_GLORY));
+		m.put("collectionsLogged", p(COLLECTION_COUNT));
+		m.put("riftsClosed", p(TOTAL_GOTR_KILLS));
+		m.put("soulWarsZeal", p(SOUL_WARS_ZEAL));
+		m.put("lastManStanding", p(BR_RANK));
 		SOURCES = Collections.unmodifiableMap(m);
 	}
 
 	static Source bit(int id) {
 		return new Source(Kind.VARBIT, id);
+	}
+
+	static Source p(int id) {
+		return new Source(Kind.VARP, id);
 	}
 
 	/** Every key this can report, for callers that want to filter the site's list down to the real ones. */
@@ -125,7 +130,7 @@ class ActivityStats {
 	 * 0 when the log is unread or the count exceeds its own maximum.
 	 */
 	static int clogSlots(IntUnaryOperator varp) {
-		int obtained = varp.applyAsInt(VarPlayerID.COLLECTION_COUNT), total = varp.applyAsInt(VarPlayerID.COLLECTION_COUNT_MAX);
+		int obtained = varp.applyAsInt(COLLECTION_COUNT), total = varp.applyAsInt(COLLECTION_COUNT_MAX);
 		return obtained > 0 && total > 0 && obtained <= total ? obtained : 0;
 	}
 
@@ -134,6 +139,6 @@ class ActivityStats {
 	 * which is a proportion of the total rather than a fixed number (see {@link ClogRank}).
 	 */
 	static int clogSlotsMax(IntUnaryOperator varp) {
-		return Math.max(0, varp.applyAsInt(VarPlayerID.COLLECTION_COUNT_MAX));
+		return Math.max(0, varp.applyAsInt(COLLECTION_COUNT_MAX));
 	}
 }

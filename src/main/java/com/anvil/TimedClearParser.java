@@ -99,8 +99,7 @@ class TimedClearParser {
 	 * colon — dropping it on BOTH sides of the compare makes colons irrelevant either way.
 	 */
 	static String norm(String s) {
-		if (s == null) return "";
-		return SPACES.matcher(s.toLowerCase(Locale.ROOT).replace(':', ' ')).replaceAll(" ").trim();
+		return s == null ? "" : SPACES.matcher(s.toLowerCase(Locale.ROOT).replace(':', ' ')).replaceAll(" ").trim();
 	}
 
 	// A TzHaar-Ket-Rak challenge clear kills TzTok-Jad and mentions the Inferno nearby, so without a

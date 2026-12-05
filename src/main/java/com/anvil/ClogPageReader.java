@@ -83,7 +83,7 @@ class ClogPageReader {
 			}
 		}
 
-		if (name == null || name.isEmpty() || obtained < 0 || total <= 0) return miss("title/obtained unread: " + name + " " + obtained + "/" + total);
+		if (name == null || obtained < 0 || total <= 0) return miss("title/obtained unread: " + name + " " + obtained + "/" + total);
 
 		var cells = items.getDynamicChildren();
 		if (cells == null) return miss("no item cells");
@@ -132,8 +132,7 @@ class ClogPageReader {
 	}
 
 	static String strip(String raw) {
-		if (raw == null) return "";
-		return TAGS.matcher(raw).replaceAll("").trim();
+		return raw == null ? "" : TAGS.matcher(raw).replaceAll("").trim();
 	}
 
 	static int parseInt(String raw) {

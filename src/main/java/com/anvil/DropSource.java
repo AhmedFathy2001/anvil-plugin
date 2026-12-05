@@ -31,8 +31,7 @@ class DropSource {
 
 	/** The server's entry for a pet, or null when it has nothing to say about it. */
 	static DropFacts.Pet petEntry(DropFacts facts, String petName) {
-		if (facts == null || facts.pets == null || petName == null) return null;
-		return facts.pets.get(petName.toLowerCase(Locale.ROOT).trim());
+		return facts == null || facts.pets == null || petName == null ? null : facts.pets.get(petName.toLowerCase(Locale.ROOT).trim());
 	}
 
 	/**

@@ -32,7 +32,6 @@ enum CombatAchievementTier {
 
 	/** Resolves the tier from the word used in the completion message ("easy", "elite", …). */
 	static CombatAchievementTier byName(String name) {
-		if (name == null) return null;
 		for (var t : values()) if (t.name().equalsIgnoreCase(name)) return t;
 		return null;
 	}

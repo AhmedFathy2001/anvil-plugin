@@ -1,7 +1,7 @@
 package com.anvil;
 
 import static java.lang.Math.*;
-import static com.anvil.AnvilPlugin.msg;
+import static com.anvil.AnvilPlugin.*;
 import static com.anvil.StartProofRules.Check.State.*;
 import lombok.*;
 import com.anvil.PluginConfigResponse.StartProof;
@@ -33,8 +33,7 @@ class StartProofRules {
 	 * the diagonal. -1 when there is nothing to measure (no pin, or no position to compare).
 	 */
 	static int distance(StartProof proof, Integer x, Integer y) {
-		if (proof == null || proof.spot == null || x == null || y == null) return -1;
-		return max(abs(x - proof.spot.x), abs(y - proof.spot.y));
+		return proof == null || proof.spot == null || x == null || y == null ? -1 : max(abs(x - proof.spot.x), abs(y - proof.spot.y));
 	}
 
 	/**
@@ -115,7 +114,7 @@ class StartProofRules {
 	 * countdown rather than a threat.
 	 */
 	static String describeWindow(StartProof proof, long nowMs) {
-		if (proof == null || proof.windowEndsAt == null || proof.windowEndsAt.isEmpty()) return null;
+		if (proof == null || empty(proof.windowEndsAt)) return null;
 		var minutes = (Ui.utcMillis(proof.windowEndsAt) - nowMs) / 60_000L; // unreadable: -1, so past
 		return minutes <= 0 ? null : describeMinutes(minutes);
 	}

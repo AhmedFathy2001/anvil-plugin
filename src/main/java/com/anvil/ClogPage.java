@@ -54,7 +54,6 @@ class ClogPage {
 	}
 
 	static long fold(long h, int value) {
-		h ^= value;
-		return h * 0x100000001b3L;
+		return (h ^ value) * 0x100000001b3L;
 	}
 }

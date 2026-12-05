@@ -1,6 +1,6 @@
 package com.anvil;
 
-import static com.anvil.AnvilPlugin.msg;
+import static com.anvil.AnvilPlugin.*;
 import java.util.*;
 
 /**
@@ -31,7 +31,7 @@ class RaidGates {
 	 * means someone was never on screen, so the run can't be vouched for.
 	 */
 	static String wholePartyFromTeam(Collection<String> seen, Set<String> team, int partySize) {
-		if (team == null || team.isEmpty()) return msg("raidNoRoster");
+		if (empty(team)) return msg("raidNoRoster");
 		int named = 0;
 		for (var name : seen) {
 			var n = Rsn.normalize(name);
