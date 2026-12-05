@@ -3310,6 +3310,11 @@ public class AnvilPlugin extends Plugin {
 			var stripped = MARKUP_TAG.matcher(msg).replaceAll("");
 			if (full("pickpocket", stripped) != null) pickpocketTick = tick();
 			noteChestDropLine(stripped);
+			var found = full("loot.found", stripped);
+			if (found != null) {
+				foundItem = found.group("item").toLowerCase(ROOT);
+				foundTick = tick();
+			}
 			// LMS win: the line arrives as the game ends, with BR_INGAME up or just cleared.
 			if (full("lms.victory", stripped.trim()) != null && !lmsPlaced && (lmsInGame || tick() - lmsEndedTick <= 5)) recordLmsPlacement(1);
 			var larran = full("chest.larran", stripped);
@@ -4563,12 +4568,29 @@ public class AnvilPlugin extends Plugin {
 	 * unequip — a move between them — cancels out, so only genuinely acquired items credit a gain
 	 * tile. Ground-pickup / telegrab / trade-close / bank guards still suppress non-gather flows.
 	 */
+	/** The item a "You find …" line named, and its tick (loot.found). */
+	String foundItem;
+	int foundTick;
+
 	void updateHeldItemGains() {
 		var counts = new HashMap<Integer, Integer>();
 		addCounts(counts, INV);
 		addCounts(counts, WORN);
 		var previous = lastHeldItemCounts;
 		lastHeldItemCounts = counts;
+		// "You find some ancestral Fayrg bones.": no loot event fires for a coffin or crate, so the named
+		// item reaching the inventory within two ticks of the line is that source's loot.
+		if (foundItem != null && previous != null && tick() - foundTick <= 2) {
+			var got = new ArrayList<ItemStack>(1);
+			for (var e : counts.entrySet()) {
+				int d = e.getValue() - previous.getOrDefault(e.getKey(), 0);
+				if (d > 0 && foundItem.endsWith(itemManager.getItemComposition(e.getKey()).getName().toLowerCase(ROOT))) got.add(new ItemStack(e.getKey(), d));
+			}
+			if (!got.isEmpty()) {
+				foundItem = null;
+				processLoot("Found", got, "event");
+			}
+		}
 
 		// Baseline snapshot (login/config load), no live gain tiles, a blackout, bank/GE/trade/seed vault
 		// open, a recent ground Take or telegrab, an interface just closed, or emptied from storage:
