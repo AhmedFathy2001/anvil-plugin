@@ -3445,8 +3445,6 @@ public class AnvilPlugin extends Plugin {
 			try {
 				var kcName = kcMatcher.group("name").trim();
 				var kcKey = kcName.toLowerCase();
-				// The last wave has no "Wave:" line after it: Jad's or Zuk's kill count closes it.
-				if (kcKey.contains("fight cave".equals(runName) ? "jad" : "inferno".equals(runName) ? "zuk" : "\0")) runStep(runName, runLvl + 1, null);
 				// Name the activity for personal-best correlation. Free — this line is already
 				// parsed for kill crediting, so PB capture adds no regex to the chat hot path.
 				if (config.syncPersonalBests()) pbs.onActivitySeen(kcName, now());
@@ -5066,10 +5064,10 @@ public class AnvilPlugin extends Plugin {
 	void runEnd() {
 		limFailed.clear();
 		var name = runName;
-		// The waves it cleared, for the site's per-wave counts (lib/gameValues); it counts a run once, by its start.
+		// The Colosseum waves it cleared, for the site's per-wave counts (lib/gameValues); it counts a run once, by its start.
 		int from = runFrom, to = runLvl;
 		long at = runAt;
-		if (to > 0 && name != null && site != null && site.gameValues != null && siteOn()) submit(() -> {
+		if (to > 0 && "fortis colosseum".equals(name) && site != null && site.gameValues != null && siteOn()) submit(() -> {
 			try {
 				api.submitRun(name, from, to, at);
 			} catch (IOException e) {
