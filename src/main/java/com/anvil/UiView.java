@@ -836,7 +836,7 @@ class UiView extends JPanel {
 			public int getIconHeight() { return h; }
 
 			public void paintIcon(Component c, Graphics g, int x, int y) {
-				int frame = image instanceof GifIcon ? ((GifIcon) image).shownFrame() : 0;
+				int frame = image instanceof GifIcon ? ((GifIcon) image).shown : 0;
 				if (masked == null || frame != maskedFrame || c != maskedFor) {
 					if (masked == null) masked = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
 					// Clipping a GIF directly leaves a visibly jagged Swing edge. Paint the current frame into

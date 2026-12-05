@@ -105,14 +105,14 @@ class FeedList extends JPanel {
 	Map<Integer, Icon> icons = new HashMap<>(), spriteIcons = new HashMap<>();
 	Map<String, Icon> skillIcons = new HashMap<>();
 
-	FeedList(JsonObject n, Host host, ItemManager items, SpriteManager sprites, SkillIconManager skills, Consumer<JsonObject> act) {
+	FeedList(JsonObject n, Host ho, ItemManager im, SpriteManager sm, SkillIconManager sk, Consumer<JsonObject> ac) {
 		super(new BorderLayout(0, 4));
 		id = str(n, "id");
-		this.host = host;
-		this.items = items;
-		this.sprites = sprites;
-		this.skills = skills;
-		this.act = act;
+		host = ho;
+		items = im;
+		sprites = sm;
+		skills = sk;
+		act = ac;
 		cap = max(20, intOr(n, "cap", 200));
 		int h = max(120, intOr(n, "h", 420));
 		flush.setRepeats(false);

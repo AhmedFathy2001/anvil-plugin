@@ -33,10 +33,10 @@ class GifIcon implements Icon {
 	long playedMs;
 	int shown;
 
-	GifIcon(BufferedImage[] frames, int[] ends) {
-		this.frames = frames;
-		this.ends = ends;
-		total = ends[ends.length - 1];
+	GifIcon(BufferedImage[] f, int[] e) {
+		frames = f;
+		ends = e;
+		total = e[e.length - 1];
 	}
 
 	/** The copy handed out last: the next one carries on from its frame, so a redraw doesn't restart the GIF. */
@@ -112,10 +112,6 @@ class GifIcon implements Icon {
 	int frameAt(long t) {
 		for (int i = 0; i < ends.length; i++) if (t < ends[i]) return i;
 		return ends.length - 1;
-	}
-
-	int shownFrame() {
-		return shown;
 	}
 
 	/**

@@ -68,9 +68,9 @@ public class MotionIconTest
 		assertEquals(1, g.frameAt(150));
 		assertEquals(2, g.frameAt(250));
 		g.advance(250);
-		assertEquals(2, g.shownFrame());
+		assertEquals(2, g.shown);
 		g.advance(100);
-		assertEquals("looped", 0, g.shownFrame());
+		assertEquals("looped", 0, g.shown);
 	}
 
 	@Test
@@ -80,8 +80,8 @@ public class MotionIconTest
 		GifIcon second = first.copy();
 		assertNotSame(first, second);
 		first.advance(150);
-		assertEquals(1, first.shownFrame());
-		assertEquals("paused/other labels keep their own frame", 0, second.shownFrame());
+		assertEquals(1, first.shown);
+		assertEquals("paused/other labels keep their own frame", 0, second.shown);
 	}
 
 	@Test
