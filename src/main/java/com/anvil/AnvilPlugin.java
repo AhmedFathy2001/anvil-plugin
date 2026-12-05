@@ -5873,6 +5873,7 @@ public class AnvilPlugin extends Plugin {
 			// Rate-limited: background sync, nothing to tell the player, just wait as long as the site asked.
 			// Refused outright (a malformed page, a site that doesn't take these): dropping the batch is the
 			// only way out of an otherwise permanent 30-second retry loop.
+			log.debug("clog pages sending: {}", batch.size());
 			if (pushBatch("Collection log pages", clogBackoff, now, () -> {
 				api.submitClogPages(batch, clogSync.syncedPages());
 				return batch;
@@ -6965,12 +6966,14 @@ public class AnvilPlugin extends Plugin {
 			var t = f.createChild(-1, WidgetType.TEXT);
 			for (var w : new Widget[]{r, t}) w.setOriginalX(last.getOriginalX()).setOriginalY(y + h).setOriginalWidth(last.getOriginalWidth()).setOriginalHeight(h);
 			r.setFilled(bg.isFilled()).setOpacity(bg.getOpacity()).setTextColor(bg.getTextColor()).revalidate();
-			t.setText(HeaderButton.NAME).setName(HeaderButton.NAME).setFontId(last.getFontId()).setTextColor(0xffffff).setTextShadowed(last.getTextShadowed())
+			t.setText(HeaderButton.NAME).setName(HeaderButton.NAME).setFontId(last.getFontId()).setTextColor(last.getTextColor()).setTextShadowed(last.getTextShadowed())
 					.setXTextAlignment(last.getXTextAlignment()).setYTextAlignment(last.getYTextAlignment()).setHasListener(true);
 			t.setAction(0, "Sync to"); // the game adds the name: "Sync to Anvil"
 			t.setOnOpListener((JavaScriptCallback) e -> syncProfileNow());
-			t.setOnMouseOverListener((JavaScriptCallback) e -> t.setTextColor(0xff981f));
-			t.setOnMouseLeaveListener((JavaScriptCallback) e -> t.setTextColor(0xffffff));
+			// Like the game's rows: their orange at rest, white under the mouse.
+			int idle = last.getTextColor();
+			t.setOnMouseOverListener((JavaScriptCallback) e -> t.setTextColor(0xffffff));
+			t.setOnMouseLeaveListener((JavaScriptCallback) e -> t.setTextColor(idle));
 			t.revalidate();
 		}
 		// As tall as its rows: the game's own, plus ours while it shows. The margin under the last row
