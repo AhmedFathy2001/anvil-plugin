@@ -43,7 +43,9 @@ class ClogPageReader {
 		// redraw of every page the player scrolls past.
 		Map<String, Integer> counts = null;
 
-		var lines = header.getStaticChildren();
+		// The title, "Obtained" and counter lines are created by the game's script: DYNAMIC children (as
+		// RuneLite's own chat commands read them). Static ones are empty, which left every page unread.
+		var lines = header.getDynamicChildren();
 		if (lines == null) return null;
 		for (var line : lines) {
 			if (line == null) continue;

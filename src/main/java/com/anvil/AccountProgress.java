@@ -115,6 +115,18 @@ class AccountProgress {
 		return out;
 	}
 
+	/** A var the site asks to be read with the sample (site lib/gameValues): boss stats the game keeps. */
+	static class Value {
+		String key;
+		GameValueCounters.Source source;
+	}
+
+	/** Each asked-for var under its key, never over one the sample set. Client thread. */
+	static void values(Client client, List<Value> asked, Map<String, Integer> out) {
+		if (asked != null) for (var v : asked) if (v != null && v.key != null && v.source != null && v.source.valid())
+			out.putIfAbsent(v.key, v.source.isVarp() ? client.getVarpValue(v.source.id) : client.getVarbitValue(v.source.id));
+	}
+
 	/** The map key the game mode rides under; pulled out into its own field when pushed. */
 	static final String ACCOUNT_TYPE_KEY = "accountType";
 

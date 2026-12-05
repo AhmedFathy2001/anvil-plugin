@@ -192,6 +192,8 @@ class PluginConfigResponse {
 	 * sites that predate it — then nothing is read.
 	 */
 	List<GameValueCounters.Entry> gameCounters;
+	/** Vars read with the account-progress sample (site lib/gameValues). Null on older sites: none. */
+	List<AccountProgress.Value> gameValues;
 
 	// STARTING SHOT — the anti-stack proof (site: lib/startProof). Non-null only on an event that
 	// requires one; null everywhere else, so the button simply never appears there.
