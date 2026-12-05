@@ -383,10 +383,8 @@ class TileTracker {
 	/** The site's answer (lib/tileTracker): the viewer's team first, then the rest by progress. */
 	static class Progress {
 		/** lib/eventTime's phase: "upcoming", "active", "ended" or "force-ended". */
-		String phase, startsAt;
-		int tileId;
-		String label;
-		int points, goal;
+		String phase, startsAt, label;
+		int goal;
 		List<Team> teams;
 		/** Fetch result for "the site says this tile is not on your boards". */
 		static final Progress GONE = new Progress(),

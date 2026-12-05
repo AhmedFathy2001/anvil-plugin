@@ -129,10 +129,7 @@ class PushSocket extends WebSocketListener {
 		synchronized (this) {
 			i = ++askId;
 		}
-		q.addProperty("t", "q");
-		q.addProperty("i", i);
-		q.addProperty("m", r.method());
-		q.addProperty("p", r.url().encodedPath() + (r.url().encodedQuery() == null ? "" : "?" + r.url().encodedQuery()));
+		RuleEngine.put(q, "t", "q", "i", i, "m", r.method(), "p", r.url().encodedPath() + (r.url().encodedQuery() == null ? "" : "?" + r.url().encodedQuery()));
 		q.add("h", h);
 		if (auth != null) q.addProperty("a", 1);
 		var f = new CompletableFuture<JsonObject>();

@@ -99,7 +99,7 @@ class ObsClips extends WebSocketListener {
 		if (again && up && ws != null) find(ws);
 		if (cycling && up && ws != null) ask(ws, "GetReplayBufferStatus", "c");
 		if (off && up && ws != null) {
-			if (srStarted && src != null) ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_stop", "requestData", obj("source", src, "filter", F));
+			if (srStarted && src != null) sr("stop");
 			srStarted = false;
 			folder(ws);
 			shown(ws);
@@ -118,7 +118,16 @@ class ObsClips extends WebSocketListener {
 	 * week-old clean-up never touches the player's own recordings that land there while RuneLite runs.
 	 */
 	String obsDir() {
-		return dir + (dir.contains("\\") ? "\\" : "/") + "obs";
+		return sub("obs");
+	}
+
+	String sub(String x) {
+		return dir + (dir.contains("\\") ? "\\" : "/") + x;
+	}
+
+	/** Source Record's replay buffer for our input: "stop" or "save". */
+	void sr(String req) {
+		ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_" + req, "requestData", obj("source", src, "filter", F));
 	}
 
 	static String norm(String p) {
@@ -156,7 +165,7 @@ class ObsClips extends WebSocketListener {
 		if (ws == null || !up) return;
 		giveBack();
 		if (started) ask(ws, "StopReplayBuffer", "a");
-		if (srStarted && src != null) ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_stop", "requestData", obj("source", src, "filter", F));
+		if (srStarted && src != null) sr("stop");
 	}
 
 	/** The player's own folder back in OBS (from the buffer's next start). */
@@ -208,7 +217,7 @@ class ObsClips extends WebSocketListener {
 		batchAt = now;
 		path = null;
 		vend = perWin && src != null && !noSR;
-		if (vend) ask(ws, "CallVendorRequest", "a", "vendorName", "source-record", "requestType", "replay_buffer_save", "requestData", obj("source", src, "filter", F));
+		if (vend) sr("save");
 		else main(ws);
 	}
 
@@ -224,7 +233,7 @@ class ObsClips extends WebSocketListener {
 		var who = name == null ? null : name.replace('\u00a0', ' ');
 		if (dir != null && who != null && mk != null) {
 			mk.accept(who);
-			set.addProperty("path", dir + (dir.contains("\\") ? "\\" : "/") + who);
+			set.addProperty("path", sub(who));
 		}
 		ask(w, "CreateSourceFilter", "a", "sourceName", s, "filterName", F, "filterKind", "source_record_filter", "filterSettings", set);
 		ask(w, "SetSourceFilterSettings", "a", "sourceName", s, "filterName", F, "filterSettings", set);

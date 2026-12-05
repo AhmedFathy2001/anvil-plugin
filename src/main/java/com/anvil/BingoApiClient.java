@@ -365,8 +365,7 @@ public class BingoApiClient {
 
 	/** Poll the device sign-in. Null on transport failure (caller treats as a pending tick). */
 	public DeviceAuthPoll authPoll(String deviceCode) {
-		if (empty(deviceCode)) return null;
-		return getOrNull(plainRequest(authUrl(API + "auth/poll")).post(create(MediaType.parse("application/json"),
+		return empty(deviceCode) ? null : getOrNull(plainRequest(authUrl(API + "auth/poll")).post(create(MediaType.parse("application/json"),
 			gson.toJson(singletonMap("device_code", deviceCode)))), DeviceAuthPoll.class);
 	}
 
@@ -638,11 +637,6 @@ public class BingoApiClient {
 		return versionCaps.contains(capability);
 	}
 
-	/** The part of /api/version the plugin reads. */
-	static class VersionInfo {
-		List<String> capabilities;
-	}
-
 	/** GET /api/plugin/config — event, team, player and everything the client tracks. */
 	PluginConfigResponse fetchConfig() throws IOException {
 		try {
@@ -656,7 +650,7 @@ public class BingoApiClient {
 			// The no-clan fallback: /api/version's capabilities, read at most every 10 minutes (VERSION_CAPS_TTL_MS).
 			if (lastConfigNoClan && now - versionCapsAt >= 10 * 60_000L) {
 				versionCapsAt = now;
-				var info = getOrNull(plainRequest(site + "/api/version").get(), VersionInfo.class);
+				var info = getOrNull(plainRequest(site + "/api/version").get(), PluginConfigResponse.ServerInfo.class); // /api/version: same capabilities shape
 				if (info != null) versionCaps = info.capabilities == null ? emptySet() : new HashSet<>(info.capabilities);
 			}
 			throw e;
@@ -1084,12 +1078,11 @@ public class BingoApiClient {
 	 * Returns {knownMember}. Never throws — failures become a null return + log.
 	 */
 	HelloResponse hello(String rsn) {
-		if (getApiUrl().isEmpty()) return null;
 		// The token rides along when we have one. This call has never REQUIRED it — anyone running the
 		// plugin may say hello — but on the canonical address, which names no clan, the token is the
 		// only thing left that can say which clan is being greeted. A site addressed by /c/<slug> or
 		// by an old per-clan hostname ignores it and answers exactly as before.
-		return getOrNull(publicRequest(clanUrl(API + "hello")).post(json(obj("rsn", rsn))), HelloResponse.class);
+		return getApiUrl().isEmpty() ? null : getOrNull(publicRequest(clanUrl(API + "hello")).post(json(obj("rsn", rsn))), HelloResponse.class);
 	}
 
 	static class HelloResponse {
@@ -1330,10 +1323,7 @@ public class BingoApiClient {
 	void submitStartProof(int eventId, String imageUrl, String keyword, String capturedAt,
 		Integer x, Integer y, String loginAt) throws IOException {
 		var payload = put(obj("imageUrl", imageUrl), "keyword", keyword, "capturedAt", capturedAt);
-		if (x != null && y != null) {
-			payload.addProperty("x", x);
-			payload.addProperty("y", y);
-		}
+		if (x != null && y != null) put(payload, "x", x, "y", y);
 		postJson("/api/events/" + eventId + "/start-proof", put(payload, "loginAt", loginAt), "Starting shot failed", true);
 	}
 
@@ -1520,10 +1510,7 @@ public class BingoApiClient {
 	 */
 	void submitClogUnlock(String itemName, String kcName, Integer kc) throws IOException {
 		var unlock = obj("name", itemName);
-		if (kcName != null && kc != null) {
-			unlock.addProperty("kcName", kcName);
-			unlock.addProperty("kc", kc);
-		}
+		if (kcName != null && kc != null) put(unlock, "kcName", kcName, "kc", kc);
 		postJson(API + "clog", obj("unlocks", one(unlock)), "Collection log unlock push failed", false);
 	}
 
