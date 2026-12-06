@@ -235,10 +235,11 @@ public class PushSocketTest
 		final List<JsonObject> sent = new CopyOnWriteArrayList<>();
 		PushSocket owner;
 		java.util.function.Function<JsonObject, String> reply;
+		String host = "anvilosrs.com";
 
 		@Override public Request request()
 		{
-			return new Request.Builder().url("https://anvilosrs.com/api/plugin/push/ws").header("Authorization", "Bearer tok").build();
+			return new Request.Builder().url("https://" + host + "/api/plugin/push/ws").header("Authorization", "Bearer tok").build();
 		}
 		@Override public long queueSize() { return 0; }
 		@Override public boolean send(String text)
@@ -304,6 +305,20 @@ public class PushSocketTest
 		Request file = get.newBuilder().post(RequestBody.create(MediaType.parse("image/png"), new byte[] {1})).build();
 		assertNull("a file", p.ask(file, 1_000));
 		assertEquals("only the two the server answered s:0 were sent", 1, ws.sent.size());
+	}
+
+	@Test
+	public void aSocketOnTheSitesPushSubdomainCarriesTheSitesRequestsOnly() throws Exception
+	{
+		TunnelSocket ws = new TunnelSocket();
+		ws.host = "push.anvilosrs.com";
+		ws.reply = q -> "{\"t\":\"r\",\"i\":" + q.get("i").getAsInt() + ",\"s\":200,\"h\":{},\"b\":\"{}\"}";
+		PushSocket p = tunnelled(ws, "5:1:r:t!Zezima");
+		Request get = new Request.Builder().url("https://anvilosrs.com/api/plugin/config").header("Authorization", "Bearer tok").build();
+		assertNotNull("the site behind its push host", p.ask(get, 2_000));
+		assertNull("a look-alike", p.ask(get.newBuilder().url("https://evilanvilosrs.com/api/plugin/config").build(), 1_000));
+		assertNull("another subdomain", p.ask(get.newBuilder().url("https://beta.anvilosrs.com/api/plugin/config").build(), 1_000));
+		assertEquals(1, ws.sent.size());
 	}
 
 	@Test

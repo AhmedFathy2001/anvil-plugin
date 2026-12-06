@@ -13,6 +13,8 @@ class PluginConfigResponse {
 
 	static class ServerInfo {
 		List<String> capabilities;
+		/** The push socket's host when not the site's own (BingoApiClient#pushHost). */
+		String push;
 	}
 
 	boolean serverSupports(String capability) { return server != null && server.capabilities != null && server.capabilities.contains(capability); }
