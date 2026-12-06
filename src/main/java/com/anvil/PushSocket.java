@@ -108,7 +108,9 @@ class PushSocket extends WebSocketListener {
 	Response ask(Request r, long timeoutMs) throws IOException {
 		var s = socket;
 		var sc = scope;
-		if (!live || s == null || sc == null || !sc.contains(":t") || !r.url().host().equals(s.request().url().host())) return null;
+		// The socket may sit on a subdomain of the site (config server.push); a request for any other host never rides it.
+		var sh = s == null ? "" : s.request().url().host();
+		if (!live || sc == null || !sc.contains(":t") || !sh.equals(r.url().host()) && !sh.endsWith("." + r.url().host())) return null;
 		var auth = r.header("Authorization");
 		if (auth != null && !auth.equals(s.request().header("Authorization"))) return null;
 		var q = new JsonObject();
