@@ -67,6 +67,8 @@ public class BingoApiClient {
 	// a Deadman or Leagues drop from a main-game one wherever it lands, and copied into each
 	// notification so one resent later still says where it really happened. Null off a world.
 	volatile String worldTypes, worldActivity;
+	/** The site's push socket host (config server.push), when not its own: honoured only as a subdomain of it. */
+	volatile String pushHost;
 	// The logged-in character was marked "Not my account" on this install (AccountOptOut). While set,
 	// NOTHING carrying the Account Token leaves the client — isConfigured() says no, so every gated
 	// path stays quiet, and an interceptor refuses anything that slips past a gate. The one exception
@@ -326,6 +328,8 @@ public class BingoApiClient {
 		if (!isConfigured() || ask == null) return null;
 		var path = ask.encodedPath() + (ask.encodedQuery() == null ? "" : "?" + ask.encodedQuery());
 		var url = ask.newBuilder().encodedPath("/api/plugin/push/ws").query(null).build();
+		var h = pushHost;
+		if (h != null && h.endsWith("." + url.host())) url = url.newBuilder().host(h).build();
 		return pushClient.newWebSocket(authedRequest(url.toString()).header("X-Anvil-Ticket-Path", path).build(), listener);
 	}
 

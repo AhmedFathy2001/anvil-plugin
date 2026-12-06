@@ -7326,6 +7326,7 @@ public class AnvilPlugin extends Plugin {
 		// re-tickets, since the ticket names both (docs/PLUGIN_WIRE.md chat-relay).
 		int world = relayOn() && loggedIn()
 				&& (cfg != null ? cfg.serverSupports("chat-relay") : api.siteAdvertises("chat-relay")) ? client.getWorld() : 0;
+		api.pushHost = cfg != null && cfg.server != null ? cfg.server.push : null;
 		if (p != null) p.scope(siteOn()
 				? eventId + ":" + (cfg != null && cfg.team != null ? cfg.team.id : 0) + (feed ? ":f" : "") + ":r"
 				// The character: the push server renews the ticket with the headers the socket opened with, so

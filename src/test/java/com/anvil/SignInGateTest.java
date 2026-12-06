@@ -74,4 +74,18 @@ public class SignInGateTest
 		assertTrue(BingoApiClient.CANONICAL_SITE.startsWith("https://"));
 		assertFalse(BingoApiClient.CANONICAL_SITE.endsWith("/"));
 	}
+
+	@Test
+	public void thePushSocketDialsTheSitesPushSubdomainAndNothingElse()
+	{
+		// No DNS: the socket fails at once and nothing leaves the test; only the address it chose matters.
+		BingoApiClient c = new BingoApiClient(new Gson(), new OkHttpClient.Builder().dns(h -> { throw new java.net.UnknownHostException(h); }).build());
+		c.configure("tok");
+		okhttp3.WebSocketListener quiet = new okhttp3.WebSocketListener() { };
+		assertEquals("anvilosrs.com", c.openPushDirect(false, 0, "", quiet).request().url().host());
+		c.pushHost = "push.anvilosrs.com";
+		assertEquals("push.anvilosrs.com", c.openPushDirect(false, 0, "", quiet).request().url().host());
+		c.pushHost = "evil.example";
+		assertEquals("not a subdomain: the site's own", "anvilosrs.com", c.openPushDirect(false, 0, "", quiet).request().url().host());
+	}
 }
