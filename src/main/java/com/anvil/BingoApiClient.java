@@ -69,6 +69,8 @@ public class BingoApiClient {
 	volatile String worldTypes, worldActivity;
 	/** The site's push socket host (config server.push), when not its own: honoured only as a subdomain of it. */
 	volatile String pushHost;
+	/** The push host would not connect (an ISP blocking it): the socket uses the site's own address until {@link #pushReachable}. */
+	volatile boolean pushViaSite;
 	// The logged-in character was marked "Not my account" on this install (AccountOptOut). While set,
 	// NOTHING carrying the Account Token leaves the client — isConfigured() says no, so every gated
 	// path stays quiet, and an interceptor refuses anything that slips past a gate. The one exception
@@ -329,8 +331,19 @@ public class BingoApiClient {
 		var path = ask.encodedPath() + (ask.encodedQuery() == null ? "" : "?" + ask.encodedQuery());
 		var url = ask.newBuilder().encodedPath("/api/plugin/push/ws").query(null).build();
 		var h = pushHost;
-		if (h != null && h.endsWith("." + url.host())) url = url.newBuilder().host(h).build();
+		if (!pushViaSite && h != null && h.endsWith("." + url.host())) url = url.newBuilder().host(h).build();
 		return pushClient.newWebSocket(authedRequest(url.toString()).header("X-Anvil-Ticket-Path", path).build(), listener);
+	}
+
+	/** The push host answers plain HTTP again (its /api/version), so the socket can move back to it. */
+	boolean pushReachable() {
+		var h = pushHost;
+		if (h == null) return false;
+		try (var r = readClient.newCall(plainRequest("https://" + h + "/api/version").build()).execute()) {
+			return r.isSuccessful();
+		} catch (IOException | RuntimeException e) {
+			return false;
+		}
 	}
 
 	/** Poll the device sign-in. Null on transport failure (caller treats as a pending tick). */

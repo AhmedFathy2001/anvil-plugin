@@ -196,6 +196,8 @@ class PushSocket extends WebSocketListener {
 			synchronized (this) {
 				failures = 0;
 				helloAt = System.currentTimeMillis();
+				if (!api.pushViaSite) pushFails = 0;
+				else probeIn(10 * 60_000);
 			}
 			live = true;
 			relayOk = m.has("relay");
@@ -211,6 +213,13 @@ class PushSocket extends WebSocketListener {
 	public void onFailure(WebSocket ws, Throwable t, Response response) {
 		// Why it failed, in the client log, at most every five minutes: "stuck reconnecting" needs a cause.
 		var now = AnvilPlugin.now();
+		synchronized (this) {
+			if (ws == socket && response == null && !api.pushViaSite && api.pushHost != null && ++pushFails >= 3) {
+				// Three times unable to reach the push host at all: through the site's own address until it answers again.
+				api.pushViaSite = true;
+				log.warn("Push host unreachable, using the site's address");
+			}
+		}
 		if (ws == socket && now - warnedAt > 5 * 60_000) {
 			warnedAt = now;
 			log.warn("Push socket failed: {}", response != null ? "HTTP " + response.code() : "" + t);
@@ -220,6 +229,37 @@ class PushSocket extends WebSocketListener {
 
 	volatile long warnedAt;
 	long helloAt;
+	int pushFails;
+	ScheduledFuture<?> probe;
+
+	/** Call with the monitor held. While on the site's address, look for the push host every so often. */
+	void probeIn(long ms) {
+		if (probe != null) return;
+		try {
+			probe = executor.schedule(this::probe, ms, TimeUnit.MILLISECONDS);
+		} catch (RejectedExecutionException e) {
+			// shutting down
+		}
+	}
+
+	void probe() {
+		synchronized (this) {
+			probe = null;
+			if (!api.pushViaSite || scope == null) return;
+		}
+		var back = api.pushReachable();
+		synchronized (this) {
+			if (!back) {
+				probeIn(10 * 60_000);
+				return;
+			}
+			// Back on the push host: a fresh socket there; the site's own address waits for the next block.
+			api.pushViaSite = false;
+			pushFails = failures = 0;
+			close();
+			retryIn(0);
+		}
+	}
 
 	/** Call with the monitor held. */
 	long backoff() { return RetryPolicy.backoffMs(++failures, FIRST_RETRY_MS, MAX_RETRY_MS, Math.random()); }
