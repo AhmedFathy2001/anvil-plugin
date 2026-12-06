@@ -32,6 +32,13 @@ public class PushSocketTest
 		volatile int asked;
 		volatile boolean lastFeed;
 		volatile int lastRelay;
+		volatile boolean reachable;
+
+		@Override
+		boolean pushReachable()
+		{
+			return reachable;
+		}
 
 		FakeApi()
 		{
@@ -353,5 +360,33 @@ public class PushSocketTest
 			p.lost();
 		}).start();
 		assertNull("a read is asked again over HTTP", p.ask(get, 5_000));
+	}
+
+	@Test
+	public void anUnreachablePushHostMovesToTheSiteAndBackWhenItAnswers() throws Exception
+	{
+		api.pushHost = "push.anvilosrs.com";
+		push.scope("5:2");
+		settle();
+		for (int i = 0; i < 3; i++)
+		{
+			assertFalse(api.pushViaSite);
+			push.onFailure(api.opened.get(api.opened.size() - 1), new java.io.IOException("blocked"), null);
+			push.connect();
+		}
+		assertTrue("three failures to connect at all", api.pushViaSite);
+
+		push.onMessage(api.opened.get(api.opened.size() - 1), "{\"t\":\"hello\"}");
+		assertTrue(push.live());
+		push.probe();
+		assertTrue("push host still down: stays on the site", api.pushViaSite);
+		assertTrue(push.live());
+
+		api.reachable = true;
+		int before = api.opened.size();
+		push.probe();
+		settle();
+		assertFalse("push host answers: back on it", api.pushViaSite);
+		assertEquals(before + 1, api.opened.size());
 	}
 }
