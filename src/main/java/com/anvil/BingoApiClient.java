@@ -758,7 +758,7 @@ public class BingoApiClient {
 	<T> T etagGet(String url, Class<T> type, Map<String, Object[]> cache, String label, String persistAs) throws IOException {
 		var rb = authedRequest(url).get();
 		var hit = cache.get(url);
-		if (hit != null) rb.header("If-None-Match", (String) hit[0]);
+		if (hit != null) rb.header("If-None-Match", (String) hit[0]).header("X-Anvil-Inm", (String) hit[0]);
 		return execute(readClient, rb, (response, text) -> {
 			var code = response.code();
 			if (code == 304 && hit != null) return type.cast(hit[1]); // unchanged since the last poll — reuse it, no body transferred

@@ -69,6 +69,7 @@ public class ApiClientHttpTest
 		code = 304;
 		assertSame(first, c.fetchConfig());
 		assertEquals("\"v1\"", seen.get(1).header("If-None-Match"));
+		assertEquals("\"v1\"", seen.get(1).header("X-Anvil-Inm"));
 	}
 
 	@Test
