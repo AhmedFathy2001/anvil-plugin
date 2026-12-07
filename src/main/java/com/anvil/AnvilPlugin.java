@@ -1342,7 +1342,7 @@ public class AnvilPlugin extends Plugin {
 			// character; with the launcher hint the config is this character's already. Paint both now
 			// rather than on the panel's next 15s poll.
 			submit(() -> {
-				safely("refreshConfig", this::refreshConfig);
+				refreshSafe();
 				safely("probeAdmin", this::probeAdmin);
 				repaint();
 			});
@@ -1362,7 +1362,7 @@ public class AnvilPlugin extends Plugin {
 			// With the live push up, the site says when something moved; these are only its backstop.
 			// Logged out (login refreshes at once) or the site not answering: every 2 minutes, not every tick.
 			if (now() - fetchedAt >= (pushLive() ? PUSH_FALLBACK_MS : siteUnreachable || !loggedIn() ? 120_000L : 0)) {
-				safely("refreshConfig", this::refreshConfig);
+				refreshSafe();
 				safely("tileTracker", tileTracker::poll);
 			}
 			safely("retryPendingSubmissions", this::retryProofs);
@@ -2368,8 +2368,7 @@ public class AnvilPlugin extends Plugin {
 		// (CoX/ToB/ToA runs are instanced; each attempt is a fresh entry). While inside,
 		// collect the distinct players seen — that's the party size for tiles that pin one.
 		// Seeded once on entry from who is already loaded; onPlayerSpawned adds the rest.
-		var topView = client.getTopLevelWorldView();
-		var inInstance = topView != null && topView.isInstance();
+		var inInstance = inInst();
 		if (!inInstance) raidOpen = false;
 		int toaLevel = varbit(TOA_CLIENT_RAID_LEVEL);
 		toaInvoTick(toaLevel, inInstance);
@@ -2703,7 +2702,7 @@ public class AnvilPlugin extends Plugin {
 		// Refresh config for the character we just logged into so tracking reflects THIS
 		// account's enrollment right away — when one person plays several accounts, only
 		// the enrolled one should track drops (don't wait for the 30s refresh cycle).
-		safely("refreshConfig", this::refreshConfig);
+		refreshSafe();
 		// Pinned tiles fetched before the name was known came back with no team marked as yours, so
 		// they showed a bare title until the 30s poll. Re-read them now that the site knows who's asking.
 		safely("tileTracker", tileTracker::poll);
@@ -3394,8 +3393,7 @@ public class AnvilPlugin extends Plugin {
 				kcs.put(kcKey, kc);
 				tripEnd(false);
 				kcLine(kcName, kc);
-				var view = client.getTopLevelWorldView();
-				raidOpen = isRaidLine(kcName) && view != null && view.isInstance();
+				raidOpen = isRaidLine(kcName) && inInst();
 				npcKill(kcName, firstSeen);
 				// Real-time boss-KC tiles: push the absolute count so the tile updates now instead
 				// of waiting ~1h for the hiscores cron (debounced).
@@ -3825,7 +3823,12 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** A config fetch on the executor. */
-	void refreshSoon() { submit(() -> safely("refreshConfig", this::refreshConfig)); }
+	void refreshSoon() { submit(this::refreshSafe); }
+	void refreshSafe() { safely("refreshConfig", this::refreshConfig); }
+	boolean inInst() {
+		var v = client.getTopLevelWorldView();
+		return v != null && v.isInstance();
+	}
 
 
 	/** Credit through the ordinary drop path, marked so the site flags it. False when no tile tracks it. */
@@ -3847,11 +3850,10 @@ public class AnvilPlugin extends Plugin {
 		emit(o, o.coop ? coopPrint() : null);
 		if (o.streak != null) onClient(() -> {
 			var me = player();
-			var top = client.getTopLevelWorldView();
 			streakSrc = o.streak;
 			streakLabel = o.streakLabel;
 			streakAt = me == null ? null : me.getWorldLocation();
-			streakInst = top != null && top.isInstance();
+			streakInst = inInst();
 		});
 	}
 
@@ -4400,9 +4402,8 @@ public class AnvilPlugin extends Plugin {
 		// In the content's fight area (the site's `fight` regions, any instance for a raid): the warning goes.
 		// Leaving it again (a raid left, a teleport out) ends the trip: the next bank close asks again.
 		var w = tripFight;
-		var v = client.getTopLevelWorldView();
 		if (varbit(RAIDS_CLIENT_INDUNGEON) == 0) coxBegun = false;
-		if (w != null && !coxLobby() && (w.has("instance") && v != null && v.isInstance() || w.has("fight") && w.getAsJsonArray("fight").contains(new JsonPrimitive(region)))) {
+		if (w != null && !coxLobby() && (w.has("instance") && inInst() || w.has("fight") && w.getAsJsonArray("fight").contains(new JsonPrimitive(region)))) {
 			tripOverlay.warn = null;
 			tripInFight = true;
 		} else if (tripInFight) {
@@ -5572,7 +5573,7 @@ public class AnvilPlugin extends Plugin {
 			return;
 		}
 		submit(() -> {
-			safely("refreshConfig", this::refreshConfig);
+			refreshSafe();
 			repaint();
 		});
 	}
@@ -8160,8 +8161,7 @@ public class AnvilPlugin extends Plugin {
 	 * from its entry line: "tob-entry". Client thread.
 	 */
 	String raidHere() {
-		var top = client.getTopLevelWorldView();
-		if (top == null || !top.isInstance()) return null;
+		if (!inInst()) return null;
 		// In a ToA party (a level 0 run reads no raid level at all): the level only says which mode.
 		int toa = toaInRaid ? varbit(TOA_CLIENT_RAID_LEVEL) : 0;
 		if (varbit(TOA_CLIENT_PARTYSTATUS) > 0 || toa > 0) return toa < 150 /* TOA_ENTRY_BELOW */ ? "toa-entry" : "toa";
