@@ -47,8 +47,6 @@ import java.util.function.*;
 @Slf4j
 @Singleton
 public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
-	/** Client property on the start-proof checks panel: what it shows now (drawChecks). */
-	static final String CHECKS_SHOWN = "anvil.startProofShown";
 
 
 	// Anvil theme for the interactive widgets: flat dark surfaces with the gold/orange accent the
@@ -114,7 +112,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	// everyone reading it is the owner: "Tracking X · Not you? ×", "Not tracking X here · Track again",
 	// or "X is someone else's · It's mine?". The way out for a sibling or a visitor; × hides the
 	// tracking line for that character for good.
-	JLabel clearBtn = new JLabel(new GlyphIcon(CLOSE, 10, MUTED)), signInNote = small("", MUTED), pasteTokenLink = new ClipLabel("Paste a token instead"),
+	JLabel clearBtn = new JLabel(new GlyphIcon(CLOSE, 10, MUTED)), signInNote = small("", MUTED), pasteTokenLink = new ClipLabel(msg("pasteLink")),
 		menuLink = new JLabel(new GlyphIcon(ELLIPSIS, 14)), acctLabel = small("", MUTED), acctName, acctLink = small("", GOLD),
 		acctStatus = small("", MUTED), seasonLabel = small(msg("seasonOn"), MUTED), seasonLink = new JLabel("Turn off");
 	/** Newest first, at most five, this session only. */
@@ -272,7 +270,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			if (t == SETTINGS) {
 				// An icon, not a fourth word: three named tabs and a narrow gear keep the strip calm.
 				label = new JLabel(new GlyphIcon(GEAR, 13), JLabel.CENTER);
-				label.setToolTipText("Syncing and settings");
+				label.setToolTipText(msg("gearTip"));
 				label.setPreferredSize(new Dimension(34, label.getPreferredSize().height));
 				gc.weightx = 0;
 			} else {
@@ -693,7 +691,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			: "Missions: " + missions + (missions == 1 ? " clip" : " clips"), MUTED), gap(4), fullWidth(flatButton(missions == 0 ? "Add mission clip" : "Add mission clips",
 			msg("addMissionClipTip"), WHITE, () -> data.importSounds(MISSION))));
 		addCard(clipCard);
-		addAll(settingsBox, bold("On the Anvil website"), gap(6));
+		addAll(settingsBox, bold(msg("onSite")), gap(6));
 		// Each page of the site as a raised row: its name, ↗, and what's there under it.
 		for (var path : List.of("/settings/announcements", "/settings", "/guide", "/whats-new")) {
 			var sub = msg("siteSub" + path);
@@ -854,7 +852,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var row = shownRow;
 		var tracking = row != null && row.state == AccountRow.State.TRACKING;
 		// "View my profile": your own card.
-		if (tracking) item(menu, "View my profile on Anvil", msg("viewProfileTip", row.rsn), () -> {
+		if (tracking) item(menu, msg("viewProfile"), msg("viewProfileTip", row.rsn), () -> {
 			if (tabsOn) invokeLater(() -> selectTab(YOU));
 			else ProfileLookup.open(row.rsn);
 		});
@@ -1249,7 +1247,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 				if (!empty(c.slug)) out.add(new ClanChoice(c.slug, empty(c.name) ? c.slug : c.name, detailOf(c)));
 			}
 			// The Auto row, first, names what it covers: clans, spaces, or both.
-			out.add(0, new ClanChoice("", anySpace && anyClan ? "All clans & spaces" : anySpace ? "All spaces" : "All clans", "Everything you're playing"));
+			out.add(0, new ClanChoice("", anySpace && anyClan ? "All clans & spaces" : anySpace ? "All spaces" : "All clans", msg("allPlaying")));
 			return out;
 		}
 
@@ -1416,7 +1414,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	JPanel proofCard(StartProof proof) {
 		var card = block();
 		card.setBorder(createCompoundBorder(createLineBorder(GOLD), createEmptyBorder(6, 8, 8, 8)));
-		card.add(small("Starting shot needed", GOLD));
+		card.add(small(msg("shotNeeded"), GOLD));
 
 		if (!empty(proof.location)) {
 			var where = small("Go to " + proof.location, WHITE);
@@ -1485,8 +1483,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var said = new StringBuilder();
 		for (var c : list) said.append(c.state).append('|').append(c.text).append('\n');
 		var key = said.toString();
-		if (key.equals(into.getClientProperty(CHECKS_SHOWN))) return;
-		into.putClientProperty(CHECKS_SHOWN, key);
+		// A client property on the checks panel: what it shows now.
+		if (key.equals(into.getClientProperty("anvil.startProofShown"))) return;
+		into.putClientProperty("anvil.startProofShown", key);
 		into.removeAll();
 		for (var c : list) {
 			var ok = c.state == StartProofRules.Check.State.OK;

@@ -188,7 +188,7 @@ class ChatFlair {
 	static final int MAX_NAME = 24;
 
 	/** A sender column's text ("[02:25] <img=1>Name:" with any colouring): the name inside, or null. */
-	static final Pattern SENDER_COLUMN = compile("^(?:\\[[^\\]]*\\]\\s*)*(?:(?:From|To)\\s+)?(.+?):$");
+	static final Pattern NAME_COLUMN = compile("^(?:\\[[^\\]]*\\]\\s*)*(?:(?:From|To)\\s+)?(.+?):$");
 
 	/**
 	 * What to say on hover over a chat line's SENDER: "Anvil Patron" / "Anvil Champion" / "Anvil
@@ -197,7 +197,7 @@ class ChatFlair {
 	 */
 	String tierOfSender(String widgetText) {
 		if (widgetText == null || isEmpty()) return null;
-		var m = SENDER_COLUMN.matcher(TAGS.matcher(widgetText).replaceAll("").trim());
+		var m = NAME_COLUMN.matcher(TAGS.matcher(widgetText).replaceAll("").trim());
 		if (!m.matches()) return null;
 		var e = entry(m.group(1));
 		return e == null ? null : tierLabel(e);
@@ -340,7 +340,7 @@ class ChatFlair {
 	 * on a private message, then the name and a colon. Group 2 is From/To, group 3 the name, group 4
 	 * whatever follows the colon (empty in the chatbox's sender column; the message on a split-PM line).
 	 */
-	static final Pattern SENDER_SHOWN = compile("^\\s*((?:\\[[^\\]]*\\]\\s*)*)(?:(From|To)\\s+)?([^:\\[\\]]{1,24}):(.*)$", DOTALL);
+	static final Pattern LINE = compile("^\\s*((?:\\[[^\\]]*\\]\\s*)*)(?:(From|To)\\s+)?([^:\\[\\]]{1,24}):(.*)$", DOTALL);
 	/** Chat kinds a screenshot can leave out (PluginConfigResponse.Me.Hide), as bits; 0 = keep. */
 	static final int PM = 1, PUBLIC = 2, CLAN_OTHERS = 4, CLAN_SELF = 8, CHANNEL = 16, GROUP = 32;
 	static final String[] HIDE_KEYS = {"pm", "public", "clanOthers", "clanSelf", "channel", "group"};
@@ -363,7 +363,7 @@ class ChatFlair {
 	 */
 	static int chatKind(String raw, String clan, String group, String channel, String me) {
 		if (raw == null || raw.indexOf(':') < 0) return 0;
-		var m = SENDER_SHOWN.matcher(shown(raw).text);
+		var m = LINE.matcher(shown(raw).text);
 		if (!m.matches() || !m.group(4).trim().isEmpty()) return 0;
 		if (m.group(2) != null) return PM;
 		var b = BRACKET.matcher(m.group(1));
@@ -398,7 +398,7 @@ class ChatFlair {
 	String paintSender(String raw, String star, boolean opaque, boolean pmLine, double shift) {
 		if (empty(raw) || isEmpty() || raw.indexOf(':') < 0) return null;
 		var s = shown(raw);
-		var m = SENDER_SHOWN.matcher(s.text);
+		var m = LINE.matcher(s.text);
 		// A sender column ends at the colon; a split-PM line is "From/To Name: …". A typed "[Clan] Bob: hi"
 		// in a message widget is neither.
 		if (!m.matches() || (pmLine ? m.group(2) == null : !m.group(4).trim().isEmpty())) return null;
@@ -411,7 +411,7 @@ class ChatFlair {
 	/** Whether a validated sender column belongs to a Patron with a movable gradient. */
 	boolean movingSender(String raw) {
 		if (empty(raw)) return false;
-		var m = SENDER_SHOWN.matcher(shown(raw).text);
+		var m = LINE.matcher(shown(raw).text);
 		if (!m.matches()) return false;
 		var name = m.group(3).trim();
 		return name.length() <= MAX_NAME && movingName(name);
