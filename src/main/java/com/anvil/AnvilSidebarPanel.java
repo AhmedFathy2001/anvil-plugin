@@ -443,8 +443,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			return;
 		}
 		// Only a tab this panel is showing.
-		var feed = tabLabels.get(FEED);
-		if (!"feed".equals(name) || !feed.isShowing()) return;
+		if (!"feed".equals(name) || !tabLabels.get(FEED).isShowing()) return;
 		feedArgs = args == null ? emptyMap() : args;
 		selectTab(FEED);
 	}
@@ -591,9 +590,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	void itemsPushed() {
 		invokeLater(() -> {
 			for (var v : new UiView[] {findView, youView}) {
-				var l = v.lastLoads.get("null");
-				if (l == null || !ITEM_VIEWS.contains(l[0]) || !v.isShowing() && !("trip".equals(l[0]) && from(p -> p.tripOverlay.red(), false))) continue;
-				quietTrip = "trip".equals(l[0]);
+				var k = viewOf(v);
+				if (k == null || !ITEM_VIEWS.contains(k) || !v.isShowing() && !("trip".equals(k) && from(p -> p.tripOverlay.red(), false))) continue;
+				quietTrip = "trip".equals(k);
 				v.refresh(true);
 			}
 		});
@@ -602,11 +601,16 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	/** The bank closed again on a trip already checked: a trip card on screen asks again, what is held pushed first. Any thread. */
 	void tripRecheck() {
 		invokeLater(() -> {
-			var l = findView.lastLoads.get("null");
-			if (l == null || !"trip".equals(l[0]) || !findView.isShowing()) return;
+			if (!"trip".equals(viewOf(findView)) || !findView.isShowing()) return;
 			freshTrip = quietTrip = true;
 			findView.refresh(true);
 		});
+	}
+
+	/** The view a UiView last loaded whole, or null. */
+	static Object viewOf(UiView v) {
+		var l = v.lastLoads.get("null");
+		return l == null ? null : l[0];
 	}
 
 	/** The pre-trip check (AnvilPlugin.tripTick): Lookup's Guides pane shows the site's trip view. Any thread. */
@@ -831,7 +835,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	boolean isSupporter() {
 		var me = data.myRsn();
 		var e = me == null ? null : data.flairOf(me);
-		return e != null && Boolean.TRUE.equals(e.s);
+		return e != null && e.patron();
 	}
 
 	void openSupporter() { LinkBrowser.browse(api.siteLink(isSupporter() ? "/settings/supporter" : "/supporter")); }
@@ -946,8 +950,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		if (source != null) for (var g : source) if (stops.size() < 4) stops.add(nameColor(own != null, g));
 		// The tenure badge (any tier) the chat shows; else the old Patron-only star.
 		var tenure = e == null || e.t == null || e.t < 1 || e.t > TENURE_STEPS ? 0 : e.t;
-		var star = e != null && (tenure > 0 || Boolean.TRUE.equals(e.s));
-		var l = stops.size() >= 2 ? new GradientLabel(stops.toArray(new Color[0]), Boolean.TRUE.equals(e.s)) : new JLabel();
+		var star = e != null && (tenure > 0 || e.patron());
+		var l = stops.size() >= 2 ? new GradientLabel(stops.toArray(new Color[0]), e.patron()) : new JLabel();
 		l.setText(rsn);
 		l.setFont(acctLabel.getFont().deriveFont(Font.BOLD));
 		l.setForeground(nameColor(own != null, own != null ? own.c : e == null ? null : e.c));
@@ -1025,8 +1029,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	/** Worn gear reached the site: a guide open in Lookup asks again a second on, for its "Your gear now" card. */
 	void wornGearSent() {
 		UiView.once(1000, e -> {
-			var l = findView.lastLoads.get("null");
-			if (onScreen && tab == LOOKUP && l != null && "guide".equals(l[0])) findView.refresh(true);
+			if (onScreen && tab == LOOKUP && "guide".equals(viewOf(findView))) findView.refresh(true);
 		});
 	}
 
@@ -1193,14 +1196,14 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		try {
 			var model = new DefaultComboBoxModel<ClanChoice>();
 			var chosen = data.chosenClan();
-			ClanChoice toSelect = null;
+			var toSelect = choices.isEmpty() ? null : choices.get(0);
 			for (var c : choices) {
 				model.addElement(c);
 				if (c.slug.equals(chosen)) toSelect = c;
 			}
 			clanPicker.setModel(model);
 			// Nothing chosen — the site is deciding, which is the Auto row.
-			clanPicker.setSelectedItem(toSelect != null ? toSelect : choices.isEmpty() ? null : choices.get(0));
+			clanPicker.setSelectedItem(toSelect);
 			pickerWanted = choices.size() > 2;
 			applyPicker();
 		} finally {
@@ -1253,7 +1256,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			// One line names ONE of them. Say how many were not named rather than letting an arbitrary
 			// pick stand in for the whole clan — the number is why you would open the clan at all.
 			int more = c.liveCount - 1;
-			return (c.space ? "Space · " : "") + (more > 0 ? head + "  +" + more + " more" : head);
+			return (c.space ? tag : "") + (more > 0 ? head + "  +" + more + " more" : head);
 		}
 
 		public String toString() { return label; }
@@ -1524,8 +1527,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * stretch to whatever space is left, which turns a pair of buttons into a pair of slabs.
 	 */
 	static JPanel buttons(GridLayout layout, JButton... buttons) {
-		var row = left(new JPanel(layout));
-		bg(row, DARK_GRAY_COLOR);
+		var row = bg(left(new JPanel(layout)), DARK_GRAY_COLOR);
 		for (var b : buttons) row.add(b);
 		return capH(row);
 	}
@@ -1599,8 +1601,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			name.setFont(SMALL);
 			detail.setFont(SMALL);
 			row.setOpaque(true);
-			pad(row, 4, 6, 4, 6);
-			put(row, name, NORTH, detail, SOUTH);
+			put(pad(row, 4, 6, 4, 6), name, NORTH, detail, SOUTH);
+
 		}
 
 		public Component getListCellRendererComponent(JList<? extends ClanChoice> list, ClanChoice value,
