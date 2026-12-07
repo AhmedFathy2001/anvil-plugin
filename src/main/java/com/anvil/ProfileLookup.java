@@ -82,20 +82,12 @@ class ProfileLookup {
 	}
 
 	/** Whether the per-surface setting lets the entry onto names in this interface. */
-	boolean surfaceOn(int groupId) {
-		switch (groupId) {
-			case CHATBOX:
-			case PM_CHAT:
-				return config.lookupChat();
-			case CLANS_SIDEPANEL:
-			case CLANS_GUEST_SIDEPANEL:
-				return config.lookupClan();
-			case CHATCHANNEL_CURRENT:
-				return config.lookupFriendsChat();
-			default:
-				return config.lookupLists();
-		}
+	boolean surfaceOn(int g) {
+		return g == CHATBOX || g == PM_CHAT ? config.lookupChat()
+			: g == CLANS_SIDEPANEL || g == CLANS_GUEST_SIDEPANEL ? config.lookupClan()
+			: g == CHATCHANNEL_CURRENT ? config.lookupFriendsChat() : config.lookupLists();
 	}
+
 
 	/**
 	 * The menu index for our entry. {@code -1} goes on top of the option just added, which in the

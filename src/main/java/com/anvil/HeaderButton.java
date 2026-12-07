@@ -265,10 +265,9 @@ class HeaderButton {
 	 * rebuild underneath us".
 	 */
 	boolean stillAttached(Widget parent) {
-		if (parts == null || parts[TEXT] == null) return false;
-		var children = parent.getDynamicChildren();
-		if (children == null) return false;
-		for (var w : children) if (w == parts[TEXT]) return true;
+		var kids = parts == null || parts[TEXT] == null ? null : parent.getDynamicChildren();
+		if (kids != null) for (var w : kids) if (w == parts[TEXT]) return true;
+
 		return false;
 	}
 }
