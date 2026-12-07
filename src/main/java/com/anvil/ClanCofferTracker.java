@@ -77,10 +77,8 @@ class ClanCofferTracker {
 		if (!lower.contains("coffer")) return null;
 		var namesSelf = lower.startsWith("you ") || lower.startsWith("you've ");
 		var self = Rsn.normalize(localRsn);
-		if (!namesSelf && !self.isEmpty()) {
-			var normalizedLine = Rsn.normalize(plain);
-			namesSelf = normalizedLine.equals(self) || normalizedLine.startsWith(self + " ");
-		}
+		// The line is the name itself, or starts with it and a space.
+		if (!namesSelf && !self.isEmpty()) namesSelf = (Rsn.normalize(plain) + " ").startsWith(self + " ");
 		if (!namesSelf) return null;
 		// "has/have deposited", "donated", "withdrew", "has/have withdrawn"…
 		if (lower.contains("deposited") || lower.contains("donated")) return Kind.DEPOSIT;

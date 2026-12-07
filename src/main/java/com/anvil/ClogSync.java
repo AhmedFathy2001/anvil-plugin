@@ -39,11 +39,16 @@ class ClogSync {
 	boolean offer(ClogPage page, long now) {
 		if (page == null || page.name == null || page.name.isEmpty()) return false;
 		if (Long.valueOf(page.hash).equals(sent.get(page.name))) return false;
-		var queued = pending.get(page.name);
-		if (queued != null && queued.hash == page.hash) return false;
+		if (queued(page)) return false;
 		pending.put(page.name, page);
 		lastChangeAt = now;
 		return true;
+	}
+
+	/** Whether this exact page (same hash) is already waiting to go. */
+	boolean queued(ClogPage page) {
+		var q = pending.get(page.name);
+		return q != null && q.hash == page.hash;
 	}
 
 	/** Whether a flush should run now: the queue has settled, or it's big enough to go early. */
@@ -60,9 +65,8 @@ class ClogSync {
 	 */
 	void onSent(Collection<ClogPage> batch) {
 		for (var page : batch) {
-			var queued = pending.get(page.name);
 			// Left queued if it changed again while the request was in flight.
-			if (queued != null && queued.hash == page.hash) pending.remove(page.name);
+			if (queued(page)) pending.remove(page.name);
 			sent.put(page.name, page.hash);
 		}
 	}
