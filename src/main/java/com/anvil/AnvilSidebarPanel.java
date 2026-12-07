@@ -208,7 +208,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 		styleModes();
 		addAll(lookupPanel, modeRow, gap(6), lookupBox, gap(6), recentRow, findView);
-		findView.say(LOOKUP_HINT);
+		sayHint();
 		add(put(bg(tabBody, DARK), content, NORTH), CENTER);
 
 		poller = new Timer(15_000 /* POLL_INTERVAL_MS */, e -> {
@@ -321,7 +321,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 
-	static final String LOOKUP_HINT = msg("lookupHint");
+
 
 	void boxLine(Color c) { lookupBox.setBorder(createCompoundBorder(createMatteBorder(0, 0, 1, 0, c), createEmptyBorder(6, 8, 6, 8))); }
 
@@ -640,7 +640,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		else sayHint();
 	}
 
-	void sayHint() { findView.say(clansOn ? "Search a clan by name." : LOOKUP_HINT); }
+	void sayHint() { findView.say(msg(clansOn ? "clanSearchHint" : "lookupHint")); }
 
 	void styleModes() {
 		var guides = from(p -> p.siteHas("guides-panel"), false);
@@ -700,7 +700,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			addAll(settingsBox, linkRow(UiView.RAISED, small(msg("site" + path), WHITE), note(sub, 160), sub, () -> site(path)), gap(4));
 		}
 		addAll(settingsBox, gap(6), linkRow(DARKER, small("★ " + perks(), new Color(0xFF_D3_5C)), null,
-			PERKS_TIP, this::openSupporter));
+			msg("supporterTip"), this::openSupporter));
 		redraw(settingsBox);
 	}
 
@@ -726,7 +726,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		return capH(onClick(row, open));
 	}
 
-	static final String PERKS_TIP = msg("supporterTip");
+
 
 	/** What the settings tab last drew from (settingsKey), so an unchanged refresh skips the rebuild. */
 	String shownKey;
@@ -858,7 +858,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			if (tabsOn) invokeLater(() -> selectTab(YOU));
 			else ProfileLookup.open(row.rsn);
 		});
-		item(menu, perks(), PERKS_TIP, this::openSupporter);
+		item(menu, perks(), msg("supporterTip"), this::openSupporter);
 		if (tracking && !acctBusy) {
 			item(menu, "Not my account…", msg("notMineTip", row.rsn), this::acctButton);
 			menu.addSeparator();
@@ -1378,7 +1378,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var display = BannerSoundService.displayName(clip);
 
 		var row = pad(left(pane(6, 0)), 2, 0, 2, 4);
-		row.setToolTipText(plainText(display) + (on ? " — click to mute" : " — muted; click to unmute"));
+		row.setToolTipText(plainText(display) + msg(on ? "clipMuteTip" : "clipUnmuteTip"));
 
 		var swatch = new JPanel();
 		sizeTo(swatch, new Dimension(8, 8));
