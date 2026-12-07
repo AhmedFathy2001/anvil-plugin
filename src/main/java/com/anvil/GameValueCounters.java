@@ -94,8 +94,8 @@ class GameValueCounters {
 
 	// Baselines, keyed per entry name AND var, so two entries on one var each keep their own.
 	Map<String, Integer> last = new HashMap<>();
-	List<Entry> entries = List.of();
-	List<Entry> source;
+	List<Entry> entries = List.of(), source;
+
 	boolean inGame;
 	int settleTicks;
 

@@ -228,7 +228,8 @@ class HeaderButton {
 			return;
 		}
 		if (!enabled.getAsBoolean()) {
-			if (parts != null) hideParts();
+			hideParts();
+
 			return;
 		}
 		render();

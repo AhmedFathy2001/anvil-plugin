@@ -76,8 +76,8 @@ class ChatPatterns {
 	/** Read the bundled catalog. Idempotent; a broken resource leaves every key matching nothing. */
 	static synchronized void loadDefaults(Gson gson) {
 		if (!defaults.isEmpty()) return;
-		try (var in = ChatPatterns.class.getResourceAsStream("chat-patterns.json");
-			var r = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+		try (var r = new InputStreamReader(ChatPatterns.class.getResourceAsStream("chat-patterns.json"), StandardCharsets.UTF_8)) {
+
 			var c = gson.fromJson(r, Catalog.class);
 			var e = new HashMap<String, Entry>();
 			var d = new HashMap<String, Pattern>();
