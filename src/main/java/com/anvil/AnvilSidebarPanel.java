@@ -84,10 +84,10 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		modeRow = column(), settingsBox = column(), recentRow = column(), lookupBox = pane(6, 0),
 		signInRow = pane(0, 2), acctLine = new JPanel(), acctRow = pane(4, 2),
 		seasonRow = pane(6, 0), content = column();
-	Map<Tab, JLabel> tabLabels = new EnumMap<>(Tab.class);
+	Map<Tab, JLabel> tabNames = new EnumMap<>(Tab.class);
 	/**
 	 * tabsOn: whether the strip is showing, i.e. signed in to a site that serves player cards.
-	 * lookupClans/lookupGuides: Lookup is for a player or a clan; this says which the search box means.
+	 * clansOn/guidesOn: Lookup is for a player or a clan; this says which the search box means.
 	 * clanShown: the Clan tab has asked for its view since it was last reset (sign-in, a clan switch).
 	 * pickerWanted: the clan dropdown is wanted by the clan logic AND only shown on the Clan tab.
 	 * onScreen: between {@link #onActivate} and {@link #onDeactivate}. Off screen, a refresh is skipped outright:
@@ -95,7 +95,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * time for nothing — opening it refreshes anyway.
 	 * pickerBusy: guards against ActionEvents fired while we rebuild the combo model.
 	 */
-	boolean tabsOn, lookupClans, lookupGuides, clanShown, pickerWanted, onScreen, signingIn, acctBusy, pickerBusy;
+	boolean tabsOn, clansOn, guidesOn, clanShown, pickerWanted, onScreen, signingIn, acctBusy, pickerBusy;
 	/** youRsn: whose card You holds. */
 	String modesShown, youRsn;
 	/** The site-built views: the Clan tab, the You tab, and what Lookup found. */
@@ -137,7 +137,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	AccountRow shownRow;
 
 	// Only re-renders while the panel is visible; started on activate, stopped on deactivate.
-	Timer autoRefresh;
+	Timer poller;
 
 	/** Re-checks the starting-shot card's requirements once a second while it's up; null with no card. */
 	Runnable proofTick;
@@ -180,12 +180,12 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		searchBox.setBorder(createEmptyBorder());
 		searchBox.setToolTipText(msg("searchTip"));
 		searchBox.addActionListener(e -> {
-			if (lookupClans) findView.show("clans", singletonMap("q", searchBox.getText().trim()), "Searching…");
+			if (clansOn) findView.show("clans", singletonMap("q", searchBox.getText().trim()), "Searching…");
 			else showLookup(searchBox.getText());
 		});
 		onEdit(searchBox, () -> clearBtn.setVisible(!searchBox.getText().isEmpty()));
 		// Players only: clan names aren't in any list the game keeps.
-		completer = new LookupSuggestions(searchBox, () -> !lookupClans, () -> new ArrayList<>(recents), data::myRsn, data::lookupNames);
+		completer = new LookupSuggestions(searchBox, () -> !clansOn, () -> new ArrayList<>(recents), data::myRsn, data::lookupNames);
 		searchBox.addKeyListener(completer);
 		clearBtn.setVisible(false);
 		clearBtn.setToolTipText("Clear");
@@ -211,7 +211,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		findView.say(LOOKUP_HINT);
 		add(put(bg(tabBody, DARK), content, NORTH), CENTER);
 
-		autoRefresh = new Timer(15_000 /* POLL_INTERVAL_MS */, e -> {
+		poller = new Timer(15_000 /* POLL_INTERVAL_MS */, e -> {
 			// With the live push up, a push asks for the board when it moves (boardChanged) and "2m ago"
 			// times tick locally (UiView), so the timer is only a safety net: every 5 minutes.
 			if (!typingNow() && (!pushLive.getAsBoolean() || ++quietTicks % 20 /* PUSH_SAFETY_TICKS */ == 0)) refresh(); // the view redraws only if the site's answer changed
@@ -280,7 +280,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 				label.setFont(SMALL);
 				gc.weightx = 1;
 			}
-			tabLabels.put(t, onClick(label, () -> {
+			tabNames.put(t, onClick(label, () -> {
 				if (tabsOn) selectTab(t);
 			}));
 			gc.gridx = t.ordinal();
@@ -312,7 +312,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	/** Selected: white with an orange underline. The rest: grey over a hairline; all greyed while signed out. */
 	void styleTabs() {
-		for (var e : tabLabels.entrySet()) {
+		for (var e : tabNames.entrySet()) {
 			var on = tabsOn && e.getKey() == tab;
 			e.getValue().setForeground(on ? WHITE : tabsOn ? MUTED : MID);
 			e.getValue().setBorder(createCompoundBorder(createMatteBorder(0, 0, on ? 2 : 1, 0, on ? GOLD : MID),
@@ -330,7 +330,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	/** Re-checked on every render: the config's answer brings the tabs, and sign-out takes them away. */
 	void updateTabStrip() {
 		// A creator space is not a clan: its tab says "Space". Follows the config on every refresh.
-		var label = tabLabels.get(CLAN);
+		var label = tabNames.get(CLAN);
 		var cfg = data.config.get(); // a creator space: the site sends activeClan.kind "creator"
 		var space = cfg != null && cfg.activeClan != null && "creator".equals(cfg.activeClan.kind);
 		var name = space ? "Space" : "Clan";
@@ -380,7 +380,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			var name = rawName == null ? "" : rawName.replace(' ', ' ').trim();
 			toLookup();
 			if (name.isEmpty()) return;
-			if (lookupClans || lookupGuides) lookupMode("Players");
+			if (clansOn || guidesOn) lookupMode("Players");
 			searchBox.setText(name);
 			remember(name);
 			findView.show("player", singletonMap("rsn", name), "Looking up " + name + "…");
@@ -445,7 +445,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			return;
 		}
 		// Only a tab this panel is showing.
-		if (!"feed".equals(name) || !tabLabels.get(FEED).isShowing()) return;
+		if (!"feed".equals(name) || !tabNames.get(FEED).isShowing()) return;
 		feedArgs = args == null ? emptyMap() : args;
 		selectTab(FEED);
 	}
@@ -556,11 +556,11 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	/** Event chat came in while its chatbox copy is off: a dot on the Feed tab until it's looked at. Any thread. */
 	void feedUnread() {
 		invokeLater(() -> {
-			if (!onScreen || tab != FEED) tabLabels.get(FEED).setText("Feed •");
+			if (!onScreen || tab != FEED) tabNames.get(FEED).setText("Feed •");
 		});
 	}
 
-	void feedRead() { if (onScreen && tab == FEED) tabLabels.get(FEED).setText("Feed"); }
+	void feedRead() { if (onScreen && tab == FEED) tabNames.get(FEED).setText("Feed"); }
 
 	/** Push rows for the Feed tab's lists (AnvilPlugin.applyPush), from any thread. */
 	void feedPush(JsonObject m) { invokeLater(() -> feedView.feedPush(m)); }
@@ -631,20 +631,20 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	void lookupMode(String mode) { lookupMode(mode, null); }
 
 	void lookupMode(String mode, Map<String, String> trip) {
-		lookupClans = "Clans".equals(mode);
-		lookupGuides = "Guides".equals(mode);
-		for (var c : new JComponent[] {lookupBox, recentRow}) c.setVisible(!lookupGuides);
+		clansOn = "Clans".equals(mode);
+		guidesOn = "Guides".equals(mode);
+		for (var c : new JComponent[] {lookupBox, recentRow}) c.setVisible(!guidesOn);
 		styleModes();
 		if (trip != null) findView.show("trip", trip, "Checking your trip…");
-		else if (lookupGuides) findView.show("guides", emptyMap(), "Loading guides…");
+		else if (guidesOn) findView.show("guides", emptyMap(), "Loading guides…");
 		else sayHint();
 	}
 
-	void sayHint() { findView.say(lookupClans ? "Search a clan by name." : LOOKUP_HINT); }
+	void sayHint() { findView.say(clansOn ? "Search a clan by name." : LOOKUP_HINT); }
 
 	void styleModes() {
 		var guides = from(p -> p.siteHas("guides-panel"), false);
-		var mode = lookupClans ? "Clans" : lookupGuides ? "Guides" : "Players";
+		var mode = clansOn ? "Clans" : guidesOn ? "Guides" : "Players";
 		var shown = mode + guides;
 		if (shown.equals(modesShown)) return;
 		modesShown = shown;
@@ -743,14 +743,14 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		onScreen = true;
 		feedRead();
 		refresh();
-		autoRefresh.start();
+		poller.start();
 		for (var v : views) if (!v.tickers.isEmpty()) v.ticker.start(); // the countdowns drawn before resume
 		proofTimer.start();
 	}
 
 	public void onDeactivate() {
 		onScreen = false;
-		autoRefresh.stop();
+		poller.stop();
 		for (var v : views) v.stop(); // no countdowns tick unseen
 		proofTimer.stop();
 	}
@@ -824,7 +824,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// Masked: the token signs in as the member, and a stream or a screenshot must not show it.
 		var field = new JPasswordField();
 		field.addHierarchyListener(e -> invokeLater(field::requestFocusInWindow));
-		if (showConfirmDialog(this, new Object[]{msg("pasteTokenAsk"), field}, "Anvil", OK_CANCEL_OPTION, PLAIN_MESSAGE) != OK_OPTION) return;
+		if (!ask(new Object[]{msg("pasteTokenAsk"), field}, PLAIN_MESSAGE)) return;
 		var token = new String(field.getPassword()).trim();
 		if (token.isEmpty()) return;
 		setToken(token);
@@ -832,6 +832,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		syncSignIn();
 		refresh();
 	}
+
+	/** An OK / Cancel question titled Anvil: true on OK. */
+	boolean ask(Object message, int kind) { return showConfirmDialog(this, message, "Anvil", OK_CANCEL_OPTION, kind) == OK_OPTION; }
 
 	void setToken(String token) { configManager.setConfiguration("osrsbingo", "playerToken", token); }
 
@@ -872,7 +875,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	void signOut() {
-		if (showConfirmDialog(this, msg("signOutAsk"), "Anvil", OK_CANCEL_OPTION, PLAIN_MESSAGE) != OK_OPTION) return;
+		if (!ask(msg("signOutAsk"), PLAIN_MESSAGE)) return;
 		if (api != null) api.revokeToken();
 		// Clearing the token fires onConfigChanged, which drops the session state (configureApiClient).
 		setToken("");
@@ -927,8 +930,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var other = row.state == AccountRow.State.OTHER;
 		var action = paused ? AccountRow.Action.TRACK_AGAIN : other ? AccountRow.Action.DISPUTE : AccountRow.Action.NOT_MINE;
 		// Track again: undoing is harmless — no confirm.
-		if (!paused && showConfirmDialog(this, msg(other ? "disputeAsk" : "notMineAsk", row.rsn), "Anvil",
-			OK_CANCEL_OPTION, QUESTION_MESSAGE) != OK_OPTION) return;
+		if (!paused && !ask(msg(other ? "disputeAsk" : "notMineAsk", row.rsn), QUESTION_MESSAGE)) return;
 		acctBusy = true;
 		acctLink.setEnabled(false);
 		accountSay("Working…");
