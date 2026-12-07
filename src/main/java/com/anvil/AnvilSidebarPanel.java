@@ -53,7 +53,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	// Anvil theme for the interactive widgets: flat dark surfaces with the gold/orange accent the
 	// rest of the sidebar (title, bars, links) already uses — default Swing chrome sticks out badly.
-	static final Color DARK = DARK_GRAY_COLOR, DARKER = DARKER_GRAY_COLOR, MID = MEDIUM_GRAY_COLOR, DONE = PROGRESS_COMPLETE_COLOR, ERR = PROGRESS_ERROR_COLOR, WIDGET_BG = DARKER, EDGE_C = new Color(0x47_47_47),
+	static final Color GOLD = BRAND_ORANGE, DARK = DARK_GRAY_COLOR, DARKER = DARKER_GRAY_COLOR, MID = MEDIUM_GRAY_COLOR, DONE = PROGRESS_COMPLETE_COLOR, ERR = PROGRESS_ERROR_COLOR, WIDGET_BG = DARKER, EDGE_C = new Color(0x47_47_47),
 	// Buttons sit a step above the panel, not sunk below it, so they read as something to press.
 	BUTTON_BG = new Color(0x3a_3a_3a);
 
@@ -115,7 +115,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	// or "X is someone else's · It's mine?". The way out for a sibling or a visitor; × hides the
 	// tracking line for that character for good.
 	JLabel clearBtn = new JLabel(new GlyphIcon(CLOSE, 10, MUTED)), signInNote = small("", MUTED), pasteTokenLink = new ClipLabel("Paste a token instead"),
-		menuLink = new JLabel(new GlyphIcon(ELLIPSIS, 14)), acctLabel = small("", MUTED), acctName, acctLink = small("", BRAND_ORANGE),
+		menuLink = new JLabel(new GlyphIcon(ELLIPSIS, 14)), acctLabel = small("", MUTED), acctName, acctLink = small("", GOLD),
 		acctStatus = small("", MUTED), seasonLabel = small("Sharing season progress", MUTED), seasonLink = new JLabel("Turn off");
 	/** Newest first, at most five, this session only. */
 	LinkedList<String> recents = new LinkedList<>();
@@ -128,7 +128,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	// Device sign-in (home-native, DeviceSignIn): shown whenever there is no Account Token yet — the
 	// main way in, so nobody has to copy a token out of the site.
 	JButton refreshButton = flatButton("Refresh", null, WHITE, () -> refresh(true)),
-		signInButton = flatButton("Sign in with Discord", null, BRAND_ORANGE, this::startSignIn);
+		signInButton = flatButton("Sign in with Discord", null, GOLD, this::startSignIn);
 	BingoApiClient api;
 	ConfigManager configManager;
 	/** RuneLite's shared client-lifetime scheduler — paces the sign-in flow's approval polls. */
@@ -199,7 +199,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// Focus shows as the underline turning orange.
 		searchBox.addFocusListener(new FocusAdapter() {
 			public void focusGained(FocusEvent e) {
-				setBoxLine(BRAND_ORANGE);
+				setBoxLine(GOLD);
 				completer.refresh();
 			}
 
@@ -229,7 +229,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		refreshButton.setPreferredSize(refreshButton.getPreferredSize());
 		refreshing(false);
 
-		var titleRow = capH(put(bg(left(pane(0, 0)), DARK), label("Anvil Progress", BOLD, BRAND_ORANGE), WEST, refreshButton, EAST));
+		var titleRow = capH(put(bg(left(pane(0, 0)), DARK), label("Anvil Progress", BOLD, GOLD), WEST, refreshButton, EAST));
 
 		// Sign-in affordance — visible whenever there is no token (see syncSignIn).
 		signInNote.setVisible(false);
@@ -315,7 +315,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		for (var e : tabLabels.entrySet()) {
 			var on = tabsOn && e.getKey() == tab;
 			e.getValue().setForeground(on ? WHITE : tabsOn ? MUTED : MID);
-			e.getValue().setBorder(createCompoundBorder(createMatteBorder(0, 0, on ? 2 : 1, 0, on ? BRAND_ORANGE : MID),
+			e.getValue().setBorder(createCompoundBorder(createMatteBorder(0, 0, on ? 2 : 1, 0, on ? GOLD : MID),
 				createEmptyBorder(4, 0, on ? 3 : 4, 0)));
 		}
 	}
@@ -612,7 +612,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** The view a UiView last loaded whole, or null. */
-	static Object viewOf(UiView v) {
+	Object viewOf(UiView v) {
 		var l = v.lastLoads.get("null");
 		return l == null ? null : l[0];
 	}
@@ -711,14 +711,14 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** Panel-grey grounds inside a card take the card's colour. */
-	static void darken(Component c) {
+	void darken(Component c) {
 		if (c instanceof JPanel && !(c instanceof Round) && DARK.equals(c.getBackground())) c.setBackground(DARKER);
 		if (c instanceof Container) for (var k : ((Container) c).getComponents()) darken(k);
 	}
 
 
 
-	static Round linkRow(Color fill, JLabel name, JLabel sub, String tip, Runnable open) {
+	Round linkRow(Color fill, JLabel name, JLabel sub, String tip, Runnable open) {
 		var row = pad(left(new Round(new BorderLayout(4, 2), 4, fill, null, EDGE_C)), 7, 8, 7, 8);
 		put(row, name, CENTER, small("↗", MUTED), EAST);
 		if (sub != null) row.add(sub, SOUTH);
@@ -811,9 +811,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** A small orange link that runs {@code action}. */
-	static JLabel styleLink(JLabel link, String tooltip, Runnable action) {
+	JLabel styleLink(JLabel link, String tooltip, Runnable action) {
 		link.setFont(SMALL);
-		link.setForeground(BRAND_ORANGE);
+		link.setForeground(GOLD);
 		link.setToolTipText(tooltip);
 		return onClick(link, action);
 	}
@@ -862,7 +862,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		menu.show(anchor, 0, anchor.getHeight());
 	}
 
-	static void item(JPopupMenu menu, String text, String tip, Runnable action) {
+	void item(JPopupMenu menu, String text, String tip, Runnable action) {
 		var item = new JMenuItem(text);
 		item.setToolTipText(tip);
 		item.addActionListener(e -> action.run());
@@ -974,7 +974,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** A flair colour on the panel's dark surface: the owner's own dark look as-is, else the adapted main one. */
-	static Color nameColor(boolean own, String c) { return own ? teamColor("#" + ChatPalette.nameColor(c), WHITE) : ChatPalette.readableColor(c, false, WHITE); }
+	Color nameColor(boolean own, String c) { return own ? teamColor("#" + ChatPalette.nameColor(c), WHITE) : ChatPalette.readableColor(c, false, WHITE); }
 
 
 	/**
@@ -999,7 +999,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * the edge of a narrow sidebar, and hidden while empty. The row holding it is re-capped on every
 	 * change: capped once at construction, while the line was hidden, it could never grow to fit it.
 	 */
-	static boolean setStatus(JLabel status, String text, JPanel row) {
+	boolean setStatus(JLabel status, String text, JPanel row) {
 		var show = text != null && !text.isEmpty();
 		status.setText(show ? wrapHtml(esc(text), WRAP_PX) : "");
 		status.setVisible(show);
@@ -1296,7 +1296,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 				() -> LinkBrowser.browse(BingoApiClient.site()));
 			site.setIcon(new GlyphIcon(EXTERNAL, 11));
 			site.setHorizontalTextPosition(JLabel.LEADING);
-			addAll(card, small("New here?", BRAND_ORANGE), gap(6), note(msg("newHere")), gap(6), note(msg("noClanNeeded")), pad(site, 6, 0, 0, 0));
+			addAll(card, small("New here?", GOLD), gap(6), note(msg("newHere")), gap(6), note(msg("noClanNeeded")), pad(site, 6, 0, 0, 0));
 			setContent(card);
 			return;
 		}
@@ -1312,7 +1312,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 
 	/** A wrapped grey paragraph at the panel's width — long copy clips rather than wraps without it. */
-	static JLabel note(String text) {
+	JLabel note(String text) {
 		var label = small("", MUTED);
 		label.setText(wrapHtml(esc(text), WRAP_PX));
 		return label;
@@ -1343,7 +1343,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** Muted small text that wraps at {@code widthPt} rather than clipping. */
-	static JLabel note(String text, int widthPt) {
+	JLabel note(String text, int widthPt) {
 		var l = new JLabel(wrapHtml(esc(text), widthPt));
 		l.setFont(SMALL);
 		l.setForeground(MUTED);
@@ -1351,10 +1351,10 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** A card's white bold title and the gap under it. */
-	static JPanel cardTitle(String text) { return capH(addAll(column(), bold(text), gap(6))); }
+	JPanel cardTitle(String text) { return capH(addAll(column(), bold(text), gap(6))); }
 
 	/** Small white bold text. */
-	static JLabel bold(String text) { return label(text, SMALL.deriveFont(Font.BOLD), WHITE); }
+	JLabel bold(String text) { return label(text, SMALL.deriveFont(Font.BOLD), WHITE); }
 
 
 	/** How far a clip's name sits from the panel edge — the swatch's width plus its gap. */
@@ -1409,8 +1409,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 */
 	JPanel proofCard(StartProof proof) {
 		var card = block();
-		card.setBorder(createCompoundBorder(createLineBorder(BRAND_ORANGE), createEmptyBorder(6, 8, 8, 8)));
-		card.add(small("Starting shot needed", BRAND_ORANGE));
+		card.setBorder(createCompoundBorder(createLineBorder(GOLD), createEmptyBorder(6, 8, 8, 8)));
+		card.add(small("Starting shot needed", GOLD));
 
 		if (!empty(proof.location)) {
 			var where = small("Go to " + proof.location, WHITE);
@@ -1450,7 +1450,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		if (proof.spot != null && proof.auto()) addAll(card, gap(2), small(msg("startShotAutoNote"), LIGHT_GRAY_COLOR));
 
 		var take = new JButton("Take starting shot");
-		styleButton(take, BRAND_ORANGE);
+		styleButton(take, GOLD);
 		take.addActionListener(e -> {
 			take.setEnabled(false);
 			take.setText("Sending...");
@@ -1526,7 +1526,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	static JPanel pane(int h, int v) { return new JPanel(new BorderLayout(h, v)); }
 
 	/** An orange {@link #flatButton} holding a whole row, so a lone action doesn't sit in half a line. */
-	static JPanel fullWidthButton(String label, String tooltip, Runnable onClick) { return fullWidth(flatButton(label, tooltip, BRAND_ORANGE, onClick)); }
+	static JPanel fullWidthButton(String label, String tooltip, Runnable onClick) { return fullWidth(flatButton(label, tooltip, GOLD, onClick)); }
 
 	static JPanel fullWidth(JButton button) { return buttons(new GridLayout(1, 1), button); }
 
@@ -1581,7 +1581,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		combo.setBorder(createLineBorder(EDGE_C));
 		combo.setUI(new BasicComboBoxUI() {
 			protected JButton createArrowButton() {
-				var arrow = new BasicArrowButton(JLabel.SOUTH, WIDGET_BG, WIDGET_BG, BRAND_ORANGE, WIDGET_BG);
+				var arrow = new BasicArrowButton(JLabel.SOUTH, WIDGET_BG, WIDGET_BG, GOLD, WIDGET_BG);
 				arrow.setBorder(createEmptyBorder());
 				return arrow;
 			}
@@ -1618,7 +1618,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			// index >= 0 → a popup row; -1 → the closed field. Dark rows, gold-tinted hover.
 			var hover = isSelected && index >= 0;
 			bg(row, hover ? DARK_GRAY_HOVER_COLOR : WIDGET_BG);
-			name.setForeground(hover ? BRAND_ORANGE : WHITE);
+			name.setForeground(hover ? GOLD : WHITE);
 			detail.setForeground(MUTED);
 
 			name.setText(value == null ? "" : plainText(value.label));
