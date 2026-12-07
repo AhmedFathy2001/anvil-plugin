@@ -99,7 +99,7 @@ public class AnvilSidebarDataSource {
 	 * clan (a 404 config) — the You and Lookup tabs are exactly what someone without a clan should
 	 * still get. False ⇒ no tabs, and a lookup opens the browser.
 	 */
-	boolean supportsPluginUi() { return config.get() != null || apiClient.signedInWithoutClan(); }
+	boolean uiReady() { return config.get() != null || apiClient.signedInWithoutClan(); }
 
 	/** The game's name lists for Lookup's suggestions; {@code then} runs on the client thread. */
 	void lookupNames(Consumer<LookupSuggestions.Names> then) {

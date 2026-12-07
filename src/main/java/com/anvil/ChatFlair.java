@@ -38,8 +38,8 @@ class ChatFlair {
 		Surface d, l;
 		// Derived once per wire style. Entries are immutable after adoption and shared by every name
 		// wearing the same look; transient keeps these client-only caches off Gson's wire format.
-		transient String darkColor, opaqueColor;
-		transient List<String> darkGradient, opaqueGradient;
+		transient String darkC, liteC;
+		transient List<String> darkG, liteG;
 
 		/** A Patron: the star. */
 		boolean patron() { return Boolean.TRUE.equals(s); }
@@ -223,7 +223,7 @@ class ChatFlair {
 		for (int from = 0; from < text.length(); from++) {
 			if (from > 0 && isLetterOrDigit(text.charAt(from - 1)) || !isLetterOrDigit(text.charAt(from))) continue;
 			var before = raw.substring(0, at[from]);
-			if (!paintedJustBefore(before)) continue;
+			if (!colBefore(before)) continue;
 			for (int to = min(text.length(), from + MAX_NAME); to > from; to--) {
 				if (to < text.length() && isLetterOrDigit(text.charAt(to))) continue;
 				var e = entry(text.substring(from, to));
@@ -278,19 +278,19 @@ class ChatFlair {
 	}
 
 	static String readableColor(Entry e, boolean opaque) {
-		var cached = opaque ? e.opaqueColor : e.darkColor;
+		var cached = opaque ? e.liteC : e.darkC;
 		if (cached != null) return cached;
 		var own = opaque ? e.l : e.d;
 		var picked = own == null ? null : nameColor(own.c);
 		var source = nameColor(e.c);
 		var derived = picked != null ? picked : source == null ? null : readableHex(source, opaque);
-		if (opaque) e.opaqueColor = derived;
-		else e.darkColor = derived;
+		if (opaque) e.liteC = derived;
+		else e.darkC = derived;
 		return derived;
 	}
 
 	static List<String> readableGradient(Entry e, boolean opaque) {
-		var cached = opaque ? e.opaqueGradient : e.darkGradient;
+		var cached = opaque ? e.liteG : e.darkG;
 		var own = opaque ? e.l : e.d;
 		var picked = own != null && nameColor(own.c) != null;
 		if (cached != null || e.g == null && !picked) return cached;
@@ -301,8 +301,8 @@ class ChatFlair {
 			var hex = nameColor(stop);
 			if (hex != null) derived.add("#" + (picked ? hex : readableHex(hex, opaque)));
 		}
-		if (opaque) e.opaqueGradient = derived;
-		else e.darkGradient = derived;
+		if (opaque) e.liteG = derived;
+		else e.darkG = derived;
 		return derived;
 	}
 
@@ -703,7 +703,7 @@ class ChatFlair {
 	}
 
 	/** The tags right before a point include a colour: what was there is painted, not plain text. */
-	static boolean paintedJustBefore(String raw) {
+	static boolean colBefore(String raw) {
 		int end = raw.length();
 		while (end > 0 && raw.charAt(end - 1) == '>') {
 			int open = raw.lastIndexOf('<', end - 1);
