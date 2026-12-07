@@ -67,7 +67,6 @@ class ChatPalette {
 	 * A name drawn letter by letter across 2–4 gradient stops ("#rrggbb"), or null when fewer than two
 	 * stops are valid. {@code safeName} must already be free of chat tags; spaces carry no colour.
 	 */
-	static String gradientName(String safeName, List<String> stops) { return gradientName(safeName, stops, 0); }
 
 	/**
 	 * The one chat-name renderer: callers choose the source or surface-derived palette, then this

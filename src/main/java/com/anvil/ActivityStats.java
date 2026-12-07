@@ -44,13 +44,6 @@ class ActivityStats {
 		for (var r : DiskFiles.table("activity-stats.json")) SOURCES.put(r.get(0), new Source(r.get(1).equals("varp"), Integer.parseInt(r.get(2))));
 	}
 
-	/** Every key this can report, for callers that want to filter the site's list down to the real ones. */
-	static Set<String> readableKeys() {
-		var keys = new HashSet<>(SOURCES.keySet());
-		keys.add(CLUES_ALL);
-		return keys;
-	}
-
 	static boolean isReadable(String key) { return key != null && (SOURCES.containsKey(key) || CLUES_ALL.equals(key)); }
 
 	/**
@@ -105,10 +98,4 @@ class ActivityStats {
 		int obtained = varp.applyAsInt(COLLECTION_COUNT), total = varp.applyAsInt(COLLECTION_COUNT_MAX);
 		return obtained > 0 && total > 0 && obtained <= total ? obtained : 0;
 	}
-
-	/**
-	 * Total collection-log slots in the game, or 0 when unreadable. Needed to place the Gilded rank,
-	 * which is a proportion of the total rather than a fixed number (see {@link ClogRank}).
-	 */
-	static int clogSlotsMax(IntUnaryOperator varp) { return Math.max(0, varp.applyAsInt(COLLECTION_COUNT_MAX)); }
 }

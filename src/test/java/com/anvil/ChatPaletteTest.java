@@ -45,11 +45,11 @@ public class ChatPaletteTest
 	public void gradientNameColoursEachLetterAcrossTheStops()
 	{
 		java.util.List<String> two = java.util.Arrays.asList("#ff0000", "#0000ff");
-		assertEquals("<col=ff0000>A</col><col=800080>b</col><col=0000ff>c</col>", ChatPalette.gradientName("Abc", two));
+		assertEquals("<col=ff0000>A</col><col=800080>b</col><col=0000ff>c</col>", ChatPalette.gradientName("Abc", two, 0));
 		// Spaces take no colour of their own; the ends still land on the first and last stops.
-		assertEquals("<col=ff0000>A </col><col=0000ff>c</col>", ChatPalette.gradientName("A c", two));
-		assertNull(ChatPalette.gradientName("Abc", java.util.Arrays.asList("#ff0000", "red")));
-		assertNull(ChatPalette.gradientName("", two));
+		assertEquals("<col=ff0000>A </col><col=0000ff>c</col>", ChatPalette.gradientName("A c", two, 0));
+		assertNull(ChatPalette.gradientName("Abc", java.util.Arrays.asList("#ff0000", "red"), 0));
+		assertNull(ChatPalette.gradientName("", two, 0));
 	}
 
 	@Test
@@ -59,7 +59,7 @@ public class ChatPaletteTest
 		assertEquals("<col=800080>A</col><col=0000ff>b</col><col=800080>c</col>",
 			ChatPalette.gradientName("Abc", two, 0.5));
 		assertEquals("one full reflecting period loops exactly",
-			ChatPalette.gradientName("Abc", two), ChatPalette.gradientName("Abc", two, 2));
+			ChatPalette.gradientName("Abc", two, 0), ChatPalette.gradientName("Abc", two, 2));
 	}
 
 	@Test

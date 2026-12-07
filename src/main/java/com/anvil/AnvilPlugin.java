@@ -6469,10 +6469,21 @@ public class AnvilPlugin extends Plugin {
 	 * skipped by reference: no allocation unless the game wrote something new. Widget text only — the
 	 * line's menu options come from the message data, not from this text.
 	 */
+	Widget[] chatLines() {
+		var a = client.getWidget(Chatbox.SCROLLAREA);
+		return a == null || a.isHidden() ? null : a.getDynamicChildren();
+	}
+
+	/** ChatFlair's layout reads over the chatbox rows: a sender column, or a line someone typed. */
+	static boolean senderAt(Widget[] l, int i, boolean typed) {
+		IntUnaryOperator x = j -> l[j].getOriginalX(), y = j -> l[j].getOriginalY();
+		IntFunction<String> s = j -> l[j] == null || l[j].isHidden() ? null : l[j].getText();
+		return typed ? typedBySomeone(i, x, y, s) : senderColumn(i, l.length, x, y, s);
+	}
+
 	void flairChatbox() {
 		if (flairOff()) return;
-		var area = client.getWidget(Chatbox.SCROLLAREA);
-		var lines = area == null || area.isHidden() ? null : area.getDynamicChildren();
+		var lines = chatLines();
 		if (lines == null) return;
 		if (slots.length < lines.length) {
 			int was = slots.length;
@@ -6507,8 +6518,6 @@ public class AnvilPlugin extends Plugin {
 		String star = null;
 		var opaque = false;
 		// Shared by every changed row in this pass; do not allocate three closures per animated name.
-		IntUnaryOperator x = j -> lines[j].getOriginalX(), y = j -> lines[j].getOriginalY();
-		IntFunction<String> shown = j -> lines[j] == null || lines[j].isHidden() ? null : lines[j].getText();
 		Rectangle runway = null;
 		for (int i = 0; i < lines.length; i++) {
 			var w = lines[i];
@@ -6520,7 +6529,7 @@ public class AnvilPlugin extends Plugin {
 			// The game replaced this slot while it was offscreen; its previous owner no longer applies.
 			if (!same) c.moving = null;
 			if (runway == null) {
-				runway = area.getBounds();
+				runway = client.getWidget(Chatbox.SCROLLAREA).getBounds(); // non-null: lines came from it
 				runway.grow(0, 80);
 			}
 			if (!runway.intersects(w.getBounds())) {
@@ -6537,11 +6546,11 @@ public class AnvilPlugin extends Plugin {
 			}
 			// Which widget is which comes from the layout, never from what the text says: a typed
 			// "[Clan] Bob:" or "Bob has completed a quest: …" is someone's message widget.
-			var sender = text.indexOf(':') >= 0 && senderColumn(i, lines.length, x, y, shown);
+			var sender = text.indexOf(':') >= 0 && senderAt(lines, i, false);
 			var painted = sender ? flair.paintSender(text, star, opaque, shift) : null;
 			var lead = false;
 			if (!sender && !flairCasts.isEmpty() && flairCasts.contains(ChatFlair.key(text))
-					&& !typedBySomeone(i, x, y, shown)) {
+					&& !senderAt(lines, i, true)) {
 				painted = flair.paintLead(text, star, opaque, shift);
 				lead = true;
 			}
@@ -7903,7 +7912,8 @@ public class AnvilPlugin extends Plugin {
 		// fallback for whatever the client was not running to see. Reading them is a handful of
 		// varbit lookups against client memory; the send is debounced and carries absolute values,
 		// so an unchanged counter costs nothing.
-		var wanted = readableKeys();
+		var wanted = new HashSet<>(SOURCES.keySet()); // every key ActivityStats can report
+		wanted.add(CLUES_ALL);
 		if (wanted.isEmpty() || !statOk() || !execLive()) return;
 		actPush.queue(read(wanted, client::getVarbitValue, client::getVarpValue));
 	}
@@ -8879,7 +8889,7 @@ public class AnvilPlugin extends Plugin {
 		// How much of the log this fills in (0 until the log has synced this session; the site then
 		// leaves the count and rank out rather than guessing).
 		var f = facts("clogSlot").put("item", itemName).put("itemId", idByName(itemName))
-				.put("slots", clogSlots(client::getVarpValue)).put("slotsMax", clogSlotsMax(client::getVarpValue));
+				.put("slots", clogSlots(client::getVarpValue)).put("slotsMax", max(0, client.getVarpValue(VarPlayerID.COLLECTION_COUNT_MAX))); // total slots, places the Gilded rank
 		// This item's own source first. The fallback still answers for an unlock with no loot event
 		// behind it at all — a skilling pet, a quest reward — where "the last thing that dropped"
 		// is the only signal there is.
@@ -9710,20 +9720,18 @@ public class AnvilPlugin extends Plugin {
 			var layer = client.getWidget(Chatbox.MES_LAYER);
 			hid.add(layer != null && !layer.isHidden() ? layer : ask);
 		}
-		var area = client.getWidget(Chatbox.SCROLLAREA);
-		var lines = area == null || area.isHidden() ? null : area.getDynamicChildren();
+		var lines = chatLines();
 		if (lines != null) {
 			ClanChannel c = client.getClanChannel(), g = client.getClanChannel(ClanID.GROUP_IRONMAN);
 			var fc = client.getFriendsChatManager();
 			String clan = c == null ? null : c.getName(), group = g == null ? null : g.getName(),
 			channel = fc == null ? null : fc.getName(), me = ownName();
-			IntUnaryOperator x = j -> lines[j].getOriginalX(), y = j -> lines[j].getOriginalY();
 			IntFunction<String> shown = j -> lines[j] == null || lines[j].isHidden() ? null : lines[j].getText();
 			Set<Integer> rows = new HashSet<>();
 			for (int i = 0; i < lines.length; i++) {
 				var t = shown.apply(i);
 				if (t != null && t.indexOf(':') >= 0 && (chatKind(t, clan, group, channel, me) & mask) != 0
-						&& senderColumn(i, lines.length, x, y, shown)) rows.add(lines[i].getOriginalY());
+						&& senderAt(lines, i, false)) rows.add(lines[i].getOriginalY());
 			}
 			if (!rows.isEmpty()) for (var w : lines) if (w != null && !w.isHidden() && rows.contains(w.getOriginalY())) hid.add(w);
 		}
@@ -10480,7 +10488,7 @@ public class AnvilPlugin extends Plugin {
 		if (!who.isEmpty() && m.has("whoGrad") && m.get("whoGrad").isJsonArray()) {
 			List<String> stops = new ArrayList<>();
 			for (var e : m.getAsJsonArray("whoGrad")) if (e.isJsonPrimitive()) stops.add(e.getAsString());
-			grad = gradientName(w, stops);
+			grad = gradientName(w, stops, 0);
 		}
 		// The dataset's look for this surface (own dark/light look, else adapted) wins over the push's
 		// raw colours, so a feed line's name matches the same name in chat.
