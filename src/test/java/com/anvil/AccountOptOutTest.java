@@ -63,7 +63,7 @@ public class AccountOptOutTest
 
 		// Anything that slips past a gate is refused before it touches the network. 127.0.0.1:9 is
 		// the discard port: if the gate didn't fire we'd get a connect error, not this message.
-		Request r = client.authedRequest("http://127.0.0.1:9/api/plugin/config").get().build();
+		Request r = client.authReq("http://127.0.0.1:9/api/plugin/config").get().build();
 		OkHttpClient http = client.httpClient;
 		try
 		{
@@ -85,10 +85,10 @@ public class AccountOptOutTest
 	{
 		AccountOptOut none = AccountOptOut.EMPTY;
 		AccountOptOut some = AccountOptOut.EMPTY.with(1L, "Sibling Main");
-		assertFalse("nothing opted out: an install behaves as before", AnvilPlugin.shouldPauseAccount(none, null, -1L));
-		assertTrue("opted-out character", AnvilPlugin.shouldPauseAccount(some, "Sibling Main", 1L));
-		assertFalse("your own character", AnvilPlugin.shouldPauseAccount(some, "My Main", 2L));
-		assertTrue("name/hash never loaded: can't tell, so closed", AnvilPlugin.shouldPauseAccount(some, null, -1L));
-		assertTrue(AnvilPlugin.shouldPauseAccount(some, "My Main", -1L));
+		assertFalse("nothing opted out: an install behaves as before", AnvilPlugin.shouldPause(none, null, -1L));
+		assertTrue("opted-out character", AnvilPlugin.shouldPause(some, "Sibling Main", 1L));
+		assertFalse("your own character", AnvilPlugin.shouldPause(some, "My Main", 2L));
+		assertTrue("name/hash never loaded: can't tell, so closed", AnvilPlugin.shouldPause(some, null, -1L));
+		assertTrue(AnvilPlugin.shouldPause(some, "My Main", -1L));
 	}
 }

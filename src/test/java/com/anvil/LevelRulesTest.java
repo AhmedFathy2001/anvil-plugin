@@ -58,15 +58,15 @@ public class LevelRulesTest
 	public void totalMilestonesAcrossAJump()
 	{
 		LevelRules.Sets s = sets(rules(false, 0, 1, 100, 1800, false), rules(false, 0, 1, 50, 1500, false));
-		assertEquals(1850, LevelRules.totalMilestone(1795, 1860, s)); // personal 1850 beats clan 1800
-		assertEquals(1800, LevelRules.totalMilestone(1795, 1849, s));
-		assertEquals(0, LevelRules.totalMilestone(1801, 1849, s));
-		assertEquals(0, LevelRules.totalMilestone(1440, 1499, s));
-		assertEquals(1500, LevelRules.totalMilestone(1440, 1520, sets(null, rules(false, 0, 1, 50, 1500, false))));
+		assertEquals(1850, LevelRules.totalMs(1795, 1860, s)); // personal 1850 beats clan 1800
+		assertEquals(1800, LevelRules.totalMs(1795, 1849, s));
+		assertEquals(0, LevelRules.totalMs(1801, 1849, s));
+		assertEquals(0, LevelRules.totalMs(1440, 1499, s));
+		assertEquals(1500, LevelRules.totalMs(1440, 1520, sets(null, rules(false, 0, 1, 50, 1500, false))));
 		// The legacy floor: 1700 is under it, 1800 is not.
 		LevelRules.Sets legacy = sets(LevelRules.LEGACY_CLAN, null);
-		assertEquals(0, LevelRules.totalMilestone(1699, 1701, legacy));
-		assertEquals(1800, LevelRules.totalMilestone(1799, 1800, legacy));
+		assertEquals(0, LevelRules.totalMs(1699, 1701, legacy));
+		assertEquals(1800, LevelRules.totalMs(1799, 1800, legacy));
 	}
 
 	@Test
@@ -77,7 +77,7 @@ public class LevelRulesTest
 		LevelRules.Sets none = sets(null, null);
 		assertFalse(LevelRules.wantsMax(none));
 		assertEquals(0, LevelRules.skillMilestone(98, 99, none));
-		assertEquals(0, LevelRules.totalMilestone(1799, 1900, none));
+		assertEquals(0, LevelRules.totalMs(1799, 1900, none));
 	}
 
 	@Test
@@ -104,7 +104,7 @@ public class LevelRulesTest
 			+ "\"totalFrom\":1500,\"maxTotal\":false},\"personal\":null}}", PluginConfigResponse.class);
 		LevelRules.Sets s = LevelRules.resolve(cfg, true, null);
 		assertEquals(90, LevelRules.skillMilestone(85, 92, s));
-		assertEquals(1750, LevelRules.totalMilestone(1700, 1760, s));
+		assertEquals(1750, LevelRules.totalMs(1700, 1760, s));
 		assertFalse(LevelRules.wantsMax(s));
 		assertNull(s.personal);
 	}
@@ -123,10 +123,10 @@ public class LevelRulesTest
 		assertEquals(30, LevelRules.skillMilestone(29, 31, s));
 		assertEquals(0, LevelRules.skillMilestone(31, 35, s)); // the personal every-level set is not used
 		assertNull(s.personal);
-		assertEquals(0, LevelRules.totalMilestone(1790, 1810, s));
+		assertEquals(0, LevelRules.totalMs(1790, 1810, s));
 		assertNull(LevelRules.resolve(cfg, false, cfg.modeThresholds).clan); // no levels channel
 
 		// The main game is untouched by the mode block.
-		assertEquals(1800, LevelRules.totalMilestone(1790, 1810, LevelRules.resolve(cfg, true, null)));
+		assertEquals(1800, LevelRules.totalMs(1790, 1810, LevelRules.resolve(cfg, true, null)));
 	}
 }

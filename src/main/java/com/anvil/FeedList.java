@@ -22,7 +22,6 @@ import java.util.function.*;
 import javax.swing.*;
 import javax.swing.Timer;
 import javax.swing.text.*;
-import net.runelite.client.game.*;
 import net.runelite.client.util.*;
 import net.runelite.api.*;
 
@@ -51,11 +50,7 @@ class FeedList extends JPanel {
 
 	/** me: whose lines are the viewer's own, re-read at each flush. */
 	String id, me;
-	Host host;
-	ItemManager items;
-	SpriteManager sprites;
-	SkillIconManager skills;
-	Consumer<JsonObject> act;
+	UiView ui;
 	int cap, unseen;
 	RowModel model = new RowModel();
 	JList<JsonObject> list = new JList<>(model) {
@@ -67,7 +62,7 @@ class FeedList extends JPanel {
 			if (i < 0) return null;
 			var r = model.getElementAt(i);
 			// Over a reaction chip: who gave it, as the site put it ("GZ \u00b7 Mossy and 3 others").
-			var chip = chipAt(r, getFontMetrics(SMALL), fromRight(i, e));
+			var chip = chipAt(r, getFontMetrics(SMALL), fromR(i, e));
 			var who = chip == null ? "" : str(chip, "who");
 			if (!who.isEmpty()) return wrapHtml(esc(fontSafe(who)), 200);
 			var title = str(r, "title");
@@ -99,24 +94,20 @@ class FeedList extends JPanel {
 	/** Rows whose reaction chip this viewer just pressed: their pushes wait (see {@link #reaction}). */
 	Map<String, Held> held = new HashMap<>();
 	/** slide: repaints only the visible rows with a sliding name, ~25 times a second, and only while there are any. */
-	Timer flush = new Timer(FLUSH_MS, e -> flush()), slide = new Timer(40, e -> slideVisible());
-	Map<Integer, Icon> icons = new HashMap<>(), spriteIcons = new HashMap<>();
+	Timer flush = new Timer(FLUSH_MS, e -> flush()), slide = new Timer(40, e -> slideOn());
+	Map<Integer, Icon> icons = new HashMap<>(), sprites2 = new HashMap<>();
 	Map<String, Icon> skillIcons = new HashMap<>();
 
-	FeedList(JsonObject n, Host ho, ItemManager im, SpriteManager sm, SkillIconManager sk, Consumer<JsonObject> ac) {
+	FeedList(JsonObject n, UiView ui) {
 		super(new BorderLayout(0, 4));
 		id = str(n, "id");
-		host = ho;
-		items = im;
-		sprites = sm;
-		skills = sk;
-		act = ac;
+		this.ui = ui;
 		cap = max(20, intOr(n, "cap", 200));
 		int h = max(120, intOr(n, "h", 420));
 		flush.setRepeats(false);
 		setOpaque(false);
 		chat = (send = obj(n, "send")) != null;
-		me = host == null ? null : host.myName();
+		me = ui.host == null ? null : ui.host.myName();
 		for (var e : all(n, "mine")) if (e.isJsonPrimitive()) mineNames.add(ChatFlair.normalize(e.getAsString()));
 
 		var kept = new ArrayList<JsonObject>();
@@ -141,13 +132,12 @@ class FeedList extends JPanel {
 		// Over a pill you can press: a hand cursor and the pill lights, so reactions read as buttons.
 		var hover = new MouseAdapter() {
 			public void mouseMoved(MouseEvent e) {
-				int i = rowAt(e), chip = -1;
-				if (i >= 0) {
-					var c = chipsOf(model.getElementAt(i));
-					int at = c == null ? -1 : reactAt(c, list.getFontMetrics(SMALL), fromRight(i, e));
-					if (at >= 0 && c.get(at).getAsJsonObject().has("on")) chip = at;
-				}
+				int i = rowAt(e);
+				var c = i < 0 ? null : chipsOf(model.getElementAt(i));
+				int at = c == null ? -1 : reactAt(c, list.getFontMetrics(SMALL), fromR(i, e)), chip = at >= 0 && c.get(at).getAsJsonObject().has("on") ? at : -1;
+
 				setHover(chip >= 0 ? i : -1, chip);
+
 			}
 
 			public void mouseExited(MouseEvent e) { setHover(-1, -1); }
@@ -168,9 +158,7 @@ class FeedList extends JPanel {
 			}
 		});
 
-		scroll = new JScrollPane(list, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-		scroll.setBorder(createEmptyBorder());
-		scroll.getVerticalScrollBar().setUnitIncrement(16);
+		scroll = scroller(list, 100, h);
 		scroll.getViewport().addChangeListener(e -> {
 			var atLatest = atLatest();
 			if (chat) following = atLatest;
@@ -179,14 +167,11 @@ class FeedList extends JPanel {
 				newPill.setVisible(false);
 			}
 		});
-		SlimScrollBarUI.applyTo(scroll);
-		scroll.setPreferredSize(new Dimension(100, h));
-		scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+
 
 		newPill.setFont(SMALL);
-		newPill.setOpaque(true);
 		newPill.setForeground(Color.BLACK);
-		pad(bg(newPill, BRAND_ORANGE), 2, 6, 2, 6);
+		pad(bg(newPill, BRAND_ORANGE), 2, 6, 2, 6).setOpaque(true);
 		newPill.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		newPill.setVisible(false);
 		newPill.addMouseListener(new MouseAdapter() {
@@ -194,9 +179,7 @@ class FeedList extends JPanel {
 		});
 
 		// Wrapped, not cut: the empty line is the only thing in the list.
-		empty = new ClipLabel(wrapHtml(esc(fontSafe(str(n, "empty"))), 170));
-		empty.setFont(SMALL);
-		empty.setForeground(MUTED);
+		(empty = small("", MUTED)).setText(wrapHtml(esc(fontSafe(str(n, "empty"))), 170));
 
 		var top = clear(4);
 		if (!chat) top.add(newPill, NORTH);
@@ -208,7 +191,7 @@ class FeedList extends JPanel {
 				var c = e.getAsJsonObject();
 				var g = new Seg(c);
 				segs.add(g);
-				if (!g.on && obj(c, "act") != null) onClick(g, () -> act.accept(obj(c, "act")));
+				if (!g.on && obj(c, "act") != null) onClick(g, () -> ui.act(obj(c, "act")));
 				bar.add(g);
 			}
 			top.add(bar, NORTH);
@@ -258,17 +241,17 @@ class FeedList extends JPanel {
 			h.queued.add(update);
 			return;
 		}
-		applyReactionToList(rowId, update);
+		reactInList(rowId, update);
 	}
 
-	void applyReactionToList(String rowId, JsonObject update) {
-		for (var row : pending) if (rowId.equals(str(row, "id"))) applyReaction(row, update);
+	void reactInList(String rowId, JsonObject update) {
+		for (var row : pending) if (rowId.equals(str(row, "id"))) reactTo(row, update);
 		int i = model.indexOf(rowId);
-		if (i >= 0 && applyReaction(model.getElementAt(i), update)) model.changed(i);
+		if (i >= 0 && reactTo(model.getElementAt(i), update)) model.changed(i);
 	}
 
 	/** Lays one push over a row's chips; true when any chip changed. Kinds the row has no chip for are ignored. */
-	static boolean applyReaction(JsonObject row, JsonObject update) {
+	static boolean reactTo(JsonObject row, JsonObject update) {
 		// The plain GZ chip carries no kind of its own.
 		if (arr(row, "reacts") == null) return obj(row, "gz") != null && applyChip(obj(row, "gz"), "gz", update);
 		var changed = false;
@@ -302,7 +285,7 @@ class FeedList extends JPanel {
 		var h = held.get(rowId);
 		if (h == null || h.posts > 0 || h.gen != gen) return;
 		held.remove(rowId);
-		for (var update : h.queued) applyReactionToList(rowId, update);
+		for (var update : h.queued) reactInList(rowId, update);
 	}
 
 	/** Pushes for a row whose chip this viewer just pressed. */
@@ -321,9 +304,9 @@ class FeedList extends JPanel {
 		input.setEnabled(!locked);
 		boxPanel.setVisible(!locked);
 		lockBox.setVisible(locked);
-		lockLine.setText(plainText(why));
+		lockLine.setText(plainTxt(why));
 		lockLine.setForeground(warn ? CORAL : Color.WHITE);
-		lockSub.setText(plainText(sub));
+		lockSub.setText(plainTxt(sub));
 		lockSub.setVisible(sub != null && !sub.isEmpty());
 		lockBox.setBorder(createCompoundBorder(createLineBorder(new Color(warn ? 0x6A_3A_34 : 0x4A_4A_4A)), createEmptyBorder(6, 8, 6, 8)));
 		revalidate();
@@ -353,7 +336,7 @@ class FeedList extends JPanel {
 			setPreferredSize(new Dimension(10, 22));
 			// The label is often cut short at panel width ("Announceme…"): the full name on hover.
 			var tip = str(c, "tip");
-			setToolTipText(plainText(!tip.isEmpty() ? tip : label + (n > 0 ? " · " + n + " unread" : "")));
+			setToolTipText(plainTxt(!tip.isEmpty() ? tip : label + (n > 0 ? " · " + n + " unread" : "")));
 		}
 
 		protected void paintComponent(Graphics g0) {
@@ -368,11 +351,11 @@ class FeedList extends JPanel {
 			g.setFont(getFont());
 			var fm = g.getFontMetrics();
 			var pill = !on && n > 0 ? (n > 99 ? "99+" : String.valueOf(n)) : null;
-			int pw = pill == null ? 0 : max(14, fm.stringWidth(pill) + 8);
+			int pw = pill == null ? 0 : max(14, fm.stringWidth(pill) + 8), room = pw > 0 ? pw + 3 : 0;
 			var text = label;
-			while (text.length() > 1 && fm.stringWidth(text) + pw + (pw > 0 ? 3 : 0) > w - 4) text = text.substring(0, text.length() - 1);
+			while (text.length() > 1 && fm.stringWidth(text) + room > w - 4) text = text.substring(0, text.length() - 1);
 			if (!text.equals(label)) text = text.substring(0, max(1, text.length() - 1)) + "…";
-			int tw = fm.stringWidth(text) + (pw > 0 ? pw + 3 : 0), x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
+			int tw = fm.stringWidth(text) + room, x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
 			g.setColor(on ? Color.WHITE : MUTED);
 			g.drawString(text, x, base);
 			if (pill != null) {
@@ -395,7 +378,7 @@ class FeedList extends JPanel {
 
 	public void addNotify() {
 		super.addNotify();
-		// Chat lines and Feed rows both slide a Patron's gradient; slideVisible repaints only the
+		// Chat lines and Feed rows both slide a Patron's gradient; slideOn repaints only the
 		// visible rows that move, and nothing while the list is hidden or "Animated names" is off.
 		slide.start();
 	}
@@ -405,7 +388,7 @@ class FeedList extends JPanel {
 		slide.stop();
 	}
 
-	void slideVisible() {
+	void slideOn() {
 		if (!list.isShowing() || !GradientLabel.animate || !GradientLabel.active) return;
 		for (int i = max(0, list.getFirstVisibleIndex()), last = list.getLastVisibleIndex(); i >= 0 && i <= last && i < model.getSize(); i++) if (moves(model.getElementAt(i))) repaintRow(i);
 	}
@@ -438,7 +421,7 @@ class FeedList extends JPanel {
 		}
 		pending.clear();
 		if (fresh.isEmpty()) return;
-		me = host == null ? null : host.myName();
+		me = ui.host == null ? null : ui.host.myName();
 		if (chat) {
 			// Oldest first at the bottom; follow it down unless the reader has scrolled up.
 			var stick = following;
@@ -501,13 +484,13 @@ class FeedList extends JPanel {
 		var box = clear(2);
 		input = new JTextField();
 		styleSearch(input);
-		input.setToolTipText(plainText(str(send, "hint")));
+		input.setToolTipText(plainTxt(str(send, "hint")));
 		((AbstractDocument) input.getDocument()).setDocumentFilter(new MaxLength(intOr(send, "max", 200)));
 		input.addActionListener(e -> sendNow());
 		// Escape hands the keyboard back to the game without sending.
 		input.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "anvil-game");
 		input.getActionMap().put("anvil-game", new AbstractAction() {
-			public void actionPerformed(ActionEvent e) { host.gameFocus(); }
+			public void actionPerformed(ActionEvent e) { ui.host.gameFocus(); }
 		});
 		var hint = small(str(send, "hint") + " — Enter to send", MUTED);
 		error.setVisible(false);
@@ -533,13 +516,13 @@ class FeedList extends JPanel {
 			showError(err);
 			if (err == null) {
 				input.setText("");
-				host.gameFocus();
+				ui.host.gameFocus();
 			}
 		});
 	}
 
 	void showError(String err) {
-		error.setText(plainText(err));
+		error.setText(plainTxt(err));
 		error.setVisible(err != null);
 		revalidate();
 	}
@@ -581,9 +564,9 @@ class FeedList extends JPanel {
 			int i = rowAt(e);
 			if (i < 0) return;
 			var r = model.getElementAt(i);
-			var chip = chipAt(r, list.getFontMetrics(SMALL), fromRight(i, e));
+			var chip = chipAt(r, list.getFontMetrics(SMALL), fromR(i, e));
 			if (chip != null) press(i, chip);
-			else if (obj(r, "on") != null) act.accept(obj(r, "on"));
+			else if (obj(r, "on") != null) ui.act(obj(r, "on"));
 		}
 	}
 
@@ -605,7 +588,7 @@ class FeedList extends JPanel {
 	 */
 	void quietly(JsonObject on, String rowId) {
 		if (!"post".equals(str(on, "a"))) {
-			act.accept(on);
+			ui.act(on);
 			return;
 		}
 		if (rowId != null) held.computeIfAbsent(rowId, k -> new Held()).posts++;
@@ -621,7 +604,7 @@ class FeedList extends JPanel {
 		});
 	}
 
-	void post(JsonObject on, Map<String, String> fields, Consumer<JsonObject> done) { host.post(str(on, "act"), strings(on.get("args")), fields, done); }
+	void post(JsonObject on, Map<String, String> fields, Consumer<JsonObject> done) { ui.host.post(str(on, "act"), strings(on.get("args")), fields, done); }
 
 	// ---- The model: one list, changed in batches -------------------------------------------------
 
@@ -684,20 +667,20 @@ class FeedList extends JPanel {
 	// ---- One renderer, reused for every row --------------------------------------------------------
 
 	Icon iconFor(JsonObject r) {
-		if (r.has("item") && items != null) {
+		if (r.has("item") && ui.items != null) {
 			int item = r.get("item").getAsInt();
 			return load(icons, item, f -> {
-				var img = items.getImage(item);
+				var img = ui.items.getImage(item);
 				img.onLoaded(() -> f.accept(img));
 			});
 		}
-		if (r.has("sprite") && sprites != null) {
+		if (r.has("sprite") && ui.sprites != null) {
 			int sprite = SPRITES.getOrDefault(str(r, "sprite"), -1);
-			return sprite < 0 ? null : load(spriteIcons, sprite, f -> sprites.getSpriteAsync(sprite, 0, f));
+			return sprite < 0 ? null : load(sprites2, sprite, f -> ui.sprites.getSpriteAsync(sprite, 0, f));
 		}
-		if (r.has("skill") && skills != null) {
+		if (r.has("skill") && ui.skills != null) {
 			try {
-				return skillIcons.computeIfAbsent(str(r, "skill").toUpperCase(Locale.ROOT), k -> resized(skills.getSkillImage(Skill.valueOf(k), true)));
+				return skillIcons.computeIfAbsent(str(r, "skill").toUpperCase(Locale.ROOT), k -> resized(ui.skills.getSkillImage(Skill.valueOf(k), true)));
 			} catch (IllegalArgumentException ignored) {
 				return null;
 			}
@@ -750,7 +733,7 @@ class FeedList extends JPanel {
 	}
 
 	/** A blank icon the size of a row's picture. */
-	static final Icon BLANK = new ImageIcon(new BufferedImage(ICON_W, ICON_H, BufferedImage.TYPE_INT_ARGB));
+	static final Icon BLANK = new ImageIcon(argb(ICON_W, ICON_H));
 
 	ChatCell chatCell = new ChatCell();
 
@@ -805,10 +788,9 @@ class FeedList extends JPanel {
 			g.setColor(mine ? MINE_BG : DARKER_GRAY_COLOR);
 			g.fillRect(0, 0, getWidth(), getHeight());
 			var fm = g.getFontMetrics(REGULAR);
-			int y = 0;
+			int y = grouped ? 0 : 6 + fm.getHeight();
 			if (!grouped) {
-				y = 6;
-				int x = PAD_X, base = y + fm.getAscent();
+				int x = PAD_X, base = 6 + fm.getAscent();
 				// A name in its team's colour; a Supporter keeps their own colour or gradient (their perk) with
 				// a dot of their team's colour in front. Only a role (HOST / MOD / TEAM-only) is spelled out.
 				var tag = fontSafe(str(r, "tag"));
@@ -817,8 +799,9 @@ class FeedList extends JPanel {
 				var grad = stops(r);
 				var whoColor = str(r, "whoColor");
 				var supporter = grad != null || !whoColor.isEmpty() && !"white".equals(whoColor);
+				var tagInk = color(str(r, "tagColor"), MUTED);
 				if (supporter && team) {
-					g.setColor(color(str(r, "tagColor"), MUTED));
+					g.setColor(tagInk);
 					g.fillOval(x, base - 7, 6, 6);
 					x += 10;
 				}
@@ -844,14 +827,14 @@ class FeedList extends JPanel {
 				x += nameW + 6;
 				g.setFont(SMALL);
 				if (role) {
-					g.setColor(color(str(r, "tagColor"), MUTED));
+					g.setColor(tagInk);
 					g.drawString(tag, x, base);
 				}
 				var when = when(r);
 				g.setColor(MUTED);
 				g.drawString(when, getWidth() - PAD_X - g.getFontMetrics().stringWidth(when), base);
-				y += fm.getHeight();
 			}
+
 			g.setFont(REGULAR);
 			g.setColor(color(str(r, "textColor"), TEXT_COLOR));
 			for (var line : lines) {
@@ -883,11 +866,11 @@ class FeedList extends JPanel {
 	}
 
 	/** Where a sliding gradient is in its 6s cycle (0 to 2, reflecting back), or 0 when it doesn't slide. */
-	static float phase(JsonObject r) { return moves(r) ? (GradientLabel.animationTimeMillis() % 6000) / 6000f * 2 : 0; }
+	static float phase(JsonObject r) { return moves(r) ? (GradientLabel.animMillis() % 6000) / 6000f * 2 : 0; }
 
 	/** A Supporter's tenure badge in their first colour, centred on {@code f}'s capitals at baseline {@code y}; its width. */
 	static int badge(Graphics2D g, Font f, int step, Color[] grad, Color ink, int x, int y) {
-		var b = AnvilPlugin.tenureSprite(step, (grad != null ? grad[0] : ink).getRGB() & 0xffffff, -1, AnvilPlugin.TENURE_PX);
+		var b = AnvilPlugin.tenureImg(step, (grad != null ? grad[0] : ink).getRGB() & 0xffffff, -1, AnvilPlugin.TENURE_PX);
 		var cap = f.createGlyphVector(g.getFontRenderContext(), "H").getVisualBounds().getHeight();
 		g.drawImage(b, x, y - (int) round(cap / 2 + b.getHeight() / 2.0), null);
 		return b.getWidth();
@@ -941,7 +924,7 @@ class FeedList extends JPanel {
 		if (a == null || a.size() < 2) return null;
 		var out = new ArrayList<Color>();
 		for (var e : a) {
-			var hex = ChatPalette.nameColor(e.isJsonPrimitive() ? e.getAsString() : null);
+			var hex = ChatPalette.nameCol(e.isJsonPrimitive() ? e.getAsString() : null);
 			if (hex == null) return null;
 			out.add(new Color(Integer.parseInt(hex, 16)));
 		}
@@ -976,7 +959,7 @@ class FeedList extends JPanel {
 	}
 
 	/** How far the mouse is left of row {@code i}'s right edge, inside its 6px inset. */
-	int fromRight(int i, MouseEvent e) {
+	int fromR(int i, MouseEvent e) {
 		var b = list.getCellBounds(i, i);
 		return b.x + b.width - 6 - e.getX();
 	}
@@ -1013,7 +996,7 @@ class FeedList extends JPanel {
 	}
 
 	class RowRenderer extends JPanel implements ListCellRenderer<JsonObject> {
-		JLabel icon = new ClipLabel(), line1 = new ClipLabel(), value = new ClipLabel(), gz = new ClipLabel();
+		JLabel icon = new ClipLabel(), line1 = new ClipLabel(), value = small("", MUTED), gz = small("", MUTED);
 		WhoLine line2 = new WhoLine();
 		Chips chips = new Chips();
 
@@ -1023,10 +1006,7 @@ class FeedList extends JPanel {
 			icon.setVerticalAlignment(JLabel.TOP);
 			icon.setPreferredSize(new Dimension(ICON_W, ICON_H));
 			line1.setFont(REGULAR);
-			value.setFont(SMALL);
 			value.setHorizontalAlignment(JLabel.RIGHT);
-			gz.setFont(SMALL);
-			gz.setForeground(MUTED);
 			gz.setHorizontalAlignment(JLabel.RIGHT);
 			var middle = put(row(0), line1, NORTH, line2, SOUTH);
 			// The second line: reaction pills when the row has them, else the plain gz/time text.
@@ -1051,22 +1031,17 @@ class FeedList extends JPanel {
 
 			var when = when(r);
 			var title = str(r, "title");
-			if (!title.isEmpty()) {
-				// A moment: the item on top, who got it (and their team) under it.
-				line1.setText(plainText(title));
-				line1.setForeground(color(str(r, "textColor"), Color.WHITE));
-				// Who got it, in the colours the site picked (a Supporter's own, else their team's), then
-				// "· Team" in the team's colour on a board.
-				line2.r = r;
-				line2.setVisible(true);
-			} else {
-				// A roll-up line ("+214 smaller drops…"): one plain line.
-				line1.setText(plainText(str(r, "text")));
-				line1.setForeground(color(str(r, "textColor"), MUTED));
-				line2.setVisible(false);
-			}
+			var moment = !title.isEmpty();
+			// A moment: the item on top, who got it (and their team) under it.
+			// A roll-up line ("+214 smaller drops…"): one plain line.
+			line1.setText(plainTxt(moment ? title : str(r, "text")));
+			line1.setForeground(color(str(r, "textColor"), moment ? Color.WHITE : MUTED));
+			// Who got it, in the colours the site picked (a Supporter's own, else their team's), then
+			// "· Team" in the team's colour on a board.
+			if (moment) line2.r = r;
+			line2.setVisible(moment);
 			var has = r.has("value");
-			value.setText(plainText(has ? str(r, "value") : when));
+			value.setText(plainTxt(has ? str(r, "value") : when));
 			value.setForeground(has ? GOLD : MUTED);
 			// Reactions as pills (GZ / Sad / Sit), so they read as buttons rather than labels; else the
 			// plain gz/time text.
@@ -1075,22 +1050,22 @@ class FeedList extends JPanel {
 			// The renderer is shared: a death's two pills after a GZ row's one need the space re-laid out,
 			// or "Sad" draws off the left edge until a hover repaints the row.
 			chips.invalidate();
-			chips.hover = index == hoverRow ? hoverChip : -1;
+			chips.hover = index == hoverRow ? hovChip : -1;
 			chips.setVisible(rowChips != null);
-			gz.setText(has ? plainText(when) : "");
+			gz.setText(has ? plainTxt(when) : "");
 			gz.setVisible(rowChips == null && has);
 			return this;
 		}
 	}
 
 	/** The row and pill under the mouse, lit by the renderer (-1: none). EDT. */
-	int hoverRow = -1, hoverChip = -1;
+	int hoverRow = -1, hovChip = -1;
 
 	void setHover(int row, int chip) {
-		if (row == hoverRow && chip == hoverChip) return;
+		if (row == hoverRow && chip == hovChip) return;
 		int was = hoverRow;
 		hoverRow = row;
-		hoverChip = chip;
+		hovChip = chip;
 		list.setCursor(Cursor.getPredefinedCursor(row >= 0 ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
 		for (int i : new int[]{was, row}) if (i >= 0 && i < model.getSize()) repaintRow(i);
 	}
@@ -1120,22 +1095,22 @@ class FeedList extends JPanel {
 	static int chipWidth(FontMetrics fm, JsonObject c) { return fm.stringWidth(chipText(c)) + 2 * CHIP_PAD; }
 
 	/**
-	 * The reaction chip {@code fromRight} px left of the row's right edge (inside its 6px inset), or
+	 * The reaction chip {@code fromR} px left of the row's right edge (inside its 6px inset), or
 	 * null. The pills' own geometry ({@link Chips}), so a click or hover lands on exactly what is drawn.
 	 */
-	static JsonObject chipAt(JsonObject r, FontMetrics fm, int fromRight) {
+	static JsonObject chipAt(JsonObject r, FontMetrics fm, int fromR) {
 		var c = chipsOf(r);
-		int at = c == null ? -1 : reactAt(c, fm, fromRight);
+		int at = c == null ? -1 : reactAt(c, fm, fromR);
 		return at < 0 ? null : c.get(at).getAsJsonObject();
 	}
 
-	/** Which pill {@code fromRight} px left of the row's right edge falls on (2px of slack), or -1. */
-	static int reactAt(JsonArray reacts, FontMetrics fm, int fromRight) {
+	/** Which pill {@code fromR} px left of the row's right edge falls on (2px of slack), or -1. */
+	static int reactAt(JsonArray reacts, FontMetrics fm, int fromR) {
 		int edge = 0;
 		for (int k = reacts.size() - 1; k >= 0; k--) {
 			int w = chipWidth(fm, reacts.get(k).getAsJsonObject());
 			// The rightmost pill also takes the row's 6px inset beside it, as the plain chips did.
-			if (fromRight >= (edge == 0 ? -6 : edge - 2) && fromRight <= edge + w + 2) return k;
+			if (fromR >= (edge == 0 ? -6 : edge - 2) && fromR <= edge + w + 2) return k;
 			edge += w + CHIP_SPACE;
 		}
 		return -1;

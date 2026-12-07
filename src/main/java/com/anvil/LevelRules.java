@@ -49,9 +49,9 @@ class LevelRules {
 	}
 
 	/** The highest round total crossed ({@code prev < M <= now}) that either set wants, or 0. */
-	static int totalMilestone(int prev, int now, Sets s) { return Math.max(totalMilestone(prev, now, s.clan), totalMilestone(prev, now, s.personal)); }
+	static int totalMs(int prev, int now, Sets s) { return Math.max(totalMs(prev, now, s.clan), totalMs(prev, now, s.personal)); }
 
-	static int totalMilestone(int prev, int now, LevelRules r) {
+	static int totalMs(int prev, int now, LevelRules r) {
 		if (r == null || r.totalStep <= 0) return 0;
 		// The highest multiple reached; if that is under the floor, every lower one is too.
 		int m = now / r.totalStep * r.totalStep;

@@ -17,7 +17,7 @@ import java.util.stream.*;
 /**
  * Plays a clip when the bingo banner fires, and another when a mission drops. No clips ship with the
  * plugin — users supply their own WAV/PCM files (the only format stock Java decodes) through
- * {@link #importSounds}, which copies them into {@code sounds/banner/} or {@code sounds/mission/}.
+ * {@link #addSounds}, which copies them into {@code sounds/banner/} or {@code sounds/mission/}.
  * The folder is what makes a clip a banner clip or a mission clip; there is no setting to keep in
  * step with it, and a mission folder left empty simply keeps the built-in chime. The old {@code .runelite/anvil-bingo-sounds}
  * folder is not readable from here and is not the one legacy directory the migration could carry, so
@@ -185,12 +185,12 @@ class BannerSoundService {
 	 * {@link AnvilConfig#bannerSoundClip()}; an empty allowlist means "every clip plays".
 	 */
 	boolean isSelected(String name) {
-		var sel = parseSelected(config.bannerSoundClip());
+		var sel = parseSel(config.bannerSoundClip());
 		return sel.isEmpty() || sel.contains(name.toLowerCase());
 	}
 
 	/** Parse the comma-separated clip allowlist into lowercased ".wav" filenames. Empty = play all. */
-	static Set<String> parseSelected(String csv) {
+	static Set<String> parseSel(String csv) {
 		var out = new LinkedHashSet<String>();
 		if (csv == null) return out;
 		for (var part : csv.split(",")) {
@@ -232,7 +232,7 @@ class BannerSoundService {
 			// The cycle is the allowlist (comma-separated filenames); empty = every clip is eligible.
 			// Each banner plays one at random from the eligible set, so a multi-clip cycle varies.
 			// Mission clips have no allowlist: the folder is already the choice of what plays.
-			var selected = kind == Kind.BANNER ? parseSelected(config.bannerSoundClip()) : Set.<String>of();
+			var selected = kind == Kind.BANNER ? parseSel(config.bannerSoundClip()) : Set.<String>of();
 			files.removeIf(f -> !selected.isEmpty() && !selected.contains(f.getFileName().toLowerCase()));
 			if (files.isEmpty()) return;
 
@@ -251,7 +251,7 @@ class BannerSoundService {
 	 * (may be null) is invoked with the successfully-copied filenames so the caller can confirm in chat;
 	 * it's skipped when the user cancels or nothing copied.
 	 */
-	void importSounds(Kind kind, Consumer<List<String>> onImported) {
+	void addSounds(Kind kind, Consumer<List<String>> onImported) {
 		SwingUtilities.invokeLater(() -> {
 			// Filepath.Chooser rather than a bare JFileChooser: the user picking a file is how a
 			// plugin is granted anything outside its own directory, and it is the same dialog they

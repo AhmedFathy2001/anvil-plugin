@@ -38,18 +38,9 @@ class ClogPage {
 		// client thread every time the log redraws — which is every keystroke while a player scrolls the
 		// log. No boxing, no allocation, no string building; a page is folded in a few hundred nanoseconds
 		// and the result is what stops us re-sending 125 identical pages.
-		var h = 0xcbf29ce484222325L;
-		h = fold(h, name == null ? 0 : name.hashCode());
-		h = fold(h, obtained);
-		h = fold(h, total);
-		for (int i = 0; i < itemIds.length; i++) {
-			h = fold(h, itemIds[i]);
-			h = fold(h, quantities[i]);
-		}
-		for (var e : this.counts.entrySet()) {
-			h = fold(h, e.getKey().hashCode());
-			h = fold(h, e.getValue());
-		}
+		var h = fold(fold(fold(0xcbf29ce484222325L, name == null ? 0 : name.hashCode()), obtained), total);
+		for (int i = 0; i < itemIds.length; i++) h = fold(fold(h, itemIds[i]), quantities[i]);
+		for (var e : this.counts.entrySet()) h = fold(fold(h, e.getKey().hashCode()), e.getValue());
 		hash = h;
 	}
 

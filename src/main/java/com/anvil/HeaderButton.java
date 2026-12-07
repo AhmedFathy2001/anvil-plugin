@@ -1,12 +1,9 @@
 package com.anvil;
 
-import static net.runelite.api.gameval.SpriteID.V2StoneButtonOut.*;
 import lombok.*;
 import java.util.function.*;
 
 import net.runelite.api.*;
-import net.runelite.api.gameval.SpriteID;
-import net.runelite.api.gameval.SpriteID.*;
 import net.runelite.api.widgets.*;
 
 /**
@@ -47,14 +44,19 @@ class HeaderButton {
 	 */
 	static final int WIDTH = 71, CORNER = 9, EDGE = 4, PARTS = 10, TEXT = 9, TEXT_IDLE = 0xd6d6d6;
 
-	/** The stone button as it sits: raised, on the light backing. */
-	static final int[] SPRITES_IDLE = {
-		SpriteID.TRADEBACKING, A_TOP_LEFT, A_TOP_RIGHT, A_BOTTOM_LEFT, A_BOTTOM_RIGHT, A_MAP_EDGE_LEFT, A_MAP_EDGE_TOP, A_MAP_EDGE_RIGHT, A_MAP_EDGE_BOTTOM };
+	/**
+	 * The stone button as it sits: raised, on the light backing. SpriteID.TRADEBACKING, then
+	 * V2StoneButtonOut's A_TOP_LEFT, A_TOP_RIGHT, A_BOTTOM_LEFT, A_BOTTOM_RIGHT, A_MAP_EDGE_LEFT,
+	 * A_MAP_EDGE_TOP, A_MAP_EDGE_RIGHT, A_MAP_EDGE_BOTTOM (929 to 936).
+	 */
+	static final int[] SPRITES_IDLE = {297, 929, 930, 931, 932, 933, 934, 935, 936},
 
-	/** The same button pressed in, on the dark backing — the game's own hover state for it. */
-	static final int[] SPRITES_HOVERED = {
-		SpriteID.TRADEBACKING_DARK, V2StoneButtonIn.A_TOP_LEFT, V2StoneButtonIn.A_TOP_RIGHT, V2StoneButtonIn.A_BOTTOM_LEFT, V2StoneButtonIn.A_BOTTOM_RIGHT,
-		V2StoneButtonIn.A_LEFT, V2StoneButtonIn.A_TOP, V2StoneButtonIn.A_RIGHT, V2StoneButtonIn.A_BOTTOM };
+	/**
+	 * The same button pressed in, on the dark backing — the game's own hover state for it.
+	 * SpriteID.TRADEBACKING_DARK, then V2StoneButtonIn's A_TOP_LEFT, A_TOP_RIGHT, A_BOTTOM_LEFT,
+	 * A_BOTTOM_RIGHT, A_LEFT, A_TOP, A_RIGHT, A_BOTTOM (921 to 928).
+	 */
+	SPRITES_HOVERED = {897, 921, 922, 923, 924, 925, 926, 927, 928};
 
 
 
@@ -226,7 +228,7 @@ class HeaderButton {
 			return;
 		}
 		if (!enabled.getAsBoolean()) {
-			if (parts != null) hideParts();
+			hideParts();
 			return;
 		}
 		render();
@@ -263,10 +265,8 @@ class HeaderButton {
 	 * rebuild underneath us".
 	 */
 	boolean stillAttached(Widget parent) {
-		if (parts == null || parts[TEXT] == null) return false;
-		var children = parent.getDynamicChildren();
-		if (children == null) return false;
-		for (var w : children) if (w == parts[TEXT]) return true;
+		var kids = parts == null || parts[TEXT] == null ? null : parent.getDynamicChildren();
+		if (kids != null) for (var w : kids) if (w == parts[TEXT]) return true;
 		return false;
 	}
 }

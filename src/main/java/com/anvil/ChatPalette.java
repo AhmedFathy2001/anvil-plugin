@@ -50,7 +50,7 @@ class ChatPalette {
 		if ("plain".equals(palette)) return new ChatPalette(null, false);
 		var m = new EnumMap<>(ANVIL.colors);
 		if (colors != null) for (var e : colors.entrySet()) {
-			var v = nameColor(e.getValue());
+			var v = nameCol(e.getValue());
 			if (v != null) m.put(Tone.of(e.getKey()), v);
 		}
 		return new ChatPalette(m, "custom".equals(palette));
@@ -67,15 +67,14 @@ class ChatPalette {
 	 * A name drawn letter by letter across 2–4 gradient stops ("#rrggbb"), or null when fewer than two
 	 * stops are valid. {@code safeName} must already be free of chat tags; spaces carry no colour.
 	 */
-	static String gradientName(String safeName, List<String> stops) { return gradientName(safeName, stops, 0); }
 
 	/**
 	 * The one chat-name renderer: callers choose the source or surface-derived palette, then this
 	 * handles static versus gradient markup and animation sampling.
 	 */
 	static String paintName(String safeName, String color, List<String> stops, double shift) {
-		var gradient = stops != null && stops.size() >= 2 ? gradientName(safeName, stops, shift) : null;
-		var solid = nameColor(color);
+		var gradient = stops != null && stops.size() >= 2 ? gradName(safeName, stops, shift) : null;
+		var solid = nameCol(color);
 		return gradient != null ? gradient
 			: solid != null && safeName != null && !safeName.isEmpty() ? "<col=" + solid + ">" + safeName + "</col>" : null;
 	}
@@ -86,8 +85,8 @@ class ChatPalette {
 	 */
 	static List<int[]> rgbOf(List<String> stops) {
 		var rgb = new ArrayList<int[]>();
-		for (var s : stops == null ? new ArrayList<String>() : stops) {
-			var hex = nameColor(s);
+		for (var s : stops == null ? List.<String>of() : stops) {
+			var hex = nameCol(s);
 			if (hex != null && rgb.size() < 4) {
 				int v = Integer.parseInt(hex, 16);
 				rgb.add(new int[]{(v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff});
@@ -110,7 +109,7 @@ class ChatPalette {
 		return out;
 	}
 
-	static String gradientName(String safeName, List<String> stops, double shift) {
+	static String gradName(String safeName, List<String> stops, double shift) {
 		var rgb = rgbOf(stops);
 		if (rgb.size() < 2 || safeName == null || safeName.isEmpty()) return null;
 		int n = safeName.codePointCount(0, safeName.length());
@@ -150,11 +149,7 @@ class ChatPalette {
 	 * and Supporter names and every letter of a gradient, whoever chose the colour.
 	 */
 	static String readable(String line, boolean opaque) {
-		var m = COL.matcher(line);
-		var out = new StringBuffer();
-		while (m.find()) m.appendReplacement(out, "<col=" + readableHex(m.group(1), opaque) + ">");
-		m.appendTail(out);
-		return out.toString();
+		return COL.matcher(line).replaceAll(m -> "<col=" + readableHex(m.group(1), opaque) + ">");
 	}
 
 	/**
@@ -162,8 +157,8 @@ class ChatPalette {
 	 * when it isn't a colour. readableHex answers bare "rrggbb", which Ui.teamColor refuses, so every
 	 * panel stop used to silently become its fallback (a white Tracking name, a one-colour Lookup name).
 	 */
-	static Color readableColor(String hex, boolean opaque, Color fallback) {
-		var v = nameColor(hex);
+	static Color readCol(String hex, boolean opaque, Color fallback) {
+		var v = nameCol(hex);
 		return v == null ? fallback : new Color(Integer.parseInt(readableHex(v, opaque), 16));
 	}
 
@@ -205,7 +200,7 @@ class ChatPalette {
 	}
 
 	/** A name colour from the site ("#rrggbb"), or null. */
-	static String nameColor(String s) {
+	static String nameCol(String s) {
 		var v = s == null ? "" : s.replace("#", "");
 		return HEX.matcher(v).matches() ? v.toLowerCase(Locale.ROOT) : null;
 	}

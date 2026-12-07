@@ -74,7 +74,7 @@ class PendingSubmissionStore {
 		var ext = isJpeg(pngBytes) ? ".jpg" : ".png";
 		var png = dir.joinSegment(id + ext);
 		try {
-			writeAtomic(png, pngBytes);
+			writeAtom(png, pngBytes);
 		} catch (IOException e) {
 			log.error("Proof image save failed: {}", e.getMessage());
 			return null;
@@ -82,11 +82,11 @@ class PendingSubmissionStore {
 
 		sub.screenshotFile = id + ext;
 		try {
-			writeAtomic(dir.joinSegment(id + ".json"), gson.toJson(sub));
+			writeAtom(dir.joinSegment(id + ".json"), gson.toJson(sub));
 		} catch (IOException e) {
 			log.error("Proof save failed: {}", e.getMessage());
 			// The PNG without its metadata is an orphan nothing will ever read.
-			deleteQuietly(png);
+			delQuiet(png);
 			return null;
 		}
 
@@ -106,7 +106,7 @@ class PendingSubmissionStore {
 			if (sub == null) {
 				// Written atomically, so unreadable means corrupt for good: gone, not re-warned every load forever.
 				log.warn("Dropped unreadable proof {}", f.getFileName());
-				deleteQuietly(f);
+				delQuiet(f);
 				continue;
 			}
 			if (sub.timestamp > 0 && now - sub.timestamp > MAX_AGE_MS) {
@@ -131,7 +131,7 @@ class PendingSubmissionStore {
 		var dir = dir();
 		if (dir == null || sub.screenshotFile == null) return;
 		try {
-			writeAtomic(dir.joinSegment(sub.screenshotFile.replaceAll("\\.(png|jpg)$", "") + ".json"), gson.toJson(sub));
+			writeAtom(dir.joinSegment(sub.screenshotFile.replaceAll("\\.(png|jpg)$", "") + ".json"), gson.toJson(sub));
 		} catch (IOException e) {
 			log.error("Proof update failed: {}", e.getMessage());
 		}

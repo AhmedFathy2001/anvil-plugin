@@ -21,19 +21,19 @@ public class RaidKillCountTest
 	@Test
 	public void aModeCreditsItsBaseRaid()
 	{
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Tombs of Amascut", "Tombs of Amascut: Expert Mode"));
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Tombs of Amascut", "Tombs of Amascut: Entry Mode"));
+		assertTrue(AnvilPlugin.kcLineOf("Tombs of Amascut", "Tombs of Amascut: Expert Mode"));
+		assertTrue(AnvilPlugin.kcLineOf("Tombs of Amascut", "Tombs of Amascut: Entry Mode"));
 		// CoX Challenge Mode carries no colon in the game's line — punctuation is normalised away, so
 		// the two spellings behave the same.
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Chambers of Xeric", "Chambers of Xeric Challenge Mode"));
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Theatre of Blood", "Theatre of Blood: Hard Mode"));
+		assertTrue(AnvilPlugin.kcLineOf("Chambers of Xeric", "Chambers of Xeric Challenge Mode"));
+		assertTrue(AnvilPlugin.kcLineOf("Theatre of Blood", "Theatre of Blood: Hard Mode"));
 	}
 
 	@Test
 	public void theSameActivityStillMatchesItself()
 	{
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Zulrah", "Zulrah"));
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Tombs of Amascut", "Tombs of Amascut"));
+		assertTrue(AnvilPlugin.kcLineOf("Zulrah", "Zulrah"));
+		assertTrue(AnvilPlugin.kcLineOf("Tombs of Amascut", "Tombs of Amascut"));
 	}
 
 	@Test
@@ -41,15 +41,15 @@ public class RaidKillCountTest
 	{
 		// The boundary is what stops a short name swallowing a longer one once punctuation is gone.
 		// A mode adds WORDS; it never merely extends one.
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Kree", "Kree'Arra"));
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Cerb", "Cerberus"));
+		assertFalse(AnvilPlugin.kcLineOf("Kree", "Kree'Arra"));
+		assertFalse(AnvilPlugin.kcLineOf("Cerb", "Cerberus"));
 	}
 
 	@Test
 	public void adifferentActivityNeverMatches()
 	{
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Tombs of Amascut", "Chambers of Xeric"));
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Zulrah", "Vorkath"));
+		assertFalse(AnvilPlugin.kcLineOf("Tombs of Amascut", "Chambers of Xeric"));
+		assertFalse(AnvilPlugin.kcLineOf("Zulrah", "Vorkath"));
 	}
 
 	@Test
@@ -57,17 +57,17 @@ public class RaidKillCountTest
 	{
 		// Direction matters. A drop from the mode should not be answered by the base raid's line —
 		// only the other way round, which is the direction RuneLite's naming actually produces.
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Tombs of Amascut: Expert Mode", "Tombs of Amascut"));
+		assertFalse(AnvilPlugin.kcLineOf("Tombs of Amascut: Expert Mode", "Tombs of Amascut"));
 	}
 
 	private static AnvilPlugin sawLine(String name, int kc, long agoMs)
 	{
 		AnvilPlugin p = new AnvilPlugin();
-		p.lastKcName = name;
-		p.lastKcValue = kc;
-		p.lastKcAtMs = AnvilPlugin.now() - agoMs;
-		p.raidLineOpen = AnvilPlugin.isRaidLine(name);
-		p.killCounts.put("tombs of amascut", 144);
+		p.kcLast = name;
+		p.kcLastN = kc;
+		p.kcLastAt = AnvilPlugin.now() - agoMs;
+		p.raidOpen = AnvilPlugin.isRaidLine(name);
+		p.kcs.put("tombs of amascut", 144);
 		return p;
 	}
 
@@ -76,25 +76,25 @@ public class RaidKillCountTest
 	{
 		// Wardens die, the Expert line says 11, the chest is opened minutes later, still in the raid: not normal-mode 144.
 		AnvilPlugin p = sawLine("Tombs of Amascut: Expert Mode", 11, 3 * 60_000L);
-		assertEquals(Integer.valueOf(11), p.killCountFor("Tombs of Amascut"));
+		assertEquals(Integer.valueOf(11), p.kcFor("Tombs of Amascut"));
 		// Out of the raid (the next tick outside an instance closes it): the line answers nothing more.
-		p.raidLineOpen = false;
-		assertEquals(Integer.valueOf(144), p.killCountFor("Tombs of Amascut"));
+		p.raidOpen = false;
+		assertEquals(Integer.valueOf(144), p.kcFor("Tombs of Amascut"));
 	}
 
 	@Test
 	public void aRaidCountNeverLeaksOntoAnotherSource()
 	{
 		AnvilPlugin p = sawLine("Tombs of Amascut: Expert Mode", 144, 5 * 60_000L);
-		p.killCounts.put("zulrah", 50);
+		p.kcs.put("zulrah", 50);
 		// Another boss's drop answers with its own count, never the raid's.
-		assertEquals(Integer.valueOf(50), p.killCountFor("Zulrah"));
-		assertEquals(null, p.killCountFor("Vorkath"));
+		assertEquals(Integer.valueOf(50), p.kcFor("Zulrah"));
+		assertEquals(null, p.kcFor("Vorkath"));
 		// Another raid's chest neither.
-		assertEquals(null, p.killCountFor("Chambers of Xeric"));
-		assertEquals(null, p.killCountFor("Theatre of Blood"));
+		assertEquals(null, p.kcFor("Chambers of Xeric"));
+		assertEquals(null, p.kcFor("Theatre of Blood"));
 		// A clue casket or a skilling pet has no kill line of its own.
-		assertEquals(null, p.killCountFor("Clue Scroll (elite)"));
+		assertEquals(null, p.kcFor("Clue Scroll (elite)"));
 	}
 
 	@Test
@@ -102,12 +102,12 @@ public class RaidKillCountTest
 	{
 		AnvilPlugin p = sawLine("Tombs of Amascut: Expert Mode", 11, 5 * 60_000L);
 		// A Zulrah kill after the raid: the old raid line no longer answers anything, even for ToA.
-		p.lastKcName = "Zulrah";
-		p.raidLineOpen = false;
-		p.lastKcValue = 51;
-		p.lastKcAtMs = AnvilPlugin.now() - 2 * 60_000L;
-		assertFalse(p.kcLineFresh());
-		assertEquals(Integer.valueOf(144), p.killCountFor("Tombs of Amascut")); // the stored count, not the line's 11
+		p.kcLast = "Zulrah";
+		p.raidOpen = false;
+		p.kcLastN = 51;
+		p.kcLastAt = AnvilPlugin.now() - 2 * 60_000L;
+		assertFalse(p.kcFresh());
+		assertEquals(Integer.valueOf(144), p.kcFor("Tombs of Amascut")); // the stored count, not the line's 11
 	}
 
 	@Test
@@ -116,23 +116,23 @@ public class RaidKillCountTest
 		AnvilPlugin p = sawLine("Chambers of Xeric Challenge Mode", 17, 60_000L);
 		assertEquals("Chambers of Xeric Challenge Mode", p.kcLineFor("Chambers of Xeric"));
 		assertEquals(null, p.kcLineFor("Zulrah"));
-		p.raidLineOpen = false;
-		p.lastKcAtMs = AnvilPlugin.now() - 5 * 60_000L;
+		p.raidOpen = false;
+		p.kcLastAt = AnvilPlugin.now() - 5 * 60_000L;
 		assertEquals(null, p.kcLineFor("Chambers of Xeric"));
 	}
 
 	@Test
 	public void aBossLineStillGoesStaleAfterAMinute()
 	{
-		assertTrue(sawLine("Zulrah", 50, 30_000L).kcLineFresh());
-		assertFalse(sawLine("Zulrah", 50, 3 * 60_000L).kcLineFresh());
+		assertTrue(sawLine("Zulrah", 50, 30_000L).kcFresh());
+		assertFalse(sawLine("Zulrah", 50, 3 * 60_000L).kcFresh());
 	}
 
 	@Test
 	public void nothingMatchesNothing()
 	{
-		assertFalse(AnvilPlugin.kcLineBelongsTo(null, "Zulrah"));
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Zulrah", null));
-		assertFalse(AnvilPlugin.kcLineBelongsTo("", "Zulrah"));
+		assertFalse(AnvilPlugin.kcLineOf(null, "Zulrah"));
+		assertFalse(AnvilPlugin.kcLineOf("Zulrah", null));
+		assertFalse(AnvilPlugin.kcLineOf("", "Zulrah"));
 	}
 }

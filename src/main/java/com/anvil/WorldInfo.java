@@ -22,10 +22,10 @@ class WorldInfo {
 	 */
 	static final Set<WorldType> SEPARATE_SAVE = EnumSet.of(
 		SEASONAL, DEADMAN, HARDCORE_MAIN, TOURNAMENT_WORLD,
-		BETA_WORLD, FRESH_START_WORLD);
+		BETA_WORLD, FRESH_START_WORLD),
 
 	/** Minigame worlds with a preset loadout or no save: their levels never post. */
-	static final Set<WorldType> PRESET = EnumSet.of(
+	PRESET = EnumSet.of(
 		PVP_ARENA, QUEST_SPEEDRUNNING, LAST_MAN_STANDING, NOSAVE_MODE);
 
 	/** Longest activity line sent. World-list activities are short; this only bounds a surprise. */
@@ -61,8 +61,8 @@ class WorldInfo {
 	}
 
 	/** Is this world a separate save (Leagues, Deadman, hardcore, …)? */
-	static boolean separateSave(Collection<WorldType> types) { return types != null && !Collections.disjoint(types, SEPARATE_SAVE); }
+	static boolean ownSave(Collection<WorldType> types) { return types != null && !Collections.disjoint(types, SEPARATE_SAVE); }
 
 	/** May a level-up post here? The main game, or a separate save the site sent level rules for. */
-	static boolean levelsPost(Collection<WorldType> types, boolean modeRules) { return (types == null || Collections.disjoint(types, PRESET)) && (!separateSave(types) || modeRules); }
+	static boolean levelsOn(Collection<WorldType> types, boolean modeRules) { return (types == null || Collections.disjoint(types, PRESET)) && (!ownSave(types) || modeRules); }
 }

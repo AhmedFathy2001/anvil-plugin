@@ -75,27 +75,17 @@ class ProfileLookup {
 	 * there — the same carve-out the hiscores plugin makes.
 	 */
 	static int listPlacement(int groupId, String option) {
-		var nameList = NAME_LISTS.contains(groupId) || (groupId == CHATBOX && !"Kick".equals(option));
-		if (!nameList || option == null) return 0;
-		if (AFTER_OPTIONS.contains(option)) return 1;
-		return BEFORE_OPTIONS.contains(option) ? -1 : 0;
+		return option == null || !(NAME_LISTS.contains(groupId) || groupId == CHATBOX && !"Kick".equals(option)) ? 0
+			: AFTER_OPTIONS.contains(option) ? 1 : BEFORE_OPTIONS.contains(option) ? -1 : 0;
 	}
 
 	/** Whether the per-surface setting lets the entry onto names in this interface. */
-	boolean surfaceOn(int groupId) {
-		switch (groupId) {
-			case CHATBOX:
-			case PM_CHAT:
-				return config.lookupChat();
-			case CLANS_SIDEPANEL:
-			case CLANS_GUEST_SIDEPANEL:
-				return config.lookupClan();
-			case CHATCHANNEL_CURRENT:
-				return config.lookupFriendsChat();
-			default:
-				return config.lookupLists();
-		}
+	boolean surfaceOn(int g) {
+		return g == CHATBOX || g == PM_CHAT ? config.lookupChat()
+			: g == CLANS_SIDEPANEL || g == CLANS_GUEST_SIDEPANEL ? config.lookupClan()
+			: g == CHATCHANNEL_CURRENT ? config.lookupFriendsChat() : config.lookupLists();
 	}
+
 
 	/**
 	 * The menu index for our entry. {@code -1} goes on top of the option just added, which in the
@@ -108,7 +98,7 @@ class ProfileLookup {
 
 	void startUp() {
 		eventBus.register(this);
-		syncPlayerItem();
+		syncItem();
 	}
 
 	void shutDown() {
@@ -127,7 +117,7 @@ class ProfileLookup {
 	}
 
 	/** Add or remove the in-world player item to match the settings. Called on start and config change. */
-	void syncPlayerItem() {
+	void syncItem() {
 		var want = config.profileLookupMenu() && config.lookupPlayers();
 		if (want == playerItemShown) return;
 		if (want) menuManager.addPlayerMenuItem(OPTION);

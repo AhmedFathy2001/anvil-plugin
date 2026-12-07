@@ -55,11 +55,11 @@ class DeathAttribution {
 		attackers.put(name, nowMs);
 		if (player) players.add(name);
 		else players.remove(name);
-		while (attackers.size() > 24 /* MAX_ATTACKERS */) stoppedTargetingUs(attackers.keySet().iterator().next());
+		while (attackers.size() > 24 /* MAX_ATTACKERS */) leftUs(attackers.keySet().iterator().next());
 	}
 
 	/** Something stopped targeting us — it is no longer a candidate for killing us. */
-	synchronized void stoppedTargetingUs(String name) {
+	synchronized void leftUs(String name) {
 		if (name == null) return;
 		attackers.remove(name);
 		players.remove(name);
@@ -101,7 +101,8 @@ class DeathAttribution {
 	 */
 	synchronized String killer(String weWereFighting, long nowMs, Predicate<String> near) {
 		if (lastDamageAt <= 0 || nowMs - lastDamageAt > DAMAGE_WINDOW_MS || attackers.isEmpty()) return null;
-		if (weWereFighting != null && !weWereFighting.isEmpty()) for (var name : attackers.keySet()) if (Rsn.same(name, weWereFighting) && near.test(name)) return name;
+		// Rsn.same never matches a null or empty name, so no guard is needed for those.
+		for (var name : attackers.keySet()) if (Rsn.same(name, weWereFighting) && near.test(name)) return name;
 		String newest = null;
 		var newestAt = Long.MIN_VALUE;
 		for (var entry : attackers.entrySet()) if (entry.getValue() >= newestAt && near.test(entry.getKey())) {

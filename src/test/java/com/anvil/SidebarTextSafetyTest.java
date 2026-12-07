@@ -9,7 +9,7 @@ import static org.junit.Assert.assertTrue;
 /**
  * §2/§6 — the Swing plain-text guard for federated strings. A {@link javax.swing.JLabel} renders as HTML when
  * its text begins with {@code <html}, so an untrusted clan/tile/activity name could inject markup;
- * {@link AnvilSidebarPanel#plainText(String)} (which every federated field routes through) must neutralize it.
+ * {@link AnvilSidebarPanel#plainTxt(String)} (which every federated field routes through) must neutralize it.
  * The authoritative check is {@link BasicHTML#isHTMLString(String)} — exactly what the label UI uses; if it
  * returns {@code false} for our output, Swing renders verbatim (no markup, no injection).
  */
@@ -22,7 +22,7 @@ public class SidebarTextSafetyTest
 		assertTrue("precondition: the raw string WOULD be treated as HTML by a JLabel",
 			BasicHTML.isHTMLString(injected));
 
-		String safe = Ui.plainText(injected);
+		String safe = Ui.plainTxt(injected);
 		assertFalse("sanitized federated string must NOT be treated as HTML", BasicHTML.isHTMLString(safe));
 		assertFalse("no live '<html' prefix survives", safe.toLowerCase().startsWith("<html"));
 		assertTrue("the intended text is still visible (as literal, escaped markup)", safe.contains("pwned"));
@@ -34,7 +34,7 @@ public class SidebarTextSafetyTest
 		// A JLabel trims leading whitespace before its HTML sniff, and the tag match is case-insensitive.
 		for (String injected : new String[] { "   <HTML>x</HTML>", "\t<Html><i>y</i>", "<html>" })
 		{
-			String safe = Ui.plainText(injected);
+			String safe = Ui.plainTxt(injected);
 			assertFalse("‘" + injected + "’ must not render as HTML", BasicHTML.isHTMLString(safe));
 		}
 	}
@@ -42,17 +42,17 @@ public class SidebarTextSafetyTest
 	@Test
 	public void ordinaryStringsPassThroughUnchanged()
 	{
-		assertEquals("Clan A", Ui.plainText("Clan A"));
-		assertEquals("Any barrows item", Ui.plainText("Any barrows item"));
-		assertEquals("You + Kayle", Ui.plainText("You + Kayle"));
+		assertEquals("Clan A", Ui.plainTxt("Clan A"));
+		assertEquals("Any barrows item", Ui.plainTxt("Any barrows item"));
+		assertEquals("You + Kayle", Ui.plainTxt("You + Kayle"));
 		// A stray '<' that isn't the HTML trigger is left alone (JLabel wouldn't treat it as HTML either).
-		assertEquals("<3 clan", Ui.plainText("<3 clan"));
-		assertFalse(BasicHTML.isHTMLString(Ui.plainText("<3 clan")));
+		assertEquals("<3 clan", Ui.plainTxt("<3 clan"));
+		assertFalse(BasicHTML.isHTMLString(Ui.plainTxt("<3 clan")));
 	}
 
 	@Test
 	public void nullBecomesEmpty()
 	{
-		assertEquals("", Ui.plainText(null));
+		assertEquals("", Ui.plainTxt(null));
 	}
 }

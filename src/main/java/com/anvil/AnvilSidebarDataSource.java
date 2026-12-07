@@ -41,32 +41,33 @@ public class AnvilSidebarDataSource {
 	PanelActions actionsFor() {
 		var p = plugin;
 		if (p == null) return PanelActions.NONE;
-		var profile = p.clogOpen && p.supportsProfileSync();
+		var profile = p.clogOpen && p.syncOk();
 		if (!p.isAdmin()) return new PanelActions(false, profile, null);
 		// Admin — but the roster comes from the clan channel, so it has to be readable. The CACHED
 		// answer: this runs while the panel paints, on the EDT, where asking the client directly is a
 		// thread violation.
 		var scrape = p.isClanRosterReadable();
-		return new PanelActions(scrape, profile, scrape ? null : "Join your clan channel to sync the roster");
+		return new PanelActions(scrape, profile, scrape ? null : AnvilPlugin.msg("rosterJoin")
+);
 	}
 
 	/** A character's Supporter look from the plugin's own list (ChatFlair), or null. */
 	ChatFlair.Entry flairOf(String rsn) { return fromPlugin(p -> p.flairOf(rsn), null); }
 
 	/** Is this clip in the play cycle? */
-	boolean bannerSoundOn(String clip) { return fromPlugin(p -> p.bannerSound.isSelected(clip), false); }
+	boolean soundIsOn(String clip) { return fromPlugin(p -> p.bannerSound.isSelected(clip), false); }
 
 	/** Flip one clip in or out of the cycle. */
-	void toggleBannerSound(String clip) { withPlugin(p -> p.toggleBannerSound(clip)); }
+	void toggleSound(String clip) { withPlugin(p -> p.toggleSound(clip)); }
 
 	/** Copy the sounds folder's path — hub releases may not open a file manager (see Clipboards). */
-	void copyBannerSoundsPath() { withPlugin(AnvilPlugin::copyBannerSoundsPath); }
+	void soundsPath() { withPlugin(AnvilPlugin::soundsPath); }
 
 	/** Import a .wav into {@code kind}'s clips folder. */
-	void importSounds(BannerSoundService.Kind kind) { withPlugin(p -> p.importSounds(kind)); }
+	void addSounds(BannerSoundService.Kind kind) { withPlugin(p -> p.addSounds(kind)); }
 
 	/** {@code kind}'s clips; for missions, the folder that decides between a clip and the built-in chime. */
-	List<String> sounds(BannerSoundService.Kind kind) { return fromPlugin(p -> p.bannerSound.listClips(kind), Collections.emptyList()); }
+	List<String> sounds(BannerSoundService.Kind kind) { return fromPlugin(p -> p.bannerSound.listClips(kind), List.of()); }
 
 	/**
 	 * The STARTING SHOT this account still owes on the addressed clan's live event (site lib/startProof),
@@ -81,14 +82,6 @@ public class AnvilSidebarDataSource {
 		return sp != null && sp.required && sp.drawn && sp.needsUpload && AnvilOverlay.isEventActive(cfg.event) ? sp : null;
 	}
 
-	/**
-	 * Whether this event's tiles can be pinned as in-game widgets: it is one of the live boards you're
-	 * playing, or one still waiting to start (pinned early, it counts down and goes live at the whistle).
-	 */
-	boolean canTrackTiles(int eventId, boolean preStart) {
-		var cfg = config.get();
-		return eventId > 0 && (preStart || cfg != null && cfg.live(eventId)) && fromPlugin(p -> p.supportsTileTracker() && p.inGame(), false);
-	}
 
 	/** The live board's event id, or 0 with none. */
 	int activeEventId() {
@@ -97,7 +90,7 @@ public class AnvilSidebarDataSource {
 	}
 
 	/** Take + file the starting shot. No-op where {@link #startProof()} is null. Never blocks the EDT. */
-	void captureStartProof() {
+	void captureProof() {
 		var capture = startProofCapture;
 		if (capture != null) capture.run();
 	}
@@ -107,7 +100,7 @@ public class AnvilSidebarDataSource {
 	 * clan (a 404 config) — the You and Lookup tabs are exactly what someone without a clan should
 	 * still get. False ⇒ no tabs, and a lookup opens the browser.
 	 */
-	boolean supportsPluginUi() { return config.get() != null || apiClient.signedInWithoutClan(); }
+	boolean uiReady() { return config.get() != null || apiClient.clanlessIn(); }
 
 	/** The game's name lists for Lookup's suggestions; {@code then} runs on the client thread. */
 	void lookupNames(Consumer<LookupSuggestions.Names> then) {
@@ -118,9 +111,6 @@ public class AnvilSidebarDataSource {
 
 	/** The character logged in right now, or null at the login screen. */
 	String myRsn() { return apiClient.getCurrentRsn(); }
-
-	/** The Jagex Launcher's character, before the login stamps one (sent as X-RSN-Hint). */
-	String rsnHint() { return apiClient.getRsnHint(); }
 
 	// ── The clan switcher's data ────────────────────────────────────────────────────────────────
 	//
@@ -134,29 +124,21 @@ public class AnvilSidebarDataSource {
 	 */
 	void refreshConfig(boolean force) {
 		withPlugin(p -> {
-			p.refreshConfigForSidebar(force);
+			p.sidebarRefresh(force);
 			if (force) {
 				// Each on its own: one failing must not skip the rest (or the panel redraw after them).
-				p.safely("admin probe", p::reprobeAdminNow);
+				p.safely("admin probe", p::reprobeNow);
 				p.safely("look", p::refreshLook);
-				p.safely("chat flair", p::refreshChatFlairNow);
+				p.safely("chat flair", p::flairNow);
 			}
 		});
 	}
 
-	/**
-	 * Is the place the site answered for a creator space (a streamer's events, no in-game clan)? The
-	 * site sends {@code activeClan.kind = "creator"} for one; older sites send nothing, which reads as a clan.
-	 */
-	boolean activeIsSpace() {
-		var cfg = config.get();
-		return cfg != null && cfg.activeClan != null && "creator".equals(cfg.activeClan.kind);
-	}
 
 	/** Every clan the signed-in person holds a seat in. Empty on an older site, or before the first poll. */
 	List<PluginConfigResponse.ClanRef> clans() {
 		var cfg = config.get();
-		return cfg == null ? Collections.emptyList() : cfg.switchableClans();
+		return cfg == null ? List.of() : cfg.switchClans();
 	}
 
 	/** The member's explicit pick, or "" when they are on Auto and the site is deciding. */

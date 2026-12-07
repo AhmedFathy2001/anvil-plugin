@@ -27,7 +27,7 @@ class RaidGates {
 	 * (you included) and {@code partySize} the party the game reports: seeing fewer names than that
 	 * means someone was never on screen, so the run can't be vouched for.
 	 */
-	static String wholePartyFromTeam(Collection<String> seen, Set<String> team, int partySize) {
+	static String partyFromTeam(Collection<String> seen, Set<String> team, int partySize) {
 		if (empty(team)) return msg("raidNoRoster");
 		int named = 0;
 		for (var name : seen) {

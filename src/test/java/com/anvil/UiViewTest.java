@@ -593,7 +593,7 @@ public class UiViewTest
 		click(v, "Lab #5");
 		host.pending.get(1).accept(view(String.format(board, "Board 5")));
 		click(v, "‹ All events");
-		// A poll (askAgainNow / boardChanged) before the list lands asks for the list, not the board left behind.
+		// A poll (askNow / boardMoved) before the list lands asks for the list, not the board left behind.
 		v.refresh();
 		assertEquals("home{open=events}", host.loads.get(3));
 		host.pending.get(3).accept(view("{\"t\":\"col\",\"c\":[{\"t\":\"text\",\"s\":\"Lab #31\",\"on\":{\"a\":\"load\",\"v\":\"board\",\"args\":{\"event\":\"31\",\"back\":\"events\"}}}]}"));

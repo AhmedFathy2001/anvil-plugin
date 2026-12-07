@@ -5,7 +5,6 @@ import static com.anvil.AnvilPlugin.now;
 import static java.lang.Math.*;
 import lombok.*;
 import com.google.gson.*;
-import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.*;
@@ -113,13 +112,13 @@ class NotifyOutbox {
 			}
 			var it = readJson(gson, f, Item.class);
 			if (it != null && it.id != null && it.url != null && it.payload != null && f.getFileName().equals(it.id + ".json")) found.add(it);
-			else deleteQuietly(f);
+			else delQuiet(f);
 		}
 		// A screenshot whose entry never made it to disk is an orphan nothing will read.
 		for (var png : pngs) {
 			var n = png.getFileName();
 			var id = n.substring(0, n.length() - 4);
-			if (found.stream().noneMatch(it -> it.id.equals(id))) deleteQuietly(png);
+			if (found.stream().noneMatch(it -> it.id.equals(id))) delQuiet(png);
 		}
 		if (found.isEmpty()) return;
 		synchronized (this) {
@@ -136,14 +135,13 @@ class NotifyOutbox {
 		var d = ensureDir(dir);
 		item.pngBytes = png == null ? 0 : png.length;
 		if (d == null) item.png = png;
-		else {
-			try {
-				if (png != null && png.length > 0) writeAtomic(d.joinSegment(item.id + ".png"), png);
-				writeAtomic(d.joinSegment(item.id + ".json"), gson.toJson(item));
-			} catch (Exception e) {
-				item.png = png; // keep it for this session at least
-			}
+		else try {
+			if (png != null && png.length > 0) writeAtom(d.joinSegment(item.id + ".png"), png);
+			writeAtom(d.joinSegment(item.id + ".json"), gson.toJson(item));
+		} catch (Exception e) {
+			item.png = png; // keep it for this session at least
 		}
+
 		synchronized (this) {
 			items.add(item);
 			prune(now());
@@ -166,18 +164,13 @@ class NotifyOutbox {
 			items.clear();
 			cancel();
 		}
-		all.forEach(this::deleteFiles);
+		all.forEach(this::delFiles);
 	}
 
 	/** Plugin stopping: cancel the timer; the files stay for next time. */
 	synchronized void stop() { cancel(); }
 
-	void cancel() {
-		if (task != null) {
-			task.cancel(false);
-			task = null;
-		}
-	}
+	void cancel() { task = AnvilPlugin.cancel(task); }
 
 	/** Call with the monitor held. */
 	void prune(long now) {
@@ -185,7 +178,7 @@ class NotifyOutbox {
 		if (evict.isEmpty()) return;
 		items.removeAll(evict);
 		log.info("Dropped {} stale notification(s)", evict.size());
-		onPool(() -> evict.forEach(this::deleteFiles));
+		onPool(() -> evict.forEach(this::delFiles));
 	}
 
 	/** Call with the monitor held. */
@@ -237,7 +230,7 @@ class NotifyOutbox {
 					// Only while still queued: a sign-out's clear() meanwhile must not get its file back.
 					var d = dir;
 					if (d != null && items.contains(it)) try {
-						writeAtomic(d.joinSegment(it.id + ".json"), gson.toJson(it));
+						writeAtom(d.joinSegment(it.id + ".json"), gson.toJson(it));
 					} catch (Exception e) {
 					}
 				}
@@ -262,15 +255,15 @@ class NotifyOutbox {
 		synchronized (this) {
 			items.remove(it);
 		}
-		deleteFiles(it);
+		delFiles(it);
 	}
 
-	void deleteFiles(Item it) {
+	void delFiles(Item it) {
 		var d = dir;
 		if (d == null || it.id == null) return;
 		try {
-			deleteQuietly(d.joinSegment(it.id + ".json"));
-			deleteQuietly(d.joinSegment(it.id + ".png"));
+			delQuiet(d.joinSegment(it.id + ".json"));
+			delQuiet(d.joinSegment(it.id + ".png"));
 		} catch (RuntimeException ignored) {
 			// joinSegment refusing a name read back from disk: nothing of ours to delete.
 		}

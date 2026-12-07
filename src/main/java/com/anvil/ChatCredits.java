@@ -16,11 +16,11 @@ class ChatCredits {
 	static final long WINDOW_MS = 30 * 60_000;
 
 	/** itemId → {quantity still owed, when it was credited}. */
-	Map<Integer, long[]> owed = new HashMap<>();
+	Map<Integer, long[]> owed = new HashMap<>(),
 	/** itemId → {quantity a claim just absorbed, when}: one drop reaches here several times (ServerNpcLoot,
 	 *  NpcLootReceived, LootReceived, the clan's "received a drop" line), and every repeat must be absorbed,
 	 *  not only the first (a new clog-slot Obsidian cape counted twice). */
-	Map<Integer, long[]> spent = new HashMap<>();
+	spent = new HashMap<>();
 
 	synchronized void note(Collection<ItemStack> credited, long now) {
 		for (var s : credited) {

@@ -61,10 +61,7 @@ class PushSocket extends WebSocketListener {
 	void close() {
 		live = false;
 		lost();
-		if (pending != null) {
-			pending.cancel(false);
-			pending = null;
-		}
+		pending = AnvilPlugin.cancel(pending);
 		if (socket != null) {
 			socket.close(1000, null);
 			socket = null;
@@ -108,9 +105,11 @@ class PushSocket extends WebSocketListener {
 	Response ask(Request r, long timeoutMs) throws IOException {
 		var s = socket;
 		var sc = scope;
+		var u = r.url();
+
 		// The socket may sit on a subdomain of the site (config server.push); a request for any other host never rides it.
 		var sh = s == null ? "" : s.request().url().host();
-		if (!live || sc == null || !sc.contains(":t") || !sh.equals(r.url().host()) && !sh.endsWith("." + r.url().host())) return null;
+		if (!live || sc == null || !sc.contains(":t") || !sh.equals(u.host()) && !sh.endsWith("." + u.host())) return null;
 		var auth = r.header("Authorization");
 		if (auth != null && !auth.equals(s.request().header("Authorization"))) return null;
 		var q = new JsonObject();
@@ -129,7 +128,8 @@ class PushSocket extends WebSocketListener {
 		synchronized (this) {
 			i = ++askId;
 		}
-		RuleEngine.put(q, "t", "q", "i", i, "m", r.method(), "p", r.url().encodedPath() + (r.url().encodedQuery() == null ? "" : "?" + r.url().encodedQuery()));
+		RuleEngine.put(q, "t", "q", "i", i, "m", r.method(), "p", u.encodedPath() + (u.encodedQuery() == null ? "" : "?" + u.encodedQuery()));
+
 		q.add("h", h);
 		if (auth != null) q.addProperty("a", 1);
 		var f = new CompletableFuture<JsonObject>();
@@ -145,13 +145,13 @@ class PushSocket extends WebSocketListener {
 		try {
 			a = f.get(read ? 8_000 : timeoutMs > 0 ? timeoutMs : 60_000, TimeUnit.MILLISECONDS);
 		} catch (TimeoutException e) {
-			asks.remove(i);
 			if (read) return null;
 			throw new InterruptedIOException("timeout");
 		} catch (InterruptedException | ExecutionException e) {
-			asks.remove(i);
 			if (read && e instanceof ExecutionException) return null;
 			throw new IOException("push socket closed", e);
+		} finally {
+			asks.remove(i); // answered: already gone
 		}
 		var st = a.get("s").getAsInt();
 		if (st == 0) return null;
@@ -186,16 +186,17 @@ class PushSocket extends WebSocketListener {
 			return;
 		}
 		if (m == null || ws != socket || !m.has("t")) return;
-		if ("r".equals(m.get("t").getAsString())) {
+		var t = m.get("t").getAsString();
+		if ("r".equals(t)) {
 			var f = asks.remove(m.has("i") ? m.get("i").getAsInt() : -1);
 			if (f != null) f.complete(m);
 			return;
 		}
-		if ("hello".equals(m.get("t").getAsString())) {
+		if ("hello".equals(t)) {
 			// Connected; the site sends our team's view straight after.
 			synchronized (this) {
 				failures = 0;
-				helloAt = System.currentTimeMillis();
+				helloAt = AnvilPlugin.now();
 				if (!api.pushViaSite) pushFails = 0;
 				else probeIn(10 * 60_000);
 			}
@@ -271,6 +272,6 @@ class PushSocket extends WebSocketListener {
 		lost();
 		// An expired ticket reconnects at once, the first time; a site that keeps saying so gets the backoff.
 		// Only a socket that stayed up a while: a site closing each one at once would otherwise loop hot.
-		retryIn(ticketExpired && failures++ == 0 && System.currentTimeMillis() - helloAt > 60_000 ? 0 : backoff());
+		retryIn(ticketExpired && failures++ == 0 && AnvilPlugin.now() - helloAt > 60_000 ? 0 : backoff());
 	}
 }

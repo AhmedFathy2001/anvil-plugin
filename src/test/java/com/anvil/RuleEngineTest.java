@@ -335,7 +335,7 @@ public class RuleEngineTest
 		RuleEngine.Table t = table();
 		addDrop(t, 100, drop(1, 0, 1, true, "a"));
 		addDrop(t, 200, drop(2, 0, 1, true, "b"));
-		Set<Integer> ids = engine(t).dropItemIds();
+		Set<Integer> ids = engine(t).dropIds();
 		assertEquals(new HashSet<>(Arrays.asList(100, 200)), ids);
 	}
 

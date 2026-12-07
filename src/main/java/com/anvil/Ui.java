@@ -4,6 +4,7 @@ import static javax.swing.BorderFactory.*;
 import static net.runelite.client.ui.ColorScheme.*;
 import java.awt.*;
 import java.awt.event.*;
+import java.awt.image.*;
 import java.time.*;
 import java.time.format.*;
 import java.util.*;
@@ -19,7 +20,10 @@ import javax.swing.text.*;
  */
 class Ui {
 	/** A copy of {@code g} that draws antialiased; the caller disposes it. */
+	static BufferedImage argb(int w, int h) { return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); }
+
 	static Graphics2D smooth(Graphics g) {
+
 		var g2 = (Graphics2D) g.create();
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		return g2;
@@ -48,12 +52,10 @@ class Ui {
 	 * <p>Use {@link #esc} instead when the string is being placed INSIDE markup we are building: there the
 	 * leading-{@code <html} test does not apply and every occurrence has to be escaped.</p>
 	 */
-	static String plainText(String s) {
+	static String plainTxt(String s) {
 		if (s == null) return "";
 		s = fontSafe(s);
-		int i = 0;
-		while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
-		return s.regionMatches(true, i, "<html", 0, 5) ? esc(s) : s;
+		return s.stripLeading().regionMatches(true, 0, "<html", 0, 5) ? esc(s) : s;
 	}
 
 	/**
@@ -72,9 +74,9 @@ class Ui {
 	/** {@code html} wrapped to {@code widthPt} so a long line breaks instead of clipping at the panel's edge. */
 	static String wrapHtml(String html, int widthPt) { return "<html><body style='width:" + widthPt + "pt'>" + html + "</body></html>"; }
 
-	/** A label in {@code font} and {@code color}, its text sanitized ({@link #plainText}). */
+	/** A label in {@code font} and {@code color}, its text sanitized ({@link #plainTxt}). */
 	static JLabel label(String text, Font font, Color color) {
-		var l = new ClipLabel(plainText(text));
+		var l = new ClipLabel(plainTxt(text));
 		l.setFont(font);
 		l.setForeground(color);
 		return l;
@@ -188,6 +190,17 @@ class Ui {
 	}
 
 	static Component gap(int h) { return Box.createVerticalStrut(h); }
+	// A vertical-only scroll pane with the slim bar, w x h preferred and capped at h tall.
+	static JScrollPane scroller(Component view, int w, int h) {
+		var sp = new JScrollPane(view, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+		sp.setBorder(createEmptyBorder());
+		sp.getVerticalScrollBar().setUnitIncrement(16);
+		SlimScrollBarUI.applyTo(sp);
+		sp.setPreferredSize(new Dimension(w, h));
+		sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+		return sp;
+	}
+
 
 	/** The search fields' look: white text and caret on the darker surface, an orange selection. */
 	static void styleSearch(JTextField f) {
@@ -236,6 +249,7 @@ class Ui {
 	/** "1 player", "1,204 players". */
 	static String plural(long n, String one) { return plural(n, one, one + "s"); }
 
+
 	static String plural(long n, String one, String many) { return String.format(Locale.ROOT, "%,d %s", n, n == 1 ? one : many); }
 
 	/** A team's colour; the server stores "#rrggbb", and anything else reads as {@code fallback}. */
@@ -250,14 +264,9 @@ class Ui {
 		if (at == null || at.isEmpty()) return "";
 		try {
 			var minutes = Math.max(0, Duration.between(instant(at), now).toMinutes());
-			if (minutes < 60) return minutes <= 1 ? "just now" : minutes + "m ago";
-			var hours = minutes / 60;
-			if (hours < 24) return hours + "h ago";
-			var days = hours / 24;
-			if (days < 14) return days + "d ago";
-			if (days < 60) return days / 7 + "w ago";
-			if (days < 730) return days / 30 + "mo ago";
-			return days / 365 + "y ago";
+			var days = minutes / 1440;
+			return minutes <= 1 ? "just now" : minutes < 60 ? minutes + "m ago" : days < 1 ? minutes / 60 + "h ago" : days < 14 ? days + "d ago"
+				: days < 60 ? days / 7 + "w ago" : days < 730 ? days / 30 + "mo ago" : days / 365 + "y ago";
 		} catch (DateTimeParseException e) {
 			return "";
 		}

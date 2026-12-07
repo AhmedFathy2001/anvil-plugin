@@ -1,10 +1,8 @@
 package com.anvil;
 
-import static net.runelite.api.gameval.ItemID.*;
 import java.util.*;
 import java.util.function.*;
 import com.anvil.PluginConfigResponse.DropFacts;
-import net.runelite.api.gameval.*;
 
 /**
  * Which item a "funny feeling" line was about.
@@ -43,28 +41,17 @@ class DuplicateInference {
 	}
 
 	// Champion's scrolls by NPC name, checked in order: "x*" is a prefix (hobgoblin before goblin),
-	// "*x" a suffix, anything else the whole name.
-	static final Object[] CHAMPION_SCROLLS = {
-		"hobgoblin*", CHAMPIONS_CHALLENGE_HOBGOBLIN,
-		"goblin*", CHAMPIONS_CHALLENGE_GOBLIN,
-		"imp", CHAMPIONS_CHALLENGE_IMP,
-		"skeleton*", CHAMPIONS_CHALLENGE_SKELETON,
-		"zombie*", CHAMPIONS_CHALLENGE_ZOMBIE,
-		"ghoul", CHAMPIONS_CHALLENGE_GHOUL,
-		"earth warrior", CHAMPIONS_CHALLENGE_EARTHWARRIOR,
-		"jogre", CHAMPIONS_CHALLENGE_JOGRE,
-		"lesser demon", CHAMPIONS_CHALLENGE_LESSERDEMON,
-		"* giant", CHAMPIONS_CHALLENGE_GIANT,
-	};
+	// "*x" a suffix, anything else the whole name. The table is champion-scrolls.json.
+	static final List<List<String>> CHAMPION_SCROLLS = DiskFiles.table("champion-scrolls.json");
 
 	/** The champion's scroll item id {@code npc} drops, or null. */
 	static Integer championScrollFor(String npc) {
 		if (npc == null) return null;
 		var n = npc.trim().toLowerCase(Locale.ROOT);
-		for (int i = 0; i < CHAMPION_SCROLLS.length; i += 2) {
-			var k = (String) CHAMPION_SCROLLS[i];
+		for (var r : CHAMPION_SCROLLS) {
+			var k = r.get(0);
 			if (k.endsWith("*") ? n.startsWith(k.substring(0, k.length() - 1))
-				: k.startsWith("*") ? n.endsWith(k.substring(1)) : n.equals(k)) return (Integer) CHAMPION_SCROLLS[i + 1];
+				: k.startsWith("*") ? n.endsWith(k.substring(1)) : n.equals(k)) return Integer.valueOf(r.get(1));
 		}
 		return null;
 	}

@@ -48,7 +48,7 @@ class DiskFiles {
 	}
 
 	// synchronized: one temp name per target, so two writers at once would share it.
-	static synchronized void writeAtomic(Filepath target, byte[] data) throws IOException {
+	static synchronized void writeAtom(Filepath target, byte[] data) throws IOException {
 		OffThread.check("disk write");
 		var tmp = target.getParent().joinSegment(target.getFileName() + ".tmp");
 		tmp.write(data);
@@ -59,7 +59,7 @@ class DiskFiles {
 		}
 	}
 
-	static void writeAtomic(Filepath target, String text) throws IOException { writeAtomic(target, text.getBytes(UTF_8)); }
+	static void writeAtom(Filepath target, String text) throws IOException { writeAtom(target, text.getBytes(UTF_8)); }
 
 	/** The file's bytes, or null when it is missing or unreadable. */
 	static byte[] read(Filepath file) {
@@ -92,7 +92,7 @@ class DiskFiles {
 		}
 	}
 
-	static void deleteQuietly(Filepath file) {
+	static void delQuiet(Filepath file) {
 		if (file == null) return;
 		try {
 			file.deleteIfExists();

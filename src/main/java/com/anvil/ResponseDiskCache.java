@@ -3,7 +3,6 @@ package com.anvil;
 import static com.anvil.DiskFiles.*;
 import lombok.*;
 import com.google.gson.*;
-import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
 import lombok.extern.slf4j.*;
@@ -88,7 +87,7 @@ class ResponseDiskCache {
 		synchronized (this) {
 			if (!Objects.equals(acct, account)) return;
 			try {
-				writeAtomic(f, json);
+				writeAtom(f, json);
 				written.put(kind, marker);
 			} catch (Exception ex) {
 			}
@@ -106,7 +105,7 @@ class ResponseDiskCache {
 		var f = file(kind, null);
 		if (f == null) return;
 		try {
-			writeAtomic(f, gson.toJson(value));
+			writeAtom(f, gson.toJson(value));
 		} catch (Exception ex) {
 		}
 	}
@@ -114,6 +113,6 @@ class ResponseDiskCache {
 	/** Delete every saved answer for {@code acct}. Blocking. */
 	void clear(String acct) {
 		if (acct == null || acct.isEmpty()) return;
-		deleteQuietly(file(CONFIG, acct));
+		delQuiet(file(CONFIG, acct));
 	}
 }

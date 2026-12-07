@@ -49,7 +49,7 @@ class StartProofRules {
 			// vouch for the logout that flushed the hiscores. One relog settles it.
 			if (sessionLoginAtMs == UNKNOWN_LOGIN) return msg("relogFirst");
 			var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
-			if (minutes > proof.maxSessionMinutes) return msg("relogTooLong", describeMinutes(minutes), proof.maxSessionMinutes);
+			if (minutes > proof.maxSessionMinutes) return msg("relogTooLong", minutesText(minutes), proof.maxSessionMinutes);
 		}
 
 		int away = distance(proof, x, y);
@@ -90,7 +90,7 @@ class StartProofRules {
 		if (proof == null || proof.maxSessionMinutes <= 0) return null;
 		if (sessionLoginAtMs == UNKNOWN_LOGIN) return new Check(BAD, msg("chkRelog", proof.maxSessionMinutes));
 		var minutes = max(0, (nowMs - sessionLoginAtMs) / 60_000L);
-		return minutes > proof.maxSessionMinutes ? new Check(BAD, msg("chkOld", describeMinutes(minutes), proof.maxSessionMinutes)) : new Check(OK, msg("chkFresh", describeMinutes(minutes), proof.maxSessionMinutes));
+		return minutes > proof.maxSessionMinutes ? new Check(BAD, msg("chkOld", minutesText(minutes), proof.maxSessionMinutes)) : new Check(OK, msg("chkFresh", minutesText(minutes), proof.maxSessionMinutes));
 	}
 
 	/** The position requirement as the card shows it, or null when the spot has no pin to measure from. */
@@ -107,12 +107,12 @@ class StartProofRules {
 	 * stamp). The window closing is not a failure state: the ask simply expires, so this reads as a
 	 * countdown rather than a threat.
 	 */
-	static String describeWindow(StartProof proof, long nowMs) {
+	static String windowText(StartProof proof, long nowMs) {
 		if (proof == null || empty(proof.windowEndsAt)) return null;
 		var minutes = (Ui.utcMillis(proof.windowEndsAt) - nowMs) / 60_000L; // unreadable: -1, so past
-		return minutes <= 0 ? null : describeMinutes(minutes);
+		return minutes <= 0 ? null : minutesText(minutes);
 	}
 
 	/** "12 min" / "2h 05m" — a session age a player reads at a glance. */
-	static String describeMinutes(long minutes) { return minutes < 60 ? minutes + " min" : minutes / 60 + "h " + String.format("%02dm", minutes % 60); }
+	static String minutesText(long minutes) { return minutes < 60 ? minutes + " min" : minutes / 60 + "h " + String.format("%02dm", minutes % 60); }
 }

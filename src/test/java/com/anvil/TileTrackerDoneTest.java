@@ -27,10 +27,10 @@ public class TileTrackerDoneTest
 	{
 		TileTracker.Widget w = new TileTracker.Widget(0, (id, site) -> site);
 		w.keepWhenDone = null; // a fresh pin
-		assertFalse(TileTracker.finishedAndShown(w, progress(false), 0));
-		assertFalse(TileTracker.finishedAndShown(w, progress(true), 1_000)); // "Done" goes up
-		assertFalse(TileTracker.finishedAndShown(w, progress(true), 5_000));
-		assertTrue(TileTracker.finishedAndShown(w, progress(true), 11_000));
+		assertFalse(TileTracker.doneShown(w, progress(false), 0));
+		assertFalse(TileTracker.doneShown(w, progress(true), 1_000)); // "Done" goes up
+		assertFalse(TileTracker.doneShown(w, progress(true), 5_000));
+		assertTrue(TileTracker.doneShown(w, progress(true), 11_000));
 	}
 
 	@Test
@@ -38,24 +38,24 @@ public class TileTrackerDoneTest
 	{
 		TileTracker.Widget w = new TileTracker.Widget(0, (id, site) -> site);
 		w.keepWhenDone = null;
-		assertFalse(TileTracker.finishedAndShown(w, progress(true), 0));
-		assertFalse(TileTracker.finishedAndShown(w, progress(true), 60_000));
+		assertFalse(TileTracker.doneShown(w, progress(true), 0));
+		assertFalse(TileTracker.doneShown(w, progress(true), 60_000));
 	}
 
 	@Test
 	public void restoredPinFinishedWhileOfflineComesDown()
 	{
 		TileTracker.Widget w = new TileTracker.Widget(0, (id, site) -> site); // restored from config: keepWhenDone false
-		assertFalse(TileTracker.finishedAndShown(w, progress(true), 100_000));
-		assertTrue(TileTracker.finishedAndShown(w, progress(true), 130_000));
+		assertFalse(TileTracker.doneShown(w, progress(true), 100_000));
+		assertTrue(TileTracker.doneShown(w, progress(true), 130_000));
 	}
 
 	@Test
 	public void anotherTeamFinishingDoesNotUnpin()
 	{
 		TileTracker.Widget w = new TileTracker.Widget(0, (id, site) -> site);
-		assertFalse(TileTracker.finishedAndShown(w, progress(false), 0));
-		assertFalse(TileTracker.finishedAndShown(w, progress(false), 60_000));
+		assertFalse(TileTracker.doneShown(w, progress(false), 0));
+		assertFalse(TileTracker.doneShown(w, progress(false), 60_000));
 	}
 
 	@Test

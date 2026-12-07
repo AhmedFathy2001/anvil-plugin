@@ -19,7 +19,7 @@ class OffThread {
 	static final Set<String> reported = ConcurrentHashMap.newKeySet();
 
 	/** Bound by the plugin at startUp ({@code client::isClientThread}); unbound reads as "not". */
-	static void bindClientThread(BooleanSupplier check) { onClientThread = check == null ? () -> false : check; }
+	static void bindThread(BooleanSupplier check) { onClientThread = check == null ? () -> false : check; }
 
 	/** {@code what} is about to block. Warns if that's on the client thread or the EDT. */
 	static void check(String what) {

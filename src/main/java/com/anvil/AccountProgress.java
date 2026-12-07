@@ -27,29 +27,14 @@ class AccountProgress {
 	 * (ATJUN_*_REWARD) — the same shape as every other region's *_COMPLETE. Only elite uses the newer
 	 * name. They were once believed to have no completion flag at all, which left three of Karamja's
 	 * four tiers reading as unknown.
+	 *
+	 * <p>Rows {region, easy, medium, hard, elite varbit} in diaries.json (the varbit names are in its
+	 * _about). The region name is the key each region's tier mask is stored under ("diary" + region),
+	 * matching DIARY_REGIONS on the site.
 	 */
-	static final int[][] DIARY_VARBITS = {
-		{ARDOUGNE_DIARY_EASY_COMPLETE, ARDOUGNE_DIARY_MEDIUM_COMPLETE, ARDOUGNE_DIARY_HARD_COMPLETE, ARDOUGNE_DIARY_ELITE_COMPLETE},
-		{DESERT_DIARY_EASY_COMPLETE, DESERT_DIARY_MEDIUM_COMPLETE, DESERT_DIARY_HARD_COMPLETE, DESERT_DIARY_ELITE_COMPLETE},
-		{FALADOR_DIARY_EASY_COMPLETE, FALADOR_DIARY_MEDIUM_COMPLETE, FALADOR_DIARY_HARD_COMPLETE, FALADOR_DIARY_ELITE_COMPLETE},
-		{FREMENNIK_DIARY_EASY_COMPLETE, FREMENNIK_DIARY_MEDIUM_COMPLETE, FREMENNIK_DIARY_HARD_COMPLETE, FREMENNIK_DIARY_ELITE_COMPLETE},
-		{KANDARIN_DIARY_EASY_COMPLETE, KANDARIN_DIARY_MEDIUM_COMPLETE, KANDARIN_DIARY_HARD_COMPLETE, KANDARIN_DIARY_ELITE_COMPLETE},
-		{KOUREND_DIARY_EASY_COMPLETE, KOUREND_DIARY_MEDIUM_COMPLETE, KOUREND_DIARY_HARD_COMPLETE, KOUREND_DIARY_ELITE_COMPLETE},
-		{LUMBRIDGE_DIARY_EASY_COMPLETE, LUMBRIDGE_DIARY_MEDIUM_COMPLETE, LUMBRIDGE_DIARY_HARD_COMPLETE, LUMBRIDGE_DIARY_ELITE_COMPLETE},
-		{MORYTANIA_DIARY_EASY_COMPLETE, MORYTANIA_DIARY_MEDIUM_COMPLETE, MORYTANIA_DIARY_HARD_COMPLETE, MORYTANIA_DIARY_ELITE_COMPLETE},
-		{VARROCK_DIARY_EASY_COMPLETE, VARROCK_DIARY_MEDIUM_COMPLETE, VARROCK_DIARY_HARD_COMPLETE, VARROCK_DIARY_ELITE_COMPLETE},
-		{WESTERN_DIARY_EASY_COMPLETE, WESTERN_DIARY_MEDIUM_COMPLETE, WESTERN_DIARY_HARD_COMPLETE, WESTERN_DIARY_ELITE_COMPLETE},
-		{WILDERNESS_DIARY_EASY_COMPLETE, WILDERNESS_DIARY_MEDIUM_COMPLETE, WILDERNESS_DIARY_HARD_COMPLETE, WILDERNESS_DIARY_ELITE_COMPLETE},
-		{ATJUN_EASY_DONE, ATJUN_MED_DONE, ATJUN_HARD_DONE, KARAMJA_DIARY_ELITE_COMPLETE},
-	};
+	static final List<List<String>> DIARIES = DiskFiles.table("diaries.json");
 
 	static final String[] DIARY_KEYS = {"diaryEasy", "diaryMedium", "diaryHard", "diaryElite"};
-
-	/**
-	 * The key each region's tier mask is stored under, in the same order as {@link #DIARY_VARBITS}.
-	 * Matches DIARY_REGIONS on the site.
-	 */
-	static final String[] DIARY_REGION_KEYS = "Ardougne Desert Falador Fremennik Kandarin Kourend Lumbridge Morytania Varrock Western Wilderness Karamja".split(" ");
 
 	/**
 	 * Sample everything, right now. Client thread only.
@@ -69,11 +54,11 @@ class AccountProgress {
 		// even a fresh account has quest points from the tutorial's first quest soon enough, and a
 		// real one never has all of these at zero at once.
 		// Regions complete at each tier (easy, medium, hard, elite), counted off each region's mask.
-		int[] masks = new int[DIARY_VARBITS.length],
+		int[] masks = new int[DIARIES.size()],
 			diaries = new int[DIARY_KEYS.length];
 		int diaryTotal = 0;
 		// One region's four tiers, as a mask: easy 1, medium 2, hard 4, elite 8 — the site's numbering.
-		for (int region = 0; region < masks.length; region++) for (int tier = 0; tier < diaries.length; tier++) if (client.getVarbitValue(DIARY_VARBITS[region][tier]) > 0) {
+		for (int region = 0; region < masks.length; region++) for (int tier = 0; tier < diaries.length; tier++) if (client.getVarbitValue(Integer.parseInt(DIARIES.get(region).get(tier + 1))) > 0) {
 			masks[region] |= 1 << tier;
 			diaries[tier]++;
 			diaryTotal++;
@@ -102,7 +87,7 @@ class AccountProgress {
 		out.put("caTiers", caTiers);
 		for (int tier = 0; tier < DIARY_KEYS.length; tier++) out.put(DIARY_KEYS[tier], diaries[tier]);
 		// Per region as well as per tier: the counts say how many, these say which.
-		for (int region = 0; region < masks.length; region++) out.put("diary" + DIARY_REGION_KEYS[region], masks[region]);
+		for (int region = 0; region < masks.length; region++) out.put("diary" + DIARIES.get(region).get(0), masks[region]);
 		// Says the mask above includes the lower three tiers. Its own key: an older site drops it and
 		// keeps treating them as unknown, a current one trusts them (site memberProgress).
 		out.put("diaryKaramjaFull", 1);
@@ -110,7 +95,7 @@ class AccountProgress {
 		// 6 unranked group). Read here, past the all-zero guard above, so a login's unpopulated
 		// client can't report an ironman as regular. The site maps it and keeps the latest value —
 		// unlike the rest of this map it can go down (de-ironing, a hardcore death). Sent top-level,
-		// not as a progress row: see BingoApiClient.submitProgress.
+		// not as a progress row: see BingoApiClient.sendProgress.
 		out.put(ACCOUNT_TYPE_KEY, client.getVarbitValue(IRONMAN));
 		return out;
 	}

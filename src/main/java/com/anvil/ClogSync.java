@@ -10,7 +10,7 @@ import java.util.function.*;
  * screen" would be hundreds of identical requests per session. This keeps a hash per page and only
  * queues one that actually changed, then batches the queue behind a quiet period.
  *
- * <p>The hashes of pages we've already sent are persisted (see {@link #serializeState}), so logging
+ * <p>The hashes of pages we've already sent are persisted (see {@link #stateOut}), so logging
  * back in and opening the log doesn't re-send a log that hasn't moved. That's the difference between
  * a sync that costs one request a week and one that costs a request a minute forever.
  *
@@ -38,13 +38,17 @@ class ClogSync {
 	 */
 	boolean offer(ClogPage page, long now) {
 		if (page == null || page.name == null || page.name.isEmpty()) return false;
-		var alreadySent = sent.get(page.name);
-		if (alreadySent != null && alreadySent == page.hash) return false;
-		var queued = pending.get(page.name);
-		if (queued != null && queued.hash == page.hash) return false;
+		if (Long.valueOf(page.hash).equals(sent.get(page.name))) return false;
+		if (queued(page)) return false;
 		pending.put(page.name, page);
 		lastChangeAt = now;
 		return true;
+	}
+
+	/** Whether this exact page (same hash) is already waiting to go. */
+	boolean queued(ClogPage page) {
+		var q = pending.get(page.name);
+		return q != null && q.hash == page.hash;
 	}
 
 	/** Whether a flush should run now: the queue has settled, or it's big enough to go early. */
@@ -61,9 +65,8 @@ class ClogSync {
 	 */
 	void onSent(Collection<ClogPage> batch) {
 		for (var page : batch) {
-			var queued = pending.get(page.name);
 			// Left queued if it changed again while the request was in flight.
-			if (queued != null && queued.hash == page.hash) pending.remove(page.name);
+			if (queued(page)) pending.remove(page.name);
 			sent.put(page.name, page.hash);
 		}
 	}
@@ -85,7 +88,7 @@ class ClogSync {
 	 * Challenge Mode") and spaces, so a name-first format would need escaping. A hex hash can't
 	 * contain a pipe, which makes the parse total.
 	 */
-	String serializeState() { return writeLines(sent, Long::toHexString); }
+	String stateOut() { return writeLines(sent, Long::toHexString); }
 
 	/** {@code <value>|<name>} per line — the shape this and {@link PersonalBests} persist. */
 	static <V> String writeLines(Map<String, V> map, Function<V, String> value) {
@@ -110,7 +113,7 @@ class ClogSync {
 		}
 	}
 
-	/** Restore from {@link #serializeState}. Junk lines are skipped, never fatal. */
+	/** Restore from {@link #stateOut}. Junk lines are skipped, never fatal. */
 	void restoreState(String raw) {
 		sent.clear();
 		readLines(raw, (hash, page) -> sent.put(page, Long.parseUnsignedLong(hash, 16)));

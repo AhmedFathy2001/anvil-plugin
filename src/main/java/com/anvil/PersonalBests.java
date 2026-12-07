@@ -40,12 +40,11 @@ class PersonalBests {
 
 	/** The most recent activity name from a kill-count line, and when we saw it. */
 	String recentActivity;
-	long recentActivityAt;
-	/** A PB that arrived before its activity did (Inferno ordering), awaiting a name. */
+	long recentActivityAt,
+	orphanAt, lastChangeAt;
+	/** A PB that arrived before its activity did (Inferno ordering), awaiting a name; orphanAt is when. */
 	int orphanCentis;
-	long orphanAt;
 
-	long lastChangeAt;
 
 	/** The activity a kill-count line just named. Cheap: two field writes, no parsing. */
 	void onActivitySeen(String activity, long now) {
@@ -141,7 +140,7 @@ class PersonalBests {
 	 * <p>Value first for the same reason as the collection log's state: activity names contain
 	 * colons and spaces, an integer can't contain a pipe, so the parse needs no escaping.
 	 */
-	String serializeState() { return ClogSync.writeLines(sent, String::valueOf); }
+	String stateOut() { return ClogSync.writeLines(sent, String::valueOf); }
 
 	/**
 	 * Restore delivered state. These count as known bests too — otherwise every login would re-push

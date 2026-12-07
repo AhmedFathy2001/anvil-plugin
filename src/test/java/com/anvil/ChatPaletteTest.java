@@ -37,19 +37,19 @@ public class ChatPaletteTest
 		assertEquals("ff3b3b", p.text(ChatPalette.Tone.WARN, "ffffff", false));
 		assertEquals("112233", p.text(ChatPalette.Tone.INFO, "ffffff", false));
 		assertEquals(ChatPalette.Tone.INFO, ChatPalette.Tone.of("nonsense"));
-		assertNull(ChatPalette.nameColor("<col=ff>"));
-		assertEquals("ff7ab8", ChatPalette.nameColor("#FF7AB8"));
+		assertNull(ChatPalette.nameCol("<col=ff>"));
+		assertEquals("ff7ab8", ChatPalette.nameCol("#FF7AB8"));
 	}
 
 	@Test
 	public void gradientNameColoursEachLetterAcrossTheStops()
 	{
 		java.util.List<String> two = java.util.Arrays.asList("#ff0000", "#0000ff");
-		assertEquals("<col=ff0000>A</col><col=800080>b</col><col=0000ff>c</col>", ChatPalette.gradientName("Abc", two));
+		assertEquals("<col=ff0000>A</col><col=800080>b</col><col=0000ff>c</col>", ChatPalette.gradName("Abc", two, 0));
 		// Spaces take no colour of their own; the ends still land on the first and last stops.
-		assertEquals("<col=ff0000>A </col><col=0000ff>c</col>", ChatPalette.gradientName("A c", two));
-		assertNull(ChatPalette.gradientName("Abc", java.util.Arrays.asList("#ff0000", "red")));
-		assertNull(ChatPalette.gradientName("", two));
+		assertEquals("<col=ff0000>A </col><col=0000ff>c</col>", ChatPalette.gradName("A c", two, 0));
+		assertNull(ChatPalette.gradName("Abc", java.util.Arrays.asList("#ff0000", "red"), 0));
+		assertNull(ChatPalette.gradName("", two, 0));
 	}
 
 	@Test
@@ -57,16 +57,16 @@ public class ChatPaletteTest
 	{
 		java.util.List<String> two = java.util.Arrays.asList("#ff0000", "#0000ff");
 		assertEquals("<col=800080>A</col><col=0000ff>b</col><col=800080>c</col>",
-			ChatPalette.gradientName("Abc", two, 0.5));
+			ChatPalette.gradName("Abc", two, 0.5));
 		assertEquals("one full reflecting period loops exactly",
-			ChatPalette.gradientName("Abc", two), ChatPalette.gradientName("Abc", two, 2));
+			ChatPalette.gradName("Abc", two, 0), ChatPalette.gradName("Abc", two, 2));
 	}
 
 	@Test
 	public void oneNameRendererHandlesStaticAndMovingPalettes()
 	{
 		assertEquals("<col=123456>Static</col>", ChatPalette.paintName("Static", "#123456", null, 1));
-		assertEquals(ChatPalette.gradientName("Moving", java.util.Arrays.asList("#ff0000", "#0000ff"), 0.5),
+		assertEquals(ChatPalette.gradName("Moving", java.util.Arrays.asList("#ff0000", "#0000ff"), 0.5),
 			ChatPalette.paintName("Moving", "#123456", java.util.Arrays.asList("#ff0000", "#0000ff"), 0.5));
 	}
 
@@ -167,13 +167,13 @@ public class ChatPaletteTest
 	{
 		java.awt.Color white = java.awt.Color.WHITE;
 		// Light stops are already readable on the dark panel: unchanged, with or without "#".
-		assertEquals(new java.awt.Color(0xffd27a), ChatPalette.readableColor("#ffd27a", false, white));
-		assertEquals(new java.awt.Color(0xff7ab8), ChatPalette.readableColor("ff7ab8", false, white));
+		assertEquals(new java.awt.Color(0xffd27a), ChatPalette.readCol("#ffd27a", false, white));
+		assertEquals(new java.awt.Color(0xff7ab8), ChatPalette.readCol("ff7ab8", false, white));
 		// A near-black stop is lightened, never replaced by the fallback.
-		java.awt.Color dark = ChatPalette.readableColor("#940548", false, white);
+		java.awt.Color dark = ChatPalette.readCol("#940548", false, white);
 		assertFalse(white.equals(dark));
 		assertTrue(dark.getRed() > dark.getGreen());
-		assertEquals(white, ChatPalette.readableColor("nope", false, white));
-		assertEquals(white, ChatPalette.readableColor(null, false, white));
+		assertEquals(white, ChatPalette.readCol("nope", false, white));
+		assertEquals(white, ChatPalette.readCol(null, false, white));
 	}
 }

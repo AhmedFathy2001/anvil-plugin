@@ -19,18 +19,18 @@ public class ChatTagStripTest
 	@Test
 	public void stripsBothStylingForms()
 	{
-		assertEquals("Whack-a-Mole", AnvilPlugin.stripChatTags("<col=ff0000>Whack-a-Mole</col>"));
-		assertEquals("Whack-a-Mole", AnvilPlugin.stripChatTags("@red@Whack-a-Mole@whi@"));
-		assertEquals("Whack-a-Mole", AnvilPlugin.stripChatTags("@ach_comp@<col=ff0000>Whack-a-Mole</col>"));
-		assertEquals("", AnvilPlugin.stripChatTags(null));
+		assertEquals("Whack-a-Mole", AnvilPlugin.untag("<col=ff0000>Whack-a-Mole</col>"));
+		assertEquals("Whack-a-Mole", AnvilPlugin.untag("@red@Whack-a-Mole@whi@"));
+		assertEquals("Whack-a-Mole", AnvilPlugin.untag("@ach_comp@<col=ff0000>Whack-a-Mole</col>"));
+		assertEquals("", AnvilPlugin.untag(null));
 	}
 
 	@Test
 	public void leavesOrdinaryTextAlone()
 	{
 		// One @ is not a code — it takes a closing one, close behind, to be styling.
-		assertEquals("me@home", AnvilPlugin.stripChatTags("me@home"));
-		assertEquals("Phantom Muspah Speed-Chaser", AnvilPlugin.stripChatTags("Phantom Muspah Speed-Chaser"));
+		assertEquals("me@home", AnvilPlugin.untag("me@home"));
+		assertEquals("Phantom Muspah Speed-Chaser", AnvilPlugin.untag("Phantom Muspah Speed-Chaser"));
 	}
 
 	@Test
@@ -38,7 +38,7 @@ public class ChatTagStripTest
 	{
 		// The exact shape observed in game (the post that started this said
 		// "⚔️ @ach_comp@Phantom Muspah Speed-Chaser").
-		String plain = AnvilPlugin.stripChatTags(
+		String plain = AnvilPlugin.untag(
 			"Congratulations, you've completed a Master combat task: @ach_comp@Phantom Muspah Speed-Chaser.");
 		Matcher m = TestPatterns.get("ca.task").matcher(plain);
 		assertEquals(true, m.find());
@@ -50,7 +50,7 @@ public class ChatTagStripTest
 	@Test
 	public void aStyledRecompletionStillLosesItsPointsSuffix()
 	{
-		String plain = AnvilPlugin.stripChatTags(
+		String plain = AnvilPlugin.untag(
 			"Congratulations, you've completed an Elite combat task: @ach_comp@Whack-a-Mole (5 points).");
 		Matcher m = TestPatterns.get("ca.task").matcher(plain);
 		assertEquals(true, m.find());

@@ -266,8 +266,8 @@ public class RacePanelRenderTest {
 		BufferedImage[] img = new BufferedImage[1];
 		SwingUtilities.invokeAndWait(() -> {
 			AnvilSidebarPanel p = new AnvilSidebarPanel(ds, null, null, null, null, null, null);
-			p.renderSettings();
-			img[0] = paint(panel(p.settingsPanel));
+			p.drawSettings();
+			img[0] = paint(panel(p.setsBox));
 		});
 		ImageIO.write(img[0], "png", out("settings.png"));
 		compare(img[0], "Settings", "settings-vs-mockup.png");

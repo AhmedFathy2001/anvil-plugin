@@ -25,8 +25,8 @@ public class UiTest
 	@Test
 	public void typographyFoldsToGlyphsTheFontHas()
 	{
-		assertEquals("You're not on the board yet", Ui.plainText("You\u2019re not on the board yet"));
-		assertEquals("\"Bingo\" - starting...", Ui.plainText("\u201CBingo\u201D \u2014 starting\u2026"));
+		assertEquals("You're not on the board yet", Ui.plainTxt("You\u2019re not on the board yet"));
+		assertEquals("\"Bingo\" - starting...", Ui.plainTxt("\u201CBingo\u201D \u2014 starting\u2026"));
 	}
 
 	@Test

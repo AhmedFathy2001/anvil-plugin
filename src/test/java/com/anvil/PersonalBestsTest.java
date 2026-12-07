@@ -105,7 +105,7 @@ public class PersonalBestsTest
 		pbs.onActivitySeen("Chambers of Xeric: Challenge Mode", 0);
 		pbs.onChatLine("Duration: 40:00 (new personal best)", 10);
 		pbs.onSent(pbs.nextBatch());
-		String state = pbs.serializeState();
+		String state = pbs.stateOut();
 
 		PersonalBests restarted = new PersonalBests();
 		restarted.restoreState(state);

@@ -17,7 +17,7 @@ class PluginConfigResponse {
 		String push;
 	}
 
-	boolean serverSupports(String capability) { return server != null && server.capabilities != null && server.capabilities.contains(capability); }
+	boolean siteHasFeat(String capability) { return server != null && server.capabilities != null && server.capabilities.contains(capability); }
 
 	// ── WHICH CLAN, AND WHICH OTHERS ──────────────────────────────────────────────────────────
 	//
@@ -98,7 +98,7 @@ class PluginConfigResponse {
 	 * A single clan is not a choice, so it is not a dropdown — the panel hides the control entirely
 	 * rather than showing one option that does nothing.
 	 */
-	List<ClanRef> switchableClans() { return clans == null ? Collections.emptyList() : clans; }
+	List<ClanRef> switchClans() { return clans == null ? Collections.emptyList() : clans; }
 
 	/** The slug this response was resolved for, or null on a site that does not say. */
 	String activeClanSlug() { return activeClan == null || activeClan.slug == null || activeClan.slug.isEmpty() ? null : activeClan.slug; }
@@ -134,9 +134,9 @@ class PluginConfigResponse {
 	boolean live() { return boards != null && !boards.isEmpty(); }
 
 	/** Set while this character is in a running Boss Rush: its kills are reported with no board live. */
-	Boolean rush;
+	Boolean rush,
 	/** A tracked tile judges ToA invocations: read the party's Invocations tab, and nudge in the lobby when it hasn't been. */
-	Boolean toaInvos;
+	toaInvos;
 
 	boolean rushLive() { return Boolean.TRUE.equals(rush); }
 

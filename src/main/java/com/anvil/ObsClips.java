@@ -39,10 +39,9 @@ class ObsClips extends WebSocketListener {
 	final BiConsumer<String, String> saved;
 	WebSocket ws;
 	String pw;
-	long nextTry;
-	/** The last save's tokens, when it was asked, and its file once OBS names it: saves due within 5s share one. */
+	/** batchAt: when the last save's tokens ({@code batch}) were asked, and its file once OBS names it: saves due within 5s share one. */
+	long nextTry, batchAt;
 	List<String> batch;
-	long batchAt;
 	String path,
 	/** Our RSN, the OBS input capturing this client (null = unidentified); per-window wanted, no Source Record, Identified, last save via Source Record. */
 		name, src;
@@ -60,21 +59,16 @@ class ObsClips extends WebSocketListener {
 	 */
 	volatile boolean handle;
 	volatile String theirs;
-	volatile Consumer<String> keep = s -> {};
+	/** mk makes the character's folder inside it (the plugin's file API). say: a chat line for the player (why a clip didn't happen). */
+	volatile Consumer<String> keep = s -> {}, mk, say = s -> {};
 	volatile Runnable offer = () -> {};
 	String[] key;
-	/** A folder change is restarting the buffer: {@code waiting} for the answer to our start, {@code tries} so far. */
-	boolean cycling, waiting;
-	int tries;
-	/** Buffers we started (OBS's main one, our Source Record filter's): stopped again when RuneLite closes. */
-	boolean started, srStarted;
+	/** A folder change is restarting the buffer ({@code cycling}): {@code waiting} for the answer to our start, {@code tries} so far.
+	 *  started, srStarted: buffers we started (OBS's main one, our Source Record filter's): stopped again when RuneLite closes. */
+	boolean cycling, waiting, started, srStarted;
+	int tries, left;
 	/** Main buffer: was this client in OBS's live scene at the last look (null: not looked yet)? Said once when it isn't. */
 	Boolean seen;
-	/** Makes the character's folder inside it (the plugin's file API). */
-	volatile Consumer<String> mk;
-	/** A chat line for the player (why a clip didn't happen). */
-	volatile Consumer<String> say = s -> {};
-	int left;
 
 	/** Executor, every 5s: connect while {@code on} (a failure waits 5s: OBS opened later is found quickly), close when not. */
 	synchronized void tick(boolean on, boolean perWin, String name, String host, int port, String password) {
@@ -96,14 +90,16 @@ class ObsClips extends WebSocketListener {
 		} catch (IllegalArgumentException e) {
 			failed(null);
 		}
-		if (again && up && ws != null) find(ws);
-		if (cycling && up && ws != null) ask(ws, "GetReplayBufferStatus", "c");
-		if (off && up && ws != null) {
+		if (!up || ws == null) return;
+		if (again) find(ws);
+		if (cycling) ask(ws, "GetReplayBufferStatus", "c");
+		if (off) {
 			if (srStarted && src != null) sr("stop");
 			srStarted = false;
 			folder(ws);
 			shown(ws);
 		}
+
 	}
 
 	/** Asks for every input's settings, to find the one capturing our window. */
@@ -132,7 +128,7 @@ class ObsClips extends WebSocketListener {
 	/** OBS records into {@code to} from the next buffer start: the running one is cycled. */
 	void point(WebSocket w, String to) {
 		if (key == null || to == null) return;
-		ask(w, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", to);
+		setPath(w, to);
 		cycling = true;
 		tries = 0;
 		ask(w, "StopReplayBuffer", "a");
@@ -159,7 +155,18 @@ class ObsClips extends WebSocketListener {
 	}
 
 	/** The player's own folder back in OBS (from the buffer's next start). */
-	synchronized void giveBack() { if (ws != null && up && handle && theirs != null && key != null) ask(ws, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", theirs); }
+	synchronized void giveBack() { if (ws != null && up && handle && theirs != null && key != null) setPath(ws, theirs); }
+
+	void setPath(WebSocket w, String to) { ask(w, "SetProfileParameter", "s", "parameterCategory", key[0], "parameterName", key[1], "parameterValue", to); }
+
+	void tell(String k) { say.accept(msg(k)); }
+
+	/** Nothing of ours is on screen to clip: the waiting save is dropped. */
+	void notShown() {
+		tell("clipNotShown");
+		batch = null;
+	}
+
 
 	/** Main buffer only: is this client in OBS's live scene? (Source Record records our window whatever is live.) */
 	void shown(WebSocket w) {
@@ -170,7 +177,7 @@ class ObsClips extends WebSocketListener {
 
 	/** Said once each time it stops being shown, so the player can fix it before a clip, not after. */
 	void look(boolean on) {
-		if (!on && !Boolean.FALSE.equals(seen)) say.accept(msg("obsNotShown"));
+		if (!on && !Boolean.FALSE.equals(seen)) tell("obsNotShown");
 		seen = on;
 	}
 
@@ -191,7 +198,7 @@ class ObsClips extends WebSocketListener {
 	/** Executor, at the clip's saveAt. */
 	synchronized void save(String token) {
 		if (ws == null) {
-			say.accept(msg("clipNoObs"));
+			tell("clipNoObs");
 			return;
 		}
 		var now = now();
@@ -262,10 +269,8 @@ class ObsClips extends WebSocketListener {
 	void main(WebSocket w) {
 		vend = false;
 		// OBS records another client and not this one: its buffer would be the wrong game.
-		if (src == null && other) {
-			say.accept(msg("clipNotShown"));
-			batch = null;
-		} else if (src == null) ask(w, "SaveReplayBuffer", "a");
+		if (src == null && other) notShown();
+		else if (src == null) ask(w, "SaveReplayBuffer", "a");
 		else ask(w, "GetSourceActive", "a", "sourceName", src);
 	}
 
@@ -284,6 +289,8 @@ class ObsClips extends WebSocketListener {
 			var op = m.get("op").getAsInt();
 			var type = str(d, op == 5 ? "eventType" : "requestType");
 			var data = obj(d, op == 5 ? "eventData" : "responseData");
+			var rid = str(d, "requestId");
+
 			if (op == 0) {
 				// Scenes (4), Outputs (64), SceneItems (128: shown or hidden), Vendors (512).
 				var id = obj("rpcVersion", 1, "eventSubscriptions", 4 | 64 | 128 | 512);
@@ -313,7 +320,7 @@ class ObsClips extends WebSocketListener {
 				// Window/game capture keep the title in "window" (Windows) or "capture_window" (Linux); Bob mustn't match Bob2.
 				var set = "" + obj(data, "inputSettings");
 				if (src == null && set.contains("RuneLite - ")) other = true;
-				if (src == null && name != null && Pattern.compile("RuneLite - " + Pattern.quote(name.replace('\u00a0', ' ')) + "(?![\\w -])").matcher(set.replace('\u00a0', ' ')).find()) filter(w, str(d, "requestId"));
+				if (src == null && name != null && Pattern.compile("RuneLite - " + Pattern.quote(name.replace('\u00a0', ' ')) + "(?![\\w -])").matcher(set.replace('\u00a0', ' ')).find()) filter(w, rid);
 				else if (--left == 0 && src == null) {
 					none(w);
 					shown(w);
@@ -324,22 +331,19 @@ class ObsClips extends WebSocketListener {
 				folder(w);
 				shown(w);
 				if (w == ws && warn == null) warn = SR;
-			} else if ("CallVendorRequest".equals(type) && !ok(d) && !"r".equals(str(d, "requestId"))) main(w);
-			else if ("GetSourceActive".equals(type) && "w".equals(str(d, "requestId"))) look(ok(d) && "true".equals(str(data, "videoActive")));
+			} else if ("CallVendorRequest".equals(type) && !ok(d) && !"r".equals(rid)) main(w);
+			else if ("GetSourceActive".equals(type) && "w".equals(rid)) look(ok(d) && "true".equals(str(data, "videoActive")));
 			else if ("CurrentProgramSceneChanged".equals(type) || "SceneItemEnableStateChanged".equals(type)) shown(w);
 			else if ("GetSourceActive".equals(type)) {
 				if (!ok(d)) src = null;
 				if (src == null || "true".equals(str(data, "videoActive"))) ask(w, "SaveReplayBuffer", "a");
-				else {
-					say.accept(msg("clipNotShown"));
-					batch = null;
-				}
+				else notShown();
 			} else if ("VendorEvent".equals(type)) {
 				// Source Record tells every client of every save; ours names our input.
 				var e = obj(data, "eventData");
 				if (vend && src != null && "source-record".equals(str(data, "vendorName")) && "replay_buffer_saved".equals(str(data, "eventType")) && src.equals(str(e, "source"))) {
 					if (ours(str(e, "path"))) got(str(e, "path"));
-					else say.accept(msg("clipOutside"));
+					else tell("clipOutside");
 				}
 			} else if (type.equals("GetReplayBufferStatus") || type.equals("ReplayBufferStateChanged")) {
 				// Is it recording? On connect only, start it when it isn't: one the player stops later stays stopped.
@@ -355,25 +359,25 @@ class ObsClips extends WebSocketListener {
 					cycling = false;
 					if (w == ws) warn = msg("obsBufOn");
 				} else if (cycling && op == 7) restart(w);
-				else if (stopped && op == 7 && "a".equals(str(d, "requestId"))) {
+				else if (stopped && op == 7 && "a".equals(rid)) {
 					ask(w, "StartReplayBuffer", "a");
 					started = true;
 				}
-			} else if ("StartReplayBuffer".equals(type) && "z".equals(str(d, "requestId"))) {
+			} else if ("StartReplayBuffer".equals(type) && "z".equals(rid)) {
 				// Our restart's answer: the next look checks it's really running, and tries again if not.
 				waiting = false;
 			} else if ("StartReplayBuffer".equals(type) && !ok(d)) {
 				if (w == ws) warn = msg("obsBufOn");
 			} else if ("GetProfileParameter".equals(type) && ok(d)) {
 				var v = str(data, "parameterValue");
-				if ("m".equals(str(d, "requestId"))) {
+				if ("m".equals(rid)) {
 					key = "Advanced".equals(v) ? new String[]{"AdvOut", "RecFilePath"} : new String[]{"SimpleOutput", "FilePath"};
 					ask(w, "GetProfileParameter", "p", "parameterCategory", key[0], "parameterName", key[1]);
 				} else if (dir != null && v != null && !norm(v).equalsIgnoreCase(norm(obsDir()))) {
 					// Theirs, never ours: after a crash OBS may still point at our folder, and that's not kept.
 					if (!handle) {
 						// Said now, not at the first clip: until Anvil may move it, a main-buffer clip can't be posted.
-						say.accept(msg("obsOutside"));
+						tell("obsOutside");
 						offer.run();
 					}
 					else {
@@ -390,11 +394,11 @@ class ObsClips extends WebSocketListener {
 				if (!vend && ours(p)) got(p);
 				else if (!vend && batch != null) {
 					batch = null;
-					say.accept(msg("clipOutsideMain"));
+					tell("clipOutsideMain");
 				}
 			} else if ("SaveReplayBuffer".equals(type) && !ok(d)) {
 				batch = null;
-				say.accept(msg("clipObsFailed"));
+				tell("clipObsFailed");
 			}
 		} catch (RuntimeException ignored) {
 		}

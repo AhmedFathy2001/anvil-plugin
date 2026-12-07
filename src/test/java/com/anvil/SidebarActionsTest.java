@@ -36,9 +36,9 @@ public class SidebarActionsTest
 	public void bannerSoundCallsAreSafeWithoutAPlugin()
 	{
 		AnvilSidebarDataSource ds = source();
-		ds.toggleBannerSound("nope.wav");
-		ds.copyBannerSoundsPath();
-		ds.importSounds(BannerSoundService.Kind.BANNER);
-		assertFalse(ds.bannerSoundOn("nope.wav"));
+		ds.toggleSound("nope.wav");
+		ds.soundsPath();
+		ds.addSounds(BannerSoundService.Kind.BANNER);
+		assertFalse(ds.soundIsOn("nope.wav"));
 	}
 }

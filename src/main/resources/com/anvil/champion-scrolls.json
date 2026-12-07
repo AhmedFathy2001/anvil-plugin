@@ -1,0 +1,45 @@
+{
+ "_about": "Champion's scrolls by NPC name (DuplicateInference.championScrollFor): {name pattern, item id}, checked in order: \"x*\" is a prefix (hobgoblin before goblin), \"*x\" a suffix, anything else the whole name. Ids are ItemID.CHAMPIONS_CHALLENGE_<HOBGOBLIN|GOBLIN|IMP|SKELETON|ZOMBIE|GHOUL|EARTHWARRIOR|JOGRE|LESSERDEMON|GIANT>.",
+ "rows": [
+  [
+   "hobgoblin*",
+   "6802"
+  ],
+  [
+   "goblin*",
+   "6801"
+  ],
+  [
+   "imp",
+   "6803"
+  ],
+  [
+   "skeleton*",
+   "6806"
+  ],
+  [
+   "zombie*",
+   "6807"
+  ],
+  [
+   "ghoul",
+   "6799"
+  ],
+  [
+   "earth warrior",
+   "6798"
+  ],
+  [
+   "jogre",
+   "6804"
+  ],
+  [
+   "lesser demon",
+   "6805"
+  ],
+  [
+   "* giant",
+   "6800"
+  ]
+ ]
+}

@@ -34,10 +34,10 @@ class AnvilMoments {
 	 * A session's backlog, not a history. The site takes 25 per push and the pushes are debounced to
 	 * seconds, so this only fills at all when the site is unreachable.
 	 */
-	static final int MAX_QUEUED = 50;
+	static final int MAX_QUEUED = 50,
 
 	/** How many go in one request — matches the site's own cap. */
-	static final int BATCH = 25;
+	BATCH = 25;
 
 
 	@RequiredArgsConstructor

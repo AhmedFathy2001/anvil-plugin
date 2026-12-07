@@ -3,6 +3,8 @@ package com.anvil;
 import static javax.swing.BorderFactory.*;
 import static java.awt.BorderLayout.*;
 import static java.lang.Math.*;
+import static java.awt.RenderingHints.*;
+
 import static net.runelite.client.ui.ColorScheme.*;
 import lombok.*;
 import com.google.gson.*;
@@ -207,14 +209,10 @@ class UiView extends JPanel {
 	/** Draw a view already in hand. */
 	void render(JsonObject view) {
 		feeds.forEach(FeedList::stop);
-		feeds.clear();
-		slots.clear();
-		toggles.clear();
-		inputs.clear();
-		tickers.clear();
 		stopShots();
-		lives.clear();
-		autoLoads.clear();
+		for (var c : List.of(feeds, tickers, lives, autoLoads)) c.clear();
+		for (var m : List.of(slots, toggles, inputs)) m.clear();
+
 		// The slots are gone, so whatever they were waiting for is too.
 		for (var m : List.of(drawn, seq, lastLoads)) m.keySet().removeIf(k -> !"null".equals(k));
 		var ui = obj(view, "ui");
@@ -342,7 +340,7 @@ class UiView extends JPanel {
 	static void replace(JPanel holder, Component c) {
 		holder.removeAll();
 		holder.add(c, CENTER);
-		growCappedAncestors(c); // new content may be taller than a capped card around it was built for
+		growUp(c); // new content may be taller than a capped card around it was built for
 		redraw(holder);
 	}
 
@@ -415,7 +413,7 @@ class UiView extends JPanel {
 				var fields = new HashMap<String, String>();
 				inputs.forEach((k, v) -> fields.put(k, v.get()));
 				if (a.has("ask")) {
-					var answer = JOptionPane.showInputDialog(this, plainText(str(a, "ask")), "Anvil", JOptionPane.PLAIN_MESSAGE, null, null, str(a, "askValue"));
+					var answer = JOptionPane.showInputDialog(this, plainTxt(str(a, "ask")), "Anvil", JOptionPane.PLAIN_MESSAGE, null, null, str(a, "askValue"));
 					if (answer == null) return; // cancelled
 					fields.put("note", answer.toString());
 				}
@@ -532,7 +530,7 @@ class UiView extends JPanel {
 			case "input": return input(n);
 			case "button":
 				var on = n.has("on") ? n.getAsJsonObject("on") : new JsonObject();
-				var label = plainText(str(n, "label"));
+				var label = plainTxt(str(n, "label"));
 				var button = AnvilSidebarPanel.fullWidthButton(label, tip(n), () -> act(on));
 				var b = (JButton) button.getComponent(0);
 				b.setEnabled(!bool(n, "off"));
@@ -565,7 +563,7 @@ class UiView extends JPanel {
 				// of its siblings sideways (an absent start-proof card indented a whole board page).
 				return host.nativePart(str(n, "name"));
 			case "feed":
-				var f = new FeedList(n, host, items, sprites, skills, this::act);
+				var f = new FeedList(n, this);
 				feeds.add(f);
 				return f;
 			default:
@@ -669,7 +667,7 @@ class UiView extends JPanel {
 				h.append(String.format("<font color='#%06x'>", color(str(r, "color"), ink).getRGB() & 0xffffff)).append(esc(fontSafe(str(r, "s")))).append("</font>");
 			}
 			l.setText(wrapHtml(h.toString(), width));
-		} else l.setText(bool(n, "wrap") || ww > 0 ? wrapHtml(esc(s), width) : plainText(s));
+		} else l.setText(bool(n, "wrap") || ww > 0 ? wrapHtml(esc(s), width) : plainTxt(s));
 		live(n, (v, goal) -> l.setText(liveText(str(obj(n, "live"), "fmt"), v, goal)));
 		int w = num(n, "w", 0);
 		if (w > 0 && chip != null) {
@@ -686,7 +684,7 @@ class UiView extends JPanel {
 	/** A Supporter's name: up to four "#rrggbb" stops ({@code move}: sliding); else the plain colour. */
 	static JLabel gradient(JsonArray grad, Color fallback, boolean move) {
 		var stops = new ArrayList<Color>();
-		for (var e : grad) if (stops.size() < 4 && e.isJsonPrimitive()) stops.add(ChatPalette.readableColor(e.getAsString(), false, fallback));
+		for (var e : grad) if (stops.size() < 4 && e.isJsonPrimitive()) stops.add(ChatPalette.readCol(e.getAsString(), false, fallback));
 		return stops.size() < 2 ? new ClipLabel() : new GradientLabel(stops.toArray(new Color[0]), move);
 	}
 
@@ -725,15 +723,16 @@ class UiView extends JPanel {
 		var strip = new JComponent() {
 			protected void paintComponent(Graphics gr) {
 				var g2 = (Graphics2D) gr.create();
-				g2.setPaint(new GradientPaint(0, 0, from, getWidth(), 0, to));
-				g2.fillRect(0, 0, getWidth(), getHeight());
+				int w = getWidth(), h = getHeight();
+				g2.setPaint(new GradientPaint(0, 0, from, w, 0, to));
+				g2.fillRect(0, 0, w, h);
 				if (pic[0] != null) {
-					g2.clipRect(0, 0, getWidth(), getHeight()); // intersect: setClip would drop the card's rounded clip
+					g2.clipRect(0, 0, w, h); // intersect: setClip would drop the card's rounded clip
 					// Cover: scale to fill the strip at its real size, crop the overflow (a GIF scales as it plays).
 					int iw = max(1, pic[0].getIconWidth()), ih = max(1, pic[0].getIconHeight());
-					var k = max((double) getWidth() / iw, (double) getHeight() / ih);
-					g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-					g2.translate((getWidth() - iw * k) / 2, (getHeight() - ih * k) / 2);
+					var k = max((double) w / iw, (double) h / ih);
+					g2.setRenderingHint(KEY_INTERPOLATION, VALUE_INTERPOLATION_BILINEAR);
+					g2.translate((w - iw * k) / 2, (h - ih * k) / 2);
 					g2.scale(k, k);
 					pic[0].paintIcon(this, g2, 0, 0);
 				}
@@ -788,7 +787,7 @@ class UiView extends JPanel {
 			if (got) l.setIcon(bool(n, "round") || num(n, "rad", 0) > 0 ? roundIcon(image, w, h, num(n, "rad", 0)) : image);
 			sizeTo(l, got ? new Dimension(w, h) : empty);
 			l.setVisible(got);
-			if (got) growCappedAncestors(l);
+			if (got) growUp(l);
 			l.revalidate();
 		});
 		return l;
@@ -799,7 +798,7 @@ class UiView extends JPanel {
 	 * the picture decodes, lift each capped ancestor to its new preferred height or the icon is cropped
 	 * into a squashed sliver.
 	 */
-	static void growCappedAncestors(Component c) {
+	static void growUp(Component c) {
 		for (Container p = c.getParent(); p instanceof JComponent && !(p instanceof JViewport); p = p.getParent()) {
 			// Only what capH capped: pinning a plain column to today's height cut off whatever it grew by later
 			// (a proofs card lost its last rows and "Show more" once the remaining thumbnails arrived).
@@ -826,12 +825,12 @@ class UiView extends JPanel {
 			public void paintIcon(Component c, Graphics g, int x, int y) {
 				int frame = image instanceof GifIcon ? ((GifIcon) image).shown : 0;
 				if (masked == null || frame != maskedFrame || c != maskedFor) {
-					if (masked == null) masked = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+					if (masked == null) masked = argb(w, h);
 					// Clipping a GIF directly leaves a visibly jagged Swing edge. Paint the current frame into
 					// a tiny ARGB buffer, then apply an antialiased alpha mask; ImageIcon still advances normally.
 					// A DstIn fill only touches pixels inside the shape, so it can't cut the corners away: the
 					// frame goes into a buffer and is painted through the shape instead.
-					var raw = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+					var raw = argb(w, h);
 					var rg = raw.createGraphics();
 					image.paintIcon(c, rg, 0, 0); // a GifIcon registers c and repaints it per frame itself
 					rg.dispose();
@@ -839,7 +838,7 @@ class UiView extends JPanel {
 					copy.setComposite(AlphaComposite.Clear);
 					copy.fillRect(0, 0, w, h);
 					copy.setComposite(AlphaComposite.SrcOver);
-					copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+					copy.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_ON);
 					copy.setPaint(new TexturePaint(raw, new Rectangle(0, 0, w, h)));
 					copy.fill(rad > 0 ? new RoundRectangle2D.Float(0, 0, w, h, rad * 2f, rad * 2f) : new Ellipse2D.Float(0, 0, w, h));
 					copy.dispose();
@@ -854,22 +853,17 @@ class UiView extends JPanel {
 	/** Puts {@code spec}'s picture on {@code l}; false when there is none to draw. */
 	boolean draw(JLabel l, JsonObject spec) {
 		int size = num(spec, "w", 12);
-		if ("swatch".equals(str(spec, "glyph"))) {
-			l.setIcon(swatch(color(str(spec, "color"), MUTED), size));
-			return true;
-		}
-		var tenure = tenureStep(str(spec, "glyph"));
-		if (tenure > 0) {
+		var g = str(spec, "glyph");
+		var ink = str(spec, "color");
+		if ("swatch".equals(g)) return set(l, swatch(color(ink, MUTED), size));
+		var tenure = tenureStep(g);
+		if (tenure > 0)
 			// The Supporter tenure badge: the chat's pixel sprite, shaded in the name's colour.
 			// The site picks the size: a whole multiple of the 11px art keeps it crisp.
-			l.setIcon(new ImageIcon(AnvilPlugin.tenureSprite(tenure, color(str(spec, "color"), Color.WHITE).getRGB() & 0xffffff, -1, max(AnvilPlugin.TENURE_PX, min(39, size)))));
-			return true;
-		}
+			return set(l, new ImageIcon(AnvilPlugin.tenureImg(tenure, color(ink, Color.WHITE).getRGB() & 0xffffff, -1, max(AnvilPlugin.TENURE_PX, min(39, size)))));
 		if (spec.has("glyph")) {
-			var shape = glyph(str(spec, "glyph"));
-			if (shape == null) return false;
-			l.setIcon(new GlyphIcon(shape, size, color(str(spec, "color"), QUILLS.getOrDefault(str(spec, "glyph"), MUTED))));
-			return true;
+			var shape = glyph(g);
+			return shape != null && set(l, new GlyphIcon(shape, size, color(ink, QUILLS.getOrDefault(g, MUTED))));
 		}
 		if (spec.has("item") && items != null) {
 			int qty = num(spec, "qty", 0);
@@ -890,16 +884,19 @@ class UiView extends JPanel {
 			return true;
 		}
 		var skill = spec.has("skill") ? skill(str(spec, "skill")) : null;
-		if (skill != null && skills != null) {
-			l.setIcon(new ImageIcon(skills.getSkillImage(skill, true)));
-			return true;
-		}
+		if (skill != null && skills != null) return set(l, new ImageIcon(skills.getSkillImage(skill, true)));
 		// A boss with no size given sits in a line of text, so the text's height caps it.
 		if (spec.has("boss")) return bossIcon(l, str(spec, "boss"), spec.has("w") ? min(size, num(spec, "h", size)) : min(size, l.getFontMetrics(l.getFont()).getHeight()));
 		return false;
 	}
 
-	/** Shrunk to fit w×h, keeping its shape; a picture already inside is left as it is. */
+	static boolean set(JLabel l, Icon i) {
+		l.setIcon(i);
+		return true;
+	}
+
+	/** Shrunk to fit
+ w×h, keeping its shape; a picture already inside is left as it is. */
 	static BufferedImage fit(BufferedImage img, int w, int h) {
 		if (img.getWidth() <= w && img.getHeight() <= h) return img;
 		var k = min((double) w / img.getWidth(), (double) h / img.getHeight());
@@ -915,14 +912,13 @@ class UiView extends JPanel {
 			var bar = new ProgressBar();
 			bar.setMaximumValue(100);
 			bar.setValue(pct);
-			bar.setCenterLabel(plainText(str(n, "label")));
+			bar.setCenterLabel(plainTxt(str(n, "label")));
 			bar.setLeftLabel("");
 			bar.setRightLabel("");
 			bar.setForeground(fg);
 			bg(bar, bg);
 			bar.setPreferredSize(new Dimension(0, h));
-			bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
-			return bar;
+			return capH(bar);
 		}
 		int[] fill = {pct};
 		var bar = new JPanel() {
@@ -958,8 +954,7 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		bare(bar);
-		bar.setPreferredSize(new Dimension(0, h));
+		bare(bar).setPreferredSize(new Dimension(0, h));
 		return capH(bar);
 	}
 
@@ -1007,10 +1002,8 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		bare(gutter);
-		gutter.setPreferredSize(new Dimension(18, 18));
-		var body = Ui.row(0);
-		pad(body, 0, 0, line != null ? 8 : 0, 0);
+		bare(gutter).setPreferredSize(new Dimension(18, 18));
+		var body = pad(Ui.row(0), 0, 0, line != null ? 8 : 0, 0);
 		var c = obj(n, "c");
 		if (c != null) body.add(node(c), CENTER);
 		return capH(put(new Round(new BorderLayout(6, 0), 4, null, null, null), gutter, WEST, body, CENTER));
@@ -1058,8 +1051,7 @@ class UiView extends JPanel {
 
 	/** A segmented switch: a dark rounded track, the picked segment filled orange with dark bold text. */
 	static JComponent segments(List<String> labels, String first, Consumer<String> picked) {
-		var strip = new Round(new GridLayout(1, labels.size(), 2, 0), 4, DARKER_GRAY_COLOR, null, null);
-		pad(strip, 2, 2, 2, 2);
+		var strip = pad(new Round(new GridLayout(1, labels.size(), 2, 0), 4, DARKER_GRAY_COLOR, null, null), 2, 2, 2, 2);
 		var segs = new LinkedHashMap<String, Round>();
 		Consumer<String> paint = name -> segs.forEach((k, seg) -> {
 			var on = k.equals(name);
@@ -1071,9 +1063,7 @@ class UiView extends JPanel {
 		});
 		for (var name : labels) {
 			var seg = new Round(new BorderLayout(), 3, BRAND_ORANGE, null, null);
-			var l = new ClipLabel(plainText(name), JLabel.CENTER);
-			pad(l, 3, 2, 4, 2);
-			seg.add(l, CENTER);
+			seg.add(pad(new ClipLabel(plainTxt(name), JLabel.CENTER), 3, 2, 4, 2), CENTER);
 			onClick(seg, () -> {
 				paint.accept(name);
 				picked.accept(name);
@@ -1087,10 +1077,8 @@ class UiView extends JPanel {
 
 	JComponent fold(JsonObject n) {
 		var wrap = bare(column());
-		var head = Ui.row(5);
-		head.add(node(n.getAsJsonObject("head")), CENTER);
 		var chevron = new ClipLabel();
-		head.add(chevron, EAST);
+		var head = put(Ui.row(5), node(n.getAsJsonObject("head")), CENTER, chevron, EAST);
 		var body = node(n.getAsJsonObject("c"));
 		var chev = bool(n, "chev");
 		Runnable paint = () -> chevron.setIcon(chev ? new GlyphIcon(body.isVisible() ? CHEVRON_DOWN : CHEVRON_RIGHT, 11, LIGHT_GRAY_COLOR) : null);
@@ -1184,16 +1172,10 @@ class UiView extends JPanel {
 
 	/** {@code view} in a box {@code h} px tall that scrolls inside, with the feed's slim bar. */
 	static JScrollPane scrollBox(JComponent view, int h) {
-		var sp = new JScrollPane(view, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-		sp.setBorder(createEmptyBorder());
-		bare(sp);
+		var sp = bare(left(scroller(view, 0, h)));
 		sp.getViewport().setOpaque(false);
-		sp.getVerticalScrollBar().setUnitIncrement(16);
-		SlimScrollBarUI.applyTo(sp);
-		sp.setPreferredSize(new Dimension(0, h));
-		sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
-		sp.setAlignmentX(0f);
 		return sp;
+
 	}
 
 	/** A row found only by a later "|" part of its key: template "at" filled with that part and the row's "av", else the row. */
@@ -1319,15 +1301,17 @@ class UiView extends JPanel {
 		var value = str(n, "value");
 		switch (str(n, "kind")) {
 			case "select":
-				var options = new ArrayList<String[]>();
+				var vs = new ArrayList<String>();
+				var combo = new JComboBox<String>();
 				for (var e : all(n, "options")) {
 					var o = e.getAsJsonObject();
-					options.add(new String[]{str(o, "v"), plainText(str(o, "label"))});
+					vs.add(str(o, "v"));
+					combo.addItem(plainTxt(str(o, "label")));
 				}
-				var combo = new JComboBox<>(options.stream().map(o -> o[1]).toArray(String[]::new));
 				AnvilSidebarPanel.styleCombo(combo);
-				for (int i = 0; i < options.size(); i++) if (options.get(i)[0].equals(value)) combo.setSelectedIndex(i);
-				inputs.put(name, () -> combo.getSelectedIndex() < 0 ? "" : options.get(combo.getSelectedIndex())[0]);
+				if (vs.contains(value)) combo.setSelectedIndex(vs.lastIndexOf(value));
+				inputs.put(name, () -> combo.getSelectedIndex() < 0 ? "" : vs.get(combo.getSelectedIndex()));
+
 				var on = obj(n, "on");
 				if (on != null) combo.addActionListener(e -> fire(on));
 				// The widest option must not set the panel's width: the combo takes the row it's given.
@@ -1353,9 +1337,8 @@ class UiView extends JPanel {
 				inputs.put(name, box::getText);
 				return capH(box);
 			case "check":
-				var check = new JCheckBox(plainText(str(n, "label")), "1".equals(value));
+				var check = bare(new JCheckBox(plainTxt(str(n, "label")), "1".equals(value)));
 				check.setFont(SMALL);
-				bare(check);
 				inputs.put(name, () -> check.isSelected() ? "1" : "");
 				return check;
 			default:
@@ -1383,7 +1366,7 @@ class UiView extends JPanel {
 			// "2d 5h", "5:04:09", or "4:09" under an hour (the hours arg unused).
 			var clock = h >= 24 ? String.format(Locale.ROOT, "%dd %dh", h / 24, h % 24)
 				: String.format(Locale.ROOT, h > 0 ? "%d:%02d:%02d" : "%2$d:%3$02d", h, secs % 3600 / 60, secs % 60);
-			l.setText(plainText(at < 0 ? str(n, "none") : secs == 0 ? str(n, "due") : str(n, "prefix") + clock));
+			l.setText(plainTxt(at < 0 ? str(n, "none") : secs == 0 ? str(n, "due") : str(n, "prefix") + clock));
 		};
 		paint.run();
 		if (at >= 0) tickers.add(paint);
@@ -1406,7 +1389,7 @@ class UiView extends JPanel {
 		var menu = new JPopupMenu();
 		for (var el : items) {
 			var item = el.getAsJsonObject();
-			var mi = new JMenuItem(plainText(str(item, "label")));
+			var mi = new JMenuItem(plainTxt(str(item, "label")));
 			var on = obj(item, "on");
 			if (on != null) mi.addActionListener(ev -> run.accept(on));
 			else mi.setEnabled(false);
@@ -1434,15 +1417,13 @@ class UiView extends JPanel {
 
 			public void mouseEntered(MouseEvent e) {
 				c.setOpaque(true);
-				bg(c, hover);
-				c.repaint();
+				bg(c, hover).repaint();
 			}
 
 			public void mouseExited(MouseEvent e) {
 				if (c.getMousePosition(true) == null) { // into a child is still inside
 					c.setOpaque(opaque);
-					bg(c, base);
-					c.repaint();
+					bg(c, base).repaint();
 				}
 			}
 		});
@@ -1601,13 +1582,9 @@ class UiView extends JPanel {
 			}));
 			return true;
 		}
-		if (skills != null) {
-			var lower = name.toLowerCase(Locale.ROOT);
-			for (var s : Skill.values()) if (lower.contains(s.getName().toLowerCase(Locale.ROOT))) {
-				l.setIcon(new ImageIcon(skills.getSkillImage(s, true)));
-				return true;
-			}
-		}
+		var lower = name.toLowerCase(Locale.ROOT);
+		if (skills != null) for (var s : Skill.values()) if (lower.contains(s.getName().toLowerCase(Locale.ROOT))) return set(l, new ImageIcon(skills.getSkillImage(s, true)));
 		return false;
+
 	}
 }

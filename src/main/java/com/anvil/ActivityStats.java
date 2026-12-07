@@ -4,7 +4,6 @@ import static net.runelite.api.gameval.VarPlayerID.*;
 import lombok.*;
 import java.util.*;
 import java.util.function.*;
-import net.runelite.api.gameval.*;
 
 /**
  * The hiscores counters that are neither a boss nor a skill — clue completions per tier, Colosseum
@@ -28,49 +27,21 @@ import net.runelite.api.gameval.*;
  * <p>RuneLite-free apart from the id constants, so the mapping is unit-testable without a client.
  */
 class ActivityStats {
-	/** Where a counter lives — the two id spaces are separate, so the kind picks the reader. */
-	enum Kind {
-		VARBIT,
-		VARP
-	}
-
+	/** Where a counter lives — the two id spaces are separate, so {@code varp} picks the reader. */
 	@RequiredArgsConstructor
 	static class Source {
-		final Kind kind;
+		final boolean varp;
 		final int id;
 	}
 
-	/** Site tracked-stat key -> where to read it. Keys mirror lib/hiscoresActivities.ts exactly. */
-	static final Map<String, Source> SOURCES;
+	/** Site tracked-stat key -> where to read it. Keys mirror lib/hiscoresActivities.ts exactly; the table is activity-stats.json. */
+	static final Map<String, Source> SOURCES = new LinkedHashMap<>();
 
 	/** The site's key for the summed clue total, which has no single counter of its own. */
 	static final String CLUES_ALL = "cluesAll";
 
 	static {
-		var m = new LinkedHashMap<String, Source>();
-		m.put("cluesBeginner", bit(VarbitID.COLLECTION_CLUES_BEGINNER_COMPLETED));
-		m.put("cluesEasy", bit(VarbitID.COLLECTION_CLUES_EASY_COMPLETED));
-		m.put("cluesMedium", bit(VarbitID.COLLECTION_CLUES_MEDIUM_COMPLETED));
-		m.put("cluesHard", bit(VarbitID.COLLECTION_CLUES_HARD_COMPLETED));
-		m.put("cluesElite", bit(VarbitID.COLLECTION_CLUES_ELITE_COMPLETED));
-		m.put("cluesMaster", bit(VarbitID.COLLECTION_CLUES_MASTER_COMPLETED));
-		m.put("colosseumGlory", p(COLOSSEUM_GLORY));
-		m.put("collectionsLogged", p(COLLECTION_COUNT));
-		m.put("riftsClosed", p(TOTAL_GOTR_KILLS));
-		m.put("soulWarsZeal", p(SOUL_WARS_ZEAL));
-		m.put("lastManStanding", p(BR_RANK));
-		SOURCES = Collections.unmodifiableMap(m);
-	}
-
-	static Source bit(int id) { return new Source(Kind.VARBIT, id); }
-
-	static Source p(int id) { return new Source(Kind.VARP, id); }
-
-	/** Every key this can report, for callers that want to filter the site's list down to the real ones. */
-	static Set<String> readableKeys() {
-		var keys = new HashSet<>(SOURCES.keySet());
-		keys.add(CLUES_ALL);
-		return keys;
+		for (var r : DiskFiles.table("activity-stats.json")) SOURCES.put(r.get(0), new Source(r.get(1).equals("varp"), Integer.parseInt(r.get(2))));
 	}
 
 	static boolean isReadable(String key) { return key != null && (SOURCES.containsKey(key) || CLUES_ALL.equals(key)); }
@@ -84,7 +55,7 @@ class ActivityStats {
 	 * Passing -1 (RuneLite's "not a varbit"/"not a varp") never matches.
 	 */
 	static boolean isTrigger(int varbitId, int varpId) {
-		for (var s : SOURCES.values()) if (s.kind == Kind.VARBIT ? s.id == varbitId : s.id == varpId) return true;
+		for (var s : SOURCES.values()) if (s.varp ? s.id == varpId : s.id == varbitId) return true;
 		return false;
 	}
 
@@ -111,7 +82,7 @@ class ActivityStats {
 			} else {
 				var s = SOURCES.get(k);
 				if (s == null) continue; // a rank-based or unreadable key — the hiscores sweep still covers it
-				value = s.kind == Kind.VARBIT ? varbit.applyAsInt(s.id) : varp.applyAsInt(s.id);
+				value = (s.varp ? varp : varbit).applyAsInt(s.id);
 			}
 			if (value > 0) out.put(k, value);
 		}
@@ -127,10 +98,4 @@ class ActivityStats {
 		int obtained = varp.applyAsInt(COLLECTION_COUNT), total = varp.applyAsInt(COLLECTION_COUNT_MAX);
 		return obtained > 0 && total > 0 && obtained <= total ? obtained : 0;
 	}
-
-	/**
-	 * Total collection-log slots in the game, or 0 when unreadable. Needed to place the Gilded rank,
-	 * which is a proportion of the total rather than a fixed number (see {@link ClogRank}).
-	 */
-	static int clogSlotsMax(IntUnaryOperator varp) { return Math.max(0, varp.applyAsInt(COLLECTION_COUNT_MAX)); }
 }

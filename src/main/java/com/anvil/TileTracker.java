@@ -31,15 +31,14 @@ import java.time.*;
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 class TileTracker {
-	static final int MAX_PINS = 3;
+	/** MAX_FAILS: failed fetches of a pin that never loaded before it is let go (30s apart). */
+	static final int MAX_PINS = 3, MAX_FAILS = 6;
 	static final String CFG_PINS = "trackedTiles", G = "osrsbingo";
 	static final Color GOLD = new Color(255, 215, 0);
 	/** The blank line between pins in the shared panel; one instance serves every gap. */
 	static final LineComponent GAP = LineComponent.builder().build();
 	/** How long a just-finished pin keeps showing "Done" before it unpins (hidden on the next fetch after). */
 	static final long DONE_LINGER_MS = 10_000;
-	/** Failed fetches of a pin that never loaded before it is let go (30s apart). */
-	static final int MAX_FAILS = 6;
 
 	final OverlayManager overlayManager;
 	final ConfigManager configManager;
@@ -194,10 +193,10 @@ class TileTracker {
 
 	/** The board's fetch; a pin with no board tries each live one. */
 	Progress fetch(Widget w) {
-		if (w.event > 0) return apiClient.fetchTileProgress(w.event, w.tileId);
+		if (w.event > 0) return apiClient.fetchTiles(w.event, w.tileId);
 		var last = GONE;
 		for (int b : boards.get()) {
-			var p = apiClient.fetchTileProgress(b, w.tileId);
+			var p = apiClient.fetchTiles(b, w.tileId);
 			if (p != null && p != GONE) {
 				w.event = b;
 				save();
@@ -245,7 +244,7 @@ class TileTracker {
 	/** What a fetch means for the pin: nothing, "Done" just went up (ask again after the linger), or take it down. */
 	static int afterFetch(Widget w, Progress p, long now) {
 		var was = w.doneSinceMs;
-		if (finishedAndShown(w, p, now)) return UNPIN;
+		if (doneShown(w, p, now)) return UNPIN;
 		return was == 0 && w.doneSinceMs != 0 ? DONE_SHOWN : KEEP;
 	}
 
@@ -254,13 +253,11 @@ class TileTracker {
 	 * finished the tile, the pin isn't one made on an already-done tile, and "Done" has been up for
 	 * {@link #DONE_LINGER_MS}.
 	 */
-	static boolean finishedAndShown(Widget w, Progress p, long now) {
+	static boolean doneShown(Widget w, Progress p, long now) {
 		var done = false;
-		if (p.teams != null && !"upcoming".equals(p.phase)) for (var t : p.teams) {
-			if (t.mine) {
-				done = t.complete;
-				break;
-			}
+		if (p.teams != null && !"upcoming".equals(p.phase)) for (var t : p.teams) if (t.mine) {
+			done = t.complete;
+			break;
 		}
 		if (w.keepWhenDone == null) w.keepWhenDone = done;
 		if (!done || w.keepWhenDone) return false;
@@ -349,7 +346,8 @@ class TileTracker {
 	/** Every pin in one movable panel, in pin order, a blank line between them — name and bar each. */
 	class Combined extends OverlayPanel {
 		Combined() {
-			getMenuEntries().add(new OverlayMenuEntry(net.runelite.api.MenuAction.RUNELITE_OVERLAY, "Unpin all", "Anvil tile"));
+			addMenuEntry(net.runelite.api.MenuAction.RUNELITE_OVERLAY, "Unpin all", "Anvil tile");
+
 			setPosition(OverlayPosition.TOP_LEFT);
 			setResizable(true);
 			setMovable(true);
@@ -448,11 +446,9 @@ class TileTracker {
 			bar = null;
 			startsIn = null;
 			shownSecs = -1;
-			if (p == null || p.teams == null && p.label == null) {
-				lines.add(TitleComponent.builder().text(msg("pinLoading")).color(GOLD).build());
-				return;
-			}
-			lines.add(TitleComponent.builder().text(p.label).color(GOLD).build());
+			var loading = p == null || p.teams == null && p.label == null;
+			lines.add(TitleComponent.builder().text(loading ? msg("pinLoading") : p.label).color(GOLD).build());
+			if (loading) return;
 			for (var note : builtNotes) lines.add(LineComponent.builder().left(note).leftColor(Color.LIGHT_GRAY).build());
 			if ("upcoming".equals(p.phase)) {
 				// Nothing counts before the start, so there is no progress to draw yet — only when.
