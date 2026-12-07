@@ -119,38 +119,52 @@ class GifIcon implements Icon {
 		if (bytes == null || bytes.length < 10 || bytes[0] != 'G' || bytes[1] != 'I' || bytes[2] != 'F') return null;
 		int lw = bytes[6] & 0xff | (bytes[7] & 0xff) << 8, lh = bytes[8] & 0xff | (bytes[9] & 0xff) << 8;
 		if (lw <= 0 || lh <= 0 || lw > w || lh > h) return null;
+		return read(bytes, false, reader -> {
+			int n = reader.getNumImages(true);
+			if (n <= 0 || n > 300 /* MAX_FRAMES */ || (long) lw * lh * n > 6_000_000L /* MAX_PIXELS */) return null;
+			var frames = new BufferedImage[n];
+			var ends = new int[n];
+			var canvas = Ui.argb(lw, lh);
+			int at = 0;
+			for (int i = 0; i < n; i++) {
+				int fw = reader.getWidth(i), fh = reader.getHeight(i);
+				var f = frameInfo(reader.getImageMetadata(i));
+				if (f == null || fw <= 0 || fh <= 0 || f.x < 0 || f.y < 0 || f.x + fw > lw || f.y + fh > lh) return null;
+				var before = "restoreToPrevious".equals(f.disposal) ? copyOf(canvas) : null;
+				var raw = reader.read(i);
+				var g = canvas.createGraphics();
+				g.drawImage(raw, f.x, f.y, null);
+				g.dispose();
+				frames[i] = copyOf(canvas);
+				at += f.delayMs;
+				ends[i] = at;
+				if ("restoreToBackgroundColor".equals(f.disposal)) {
+					var clear = canvas.createGraphics();
+					clear.setComposite(AlphaComposite.Clear);
+					clear.fillRect(f.x, f.y, fw, fh);
+					clear.dispose();
+				} else if (before != null) canvas = before;
+			}
+			return n == 1 ? new ImageIcon(frames[0]) : new GifIcon(frames, ends);
+		});
+	}
+
+	interface ReadFn<T> {
+		T apply(ImageReader r) throws IOException;
+	}
+
+	/**
+	 * Opens the first ImageIO reader for {@code bytes} and hands it to {@code fn}; null when there is
+	 * no reader or anything (including running out of memory) goes wrong. The reader is disposed.
+	 */
+	static <T> T read(byte[] bytes, boolean seekForward, ReadFn<T> fn) {
 		try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
 			var readers = in == null ? null : ImageIO.getImageReaders(in);
 			if (readers == null || !readers.hasNext()) return null;
 			var reader = readers.next();
 			try {
-				reader.setInput(in, false, false);
-				int n = reader.getNumImages(true);
-				if (n <= 0 || n > 300 /* MAX_FRAMES */ || (long) lw * lh * n > 6_000_000L /* MAX_PIXELS */) return null;
-				var frames = new BufferedImage[n];
-				var ends = new int[n];
-				var canvas = Ui.argb(lw, lh);
-				int at = 0;
-				for (int i = 0; i < n; i++) {
-					int fw = reader.getWidth(i), fh = reader.getHeight(i);
-					var f = frameInfo(reader.getImageMetadata(i));
-					if (f == null || fw <= 0 || fh <= 0 || f.x < 0 || f.y < 0 || f.x + fw > lw || f.y + fh > lh) return null;
-					var before = "restoreToPrevious".equals(f.disposal) ? copyOf(canvas) : null;
-					var raw = reader.read(i);
-					var g = canvas.createGraphics();
-					g.drawImage(raw, f.x, f.y, null);
-					g.dispose();
-					frames[i] = copyOf(canvas);
-					at += f.delayMs;
-					ends[i] = at;
-					if ("restoreToBackgroundColor".equals(f.disposal)) {
-						var clear = canvas.createGraphics();
-						clear.setComposite(AlphaComposite.Clear);
-						clear.fillRect(f.x, f.y, fw, fh);
-						clear.dispose();
-					} else if (before != null) canvas = before;
-				}
-				return n == 1 ? new ImageIcon(frames[0]) : new GifIcon(frames, ends);
+				reader.setInput(in, seekForward, seekForward);
+				return fn.apply(reader);
 			} finally {
 				reader.dispose();
 			}

@@ -898,24 +898,14 @@ public class BingoApiClient {
 	 * memory. Null when unreadable or refused.
 	 */
 	static BufferedImage decodeSmall(byte[] bytes, int w, int h) {
-		try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
-			var readers = in == null ? null : ImageIO.getImageReaders(in);
-			if (readers == null || !readers.hasNext()) return null;
-			var reader = readers.next();
-			try {
-				reader.setInput(in, true, true);
-				int sw = reader.getWidth(0), sh = reader.getHeight(0);
-				if (sw <= 0 || sh <= 0 || (long) sw * sh > (4096L * 4096L) /* THUMB_MAX_PIXELS */) return null;
-				var param = reader.getDefaultReadParam();
-				int step = max(1, min(sw / max(1, w), sh / max(1, h)));
-				param.setSourceSubsampling(step, step, 0, 0);
-				return reader.read(0, param);
-			} finally {
-				reader.dispose();
-			}
-		} catch (IOException | RuntimeException | OutOfMemoryError e) {
-			return null;
-		}
+		return GifIcon.read(bytes, true, reader -> {
+			int sw = reader.getWidth(0), sh = reader.getHeight(0);
+			if (sw <= 0 || sh <= 0 || (long) sw * sh > (4096L * 4096L) /* THUMB_MAX_PIXELS */) return null;
+			var param = reader.getDefaultReadParam();
+			int step = max(1, min(sw / max(1, w), sh / max(1, h)));
+			param.setSourceSubsampling(step, step, 0, 0);
+			return reader.read(0, param);
+		});
 	}
 
 	static BufferedImage fit(BufferedImage src, int w, int h) {
