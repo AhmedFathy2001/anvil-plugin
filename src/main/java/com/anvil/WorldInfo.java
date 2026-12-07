@@ -22,10 +22,11 @@ class WorldInfo {
 	 */
 	static final Set<WorldType> SEPARATE_SAVE = EnumSet.of(
 		SEASONAL, DEADMAN, HARDCORE_MAIN, TOURNAMENT_WORLD,
-		BETA_WORLD, FRESH_START_WORLD);
+		BETA_WORLD, FRESH_START_WORLD),
 
 	/** Minigame worlds with a preset loadout or no save: their levels never post. */
-	static final Set<WorldType> PRESET = EnumSet.of(
+	PRESET = EnumSet.of(
+
 		PVP_ARENA, QUEST_SPEEDRUNNING, LAST_MAN_STANDING, NOSAVE_MODE);
 
 	/** Longest activity line sent. World-list activities are short; this only bounds a surprise. */

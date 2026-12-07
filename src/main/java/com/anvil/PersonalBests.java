@@ -40,12 +40,11 @@ class PersonalBests {
 
 	/** The most recent activity name from a kill-count line, and when we saw it. */
 	String recentActivity;
-	long recentActivityAt;
-	/** A PB that arrived before its activity did (Inferno ordering), awaiting a name. */
+	long recentActivityAt,
+	orphanAt, lastChangeAt;
+	/** A PB that arrived before its activity did (Inferno ordering), awaiting a name; orphanAt is when. */
 	int orphanCentis;
-	long orphanAt;
 
-	long lastChangeAt;
 
 	/** The activity a kill-count line just named. Cheap: two field writes, no parsing. */
 	void onActivitySeen(String activity, long now) {

@@ -24,14 +24,15 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 class ClogPageReader {
 	/** "Obtained: 5/9" — the log's own progress line, and our correctness check. */
-	static final Pattern OBTAINED = Pattern.compile("obtained:\\s*(\\d+)\\s*/\\s*(\\d+)");
+	static final Pattern OBTAINED = Pattern.compile("obtained:\\s*(\\d+)\\s*/\\s*(\\d+)"),
 	/**
 	 * "Abyssal Sire kills: 1,204" — label and value, commas stripped. Or a time, "Personal best: 9:32"
 	 * (h:mm:ss, .cc): sent in centiseconds under "cs:" + label, which the site keeps apart from counts.
 	 */
-	static final Pattern COUNT_LINE = Pattern.compile("^(.+?):\\s*(?:([\\d,]+)|(?:(\\d\\d?):)?(\\d+):(\\d\\d)(?:\\.(\\d\\d))?)$");
+	COUNT_LINE = Pattern.compile("^(.+?):\\s*(?:([\\d,]+)|(?:(\\d\\d?):)?(\\d+):(\\d\\d)(?:\\.(\\d\\d))?)$"),
 	/** Widget tags: the log wraps names in colour tags we don't want in the payload. */
-	static final Pattern TAGS = Pattern.compile("<[^>]*>");
+	TAGS = Pattern.compile("<[^>]*>");
+
 
 	/**
 	 * The page on screen, or null when it isn't readable yet (mid-draw, empty, or the obtained
