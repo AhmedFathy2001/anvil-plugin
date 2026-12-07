@@ -22,7 +22,6 @@ import java.util.function.*;
 import javax.swing.*;
 import javax.swing.Timer;
 import javax.swing.text.*;
-import net.runelite.client.game.*;
 import net.runelite.client.util.*;
 import net.runelite.api.*;
 
@@ -51,11 +50,7 @@ class FeedList extends JPanel {
 
 	/** me: whose lines are the viewer's own, re-read at each flush. */
 	String id, me;
-	Host host;
-	ItemManager items;
-	SpriteManager sprites;
-	SkillIconManager skills;
-	Consumer<JsonObject> act;
+	UiView ui;
 	int cap, unseen;
 	RowModel model = new RowModel();
 	JList<JsonObject> list = new JList<>(model) {
@@ -103,20 +98,16 @@ class FeedList extends JPanel {
 	Map<Integer, Icon> icons = new HashMap<>(), spriteIcons = new HashMap<>();
 	Map<String, Icon> skillIcons = new HashMap<>();
 
-	FeedList(JsonObject n, Host ho, ItemManager im, SpriteManager sm, SkillIconManager sk, Consumer<JsonObject> ac) {
+	FeedList(JsonObject n, UiView ui) {
 		super(new BorderLayout(0, 4));
 		id = str(n, "id");
-		host = ho;
-		items = im;
-		sprites = sm;
-		skills = sk;
-		act = ac;
+		this.ui = ui;
 		cap = max(20, intOr(n, "cap", 200));
 		int h = max(120, intOr(n, "h", 420));
 		flush.setRepeats(false);
 		setOpaque(false);
 		chat = (send = obj(n, "send")) != null;
-		me = host == null ? null : host.myName();
+		me = ui.host == null ? null : ui.host.myName();
 		for (var e : all(n, "mine")) if (e.isJsonPrimitive()) mineNames.add(ChatFlair.normalize(e.getAsString()));
 
 		var kept = new ArrayList<JsonObject>();
@@ -204,7 +195,7 @@ class FeedList extends JPanel {
 				var c = e.getAsJsonObject();
 				var g = new Seg(c);
 				segs.add(g);
-				if (!g.on && obj(c, "act") != null) onClick(g, () -> act.accept(obj(c, "act")));
+				if (!g.on && obj(c, "act") != null) onClick(g, () -> ui.act(obj(c, "act")));
 				bar.add(g);
 			}
 			top.add(bar, NORTH);
@@ -434,7 +425,7 @@ class FeedList extends JPanel {
 		}
 		pending.clear();
 		if (fresh.isEmpty()) return;
-		me = host == null ? null : host.myName();
+		me = ui.host == null ? null : ui.host.myName();
 		if (chat) {
 			// Oldest first at the bottom; follow it down unless the reader has scrolled up.
 			var stick = following;
@@ -503,7 +494,7 @@ class FeedList extends JPanel {
 		// Escape hands the keyboard back to the game without sending.
 		input.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "anvil-game");
 		input.getActionMap().put("anvil-game", new AbstractAction() {
-			public void actionPerformed(ActionEvent e) { host.gameFocus(); }
+			public void actionPerformed(ActionEvent e) { ui.host.gameFocus(); }
 		});
 		var hint = small(str(send, "hint") + " — Enter to send", MUTED);
 		error.setVisible(false);
@@ -529,7 +520,7 @@ class FeedList extends JPanel {
 			showError(err);
 			if (err == null) {
 				input.setText("");
-				host.gameFocus();
+				ui.host.gameFocus();
 			}
 		});
 	}
@@ -579,7 +570,7 @@ class FeedList extends JPanel {
 			var r = model.getElementAt(i);
 			var chip = chipAt(r, list.getFontMetrics(SMALL), fromRight(i, e));
 			if (chip != null) press(i, chip);
-			else if (obj(r, "on") != null) act.accept(obj(r, "on"));
+			else if (obj(r, "on") != null) ui.act(obj(r, "on"));
 		}
 	}
 
@@ -601,7 +592,7 @@ class FeedList extends JPanel {
 	 */
 	void quietly(JsonObject on, String rowId) {
 		if (!"post".equals(str(on, "a"))) {
-			act.accept(on);
+			ui.act(on);
 			return;
 		}
 		if (rowId != null) held.computeIfAbsent(rowId, k -> new Held()).posts++;
@@ -617,7 +608,7 @@ class FeedList extends JPanel {
 		});
 	}
 
-	void post(JsonObject on, Map<String, String> fields, Consumer<JsonObject> done) { host.post(str(on, "act"), strings(on.get("args")), fields, done); }
+	void post(JsonObject on, Map<String, String> fields, Consumer<JsonObject> done) { ui.host.post(str(on, "act"), strings(on.get("args")), fields, done); }
 
 	// ---- The model: one list, changed in batches -------------------------------------------------
 
@@ -680,20 +671,20 @@ class FeedList extends JPanel {
 	// ---- One renderer, reused for every row --------------------------------------------------------
 
 	Icon iconFor(JsonObject r) {
-		if (r.has("item") && items != null) {
+		if (r.has("item") && ui.items != null) {
 			int item = r.get("item").getAsInt();
 			return load(icons, item, f -> {
-				var img = items.getImage(item);
+				var img = ui.items.getImage(item);
 				img.onLoaded(() -> f.accept(img));
 			});
 		}
-		if (r.has("sprite") && sprites != null) {
+		if (r.has("sprite") && ui.sprites != null) {
 			int sprite = SPRITES.getOrDefault(str(r, "sprite"), -1);
-			return sprite < 0 ? null : load(spriteIcons, sprite, f -> sprites.getSpriteAsync(sprite, 0, f));
+			return sprite < 0 ? null : load(spriteIcons, sprite, f -> ui.sprites.getSpriteAsync(sprite, 0, f));
 		}
-		if (r.has("skill") && skills != null) {
+		if (r.has("skill") && ui.skills != null) {
 			try {
-				return skillIcons.computeIfAbsent(str(r, "skill").toUpperCase(Locale.ROOT), k -> resized(skills.getSkillImage(Skill.valueOf(k), true)));
+				return skillIcons.computeIfAbsent(str(r, "skill").toUpperCase(Locale.ROOT), k -> resized(ui.skills.getSkillImage(Skill.valueOf(k), true)));
 			} catch (IllegalArgumentException ignored) {
 				return null;
 			}

@@ -567,7 +567,7 @@ class UiView extends JPanel {
 				// of its siblings sideways (an absent start-proof card indented a whole board page).
 				return host.nativePart(str(n, "name"));
 			case "feed":
-				var f = new FeedList(n, host, items, sprites, skills, this::act);
+				var f = new FeedList(n, this);
 				feeds.add(f);
 				return f;
 			default:
