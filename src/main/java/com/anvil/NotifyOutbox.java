@@ -135,14 +135,13 @@ class NotifyOutbox {
 		var d = ensureDir(dir);
 		item.pngBytes = png == null ? 0 : png.length;
 		if (d == null) item.png = png;
-		else {
-			try {
-				if (png != null && png.length > 0) writeAtomic(d.joinSegment(item.id + ".png"), png);
-				writeAtomic(d.joinSegment(item.id + ".json"), gson.toJson(item));
-			} catch (Exception e) {
-				item.png = png; // keep it for this session at least
-			}
+		else try {
+			if (png != null && png.length > 0) writeAtomic(d.joinSegment(item.id + ".png"), png);
+			writeAtomic(d.joinSegment(item.id + ".json"), gson.toJson(item));
+		} catch (Exception e) {
+			item.png = png; // keep it for this session at least
 		}
+
 		synchronized (this) {
 			items.add(item);
 			prune(now());
@@ -171,12 +170,7 @@ class NotifyOutbox {
 	/** Plugin stopping: cancel the timer; the files stay for next time. */
 	synchronized void stop() { cancel(); }
 
-	void cancel() {
-		if (task != null) {
-			task.cancel(false);
-			task = null;
-		}
-	}
+	void cancel() { task = AnvilPlugin.cancel(task); }
 
 	/** Call with the monitor held. */
 	void prune(long now) {

@@ -31,15 +31,14 @@ import java.time.*;
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 class TileTracker {
-	static final int MAX_PINS = 3;
+	/** MAX_FAILS: failed fetches of a pin that never loaded before it is let go (30s apart). */
+	static final int MAX_PINS = 3, MAX_FAILS = 6;
 	static final String CFG_PINS = "trackedTiles", G = "osrsbingo";
 	static final Color GOLD = new Color(255, 215, 0);
 	/** The blank line between pins in the shared panel; one instance serves every gap. */
 	static final LineComponent GAP = LineComponent.builder().build();
 	/** How long a just-finished pin keeps showing "Done" before it unpins (hidden on the next fetch after). */
 	static final long DONE_LINGER_MS = 10_000;
-	/** Failed fetches of a pin that never loaded before it is let go (30s apart). */
-	static final int MAX_FAILS = 6;
 
 	final OverlayManager overlayManager;
 	final ConfigManager configManager;
@@ -256,11 +255,9 @@ class TileTracker {
 	 */
 	static boolean finishedAndShown(Widget w, Progress p, long now) {
 		var done = false;
-		if (p.teams != null && !"upcoming".equals(p.phase)) for (var t : p.teams) {
-			if (t.mine) {
-				done = t.complete;
-				break;
-			}
+		if (p.teams != null && !"upcoming".equals(p.phase)) for (var t : p.teams) if (t.mine) {
+			done = t.complete;
+			break;
 		}
 		if (w.keepWhenDone == null) w.keepWhenDone = done;
 		if (!done || w.keepWhenDone) return false;
@@ -349,7 +346,8 @@ class TileTracker {
 	/** Every pin in one movable panel, in pin order, a blank line between them — name and bar each. */
 	class Combined extends OverlayPanel {
 		Combined() {
-			getMenuEntries().add(new OverlayMenuEntry(net.runelite.api.MenuAction.RUNELITE_OVERLAY, "Unpin all", "Anvil tile"));
+			addMenuEntry(net.runelite.api.MenuAction.RUNELITE_OVERLAY, "Unpin all", "Anvil tile");
+
 			setPosition(OverlayPosition.TOP_LEFT);
 			setResizable(true);
 			setMovable(true);
