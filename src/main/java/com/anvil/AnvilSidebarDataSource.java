@@ -81,14 +81,6 @@ public class AnvilSidebarDataSource {
 		return sp != null && sp.required && sp.drawn && sp.needsUpload && AnvilOverlay.isEventActive(cfg.event) ? sp : null;
 	}
 
-	/**
-	 * Whether this event's tiles can be pinned as in-game widgets: it is one of the live boards you're
-	 * playing, or one still waiting to start (pinned early, it counts down and goes live at the whistle).
-	 */
-	boolean canTrackTiles(int eventId, boolean preStart) {
-		var cfg = config.get();
-		return eventId > 0 && (preStart || cfg != null && cfg.live(eventId)) && fromPlugin(p -> p.supportsTileTracker() && p.inGame(), false);
-	}
 
 	/** The live board's event id, or 0 with none. */
 	int activeEventId() {
@@ -119,9 +111,6 @@ public class AnvilSidebarDataSource {
 	/** The character logged in right now, or null at the login screen. */
 	String myRsn() { return apiClient.getCurrentRsn(); }
 
-	/** The Jagex Launcher's character, before the login stamps one (sent as X-RSN-Hint). */
-	String rsnHint() { return apiClient.getRsnHint(); }
-
 	// ── The clan switcher's data ────────────────────────────────────────────────────────────────
 	//
 	// One Anvil serves every clan, so the Site URL names none of them and a person may hold seats in
@@ -144,14 +133,6 @@ public class AnvilSidebarDataSource {
 		});
 	}
 
-	/**
-	 * Is the place the site answered for a creator space (a streamer's events, no in-game clan)? The
-	 * site sends {@code activeClan.kind = "creator"} for one; older sites send nothing, which reads as a clan.
-	 */
-	boolean activeIsSpace() {
-		var cfg = config.get();
-		return cfg != null && cfg.activeClan != null && "creator".equals(cfg.activeClan.kind);
-	}
 
 	/** Every clan the signed-in person holds a seat in. Empty on an older site, or before the first poll. */
 	List<PluginConfigResponse.ClanRef> clans() {

@@ -215,7 +215,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			// times tick locally (UiView), so the timer is only a safety net: every 5 minutes.
 			if (!typingInSearch() && (!pushLive.getAsBoolean() || ++quietTicks % 20 /* PUSH_SAFETY_TICKS */ == 0)) refresh(); // the view redraws only if the site's answer changed
 		});
-		autoRefresh.setCoalesce(true);
+		// (a Swing Timer coalesces queued ticks by default)
 
 		renderLoading();
 	}
@@ -330,7 +330,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	void updateTabStrip() {
 		// A creator space is not a clan: its tab says "Space". Follows the config on every refresh.
 		var label = tabLabels.get(CLAN);
-		var space = data.activeIsSpace();
+		var cfg = data.config.get(); // a creator space: the site sends activeClan.kind "creator"
+		var space = cfg != null && cfg.activeClan != null && "creator".equals(cfg.activeClan.kind);
 		var name = space ? "Space" : "Clan";
 		if (!name.equals(label.getText())) {
 			label.setText(name);
@@ -503,7 +504,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var event = given > 0 ? given : data.activeEventId();
 		var out = new HashMap<>(args);
 		out.put("chosen", data.chosenClan().isEmpty() ? "" : "1");
-		if (data.canTrackTiles(event, "1".equals(args.get("pre")))) {
+		// Pinnable: a live board you're playing, or one still waiting to start ("pre"), while in game.
+		var cfg = data.config.get();
+		if (event > 0 && ("1".equals(args.get("pre")) || cfg != null && cfg.live(event)) && from(p -> p.supportsTileTracker() && p.inGame(), false)) {
 			out.put("track", "1");
 			var pins = new StringJoiner(",");
 			for (var id : from(p -> p.tileTracker().pinned(event), List.<Integer>of())) pins.add("" + id);
@@ -524,9 +527,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 				var chip = pad(new Round(new BorderLayout(), 3, null, MEDIUM_GRAY_COLOR, null), 2, 6, 2, 6);
 				chip.add(small(plainText(n), LIGHT_GRAY_COLOR));
 				chip.setToolTipText(plainText("Look up " + n));
-				var slot = pad(row(0), 0, 0, 0, 4);
-				slot.add(onClick(chip, () -> showLookup(n)));
-				wrap.add(slot);
+				wrap.add(addAll(pad(row(0), 0, 0, 0, 4), onClick(chip, () -> showLookup(n))));
+
 			}
 			wrap.setMaximumSize(new Dimension(Integer.MAX_VALUE, wrap.getPreferredSize().height * 2));
 			addAll(recentRow, wrap, gap(6));
@@ -568,7 +570,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 */
 	void renderYou(boolean refetch) {
 		// At the login screen, the launcher's character: the site shows its card only if it's yours.
-		var me = data.myRsn() != null ? data.myRsn() : data.rsnHint();
+		var me = data.myRsn() != null ? data.myRsn() : data.apiClient.getRsnHint();
+
 		if (me == null) {
 			youRsn = null;
 			youView.say(msg("youLogIn"));
