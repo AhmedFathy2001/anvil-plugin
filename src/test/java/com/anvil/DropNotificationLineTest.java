@@ -119,38 +119,38 @@ public class DropNotificationLineTest
 	@Test
 	public void theClansPetBroadcastNamesThePet()
 	{
-		Matcher m = AnvilPlugin.CLAN_PET_BROADCAST_PATTERN.matcher(
+		Matcher m = AnvilPlugin.PET_BROADCAST.matcher(
 			"Biggie OG has a funny feeling like he's being followed: Dom at 519 levels from Doom of Mokhaiotl.");
 		assertTrue(m.matches());
 		assertEquals("Biggie OG", m.group(1));
 		assertEquals("Dom", m.group(2));
 
-		Matcher dupe = AnvilPlugin.CLAN_PET_BROADCAST_PATTERN.matcher(
+		Matcher dupe = AnvilPlugin.PET_BROADCAST.matcher(
 			"Kayle has a funny feeling like she would have been followed: Baby mole at 412 killcount.");
 		assertTrue(dupe.matches());
 		assertEquals("Baby mole", dupe.group(2));
 		assertEquals("412", dupe.group(3));
 		assertNull(m.group(3)); // "519 levels" is not a count of kills
 
-		Matcher activity = AnvilPlugin.CLAN_PET_BROADCAST_PATTERN.matcher(
+		Matcher activity = AnvilPlugin.PET_BROADCAST.matcher(
 			"BazookaBret has a funny feeling like he's being followed: Orion at 80 completions.");
 		assertTrue(activity.matches());
 		assertEquals("Orion", activity.group(2));
 		assertEquals("80", activity.group(3));
 
-		Matcher pack = AnvilPlugin.CLAN_PET_BROADCAST_PATTERN.matcher(
+		Matcher pack = AnvilPlugin.PET_BROADCAST.matcher(
 			"Zezima feels something weird sneaking into their backpack: Heron at 13,034,431 XP.");
 		assertTrue(pack.matches());
 		assertEquals("Heron", pack.group(2));
 
 		// The Unsired's orphan has its own wording.
-		Matcher orphan = AnvilPlugin.CLAN_PET_BROADCAST_PATTERN.matcher(
+		Matcher orphan = AnvilPlugin.PET_BROADCAST.matcher(
 			"Kayle feels like she's acquired something special: Abyssal orphan");
 		assertTrue(orphan.matches());
 		assertEquals("Kayle", orphan.group(1));
 		assertEquals("Abyssal orphan", orphan.group(2));
 
 		// A drop line is not a pet line.
-		assertFalse(AnvilPlugin.CLAN_PET_BROADCAST_PATTERN.matcher("Zezima received a drop: Dragon claws").matches());
+		assertFalse(AnvilPlugin.PET_BROADCAST.matcher("Zezima received a drop: Dragon claws").matches());
 	}
 }
