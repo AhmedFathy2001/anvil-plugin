@@ -78,16 +78,15 @@ class ChatFlair {
 	/** A sender as the game writes it: rank/account-type icons, then the plain name. */
 	static final Pattern SENDER = Pattern.compile("^((?:<img=\\d+>)*)([^<>]+)$");
 
-	volatile Held held = new Held(0, new String[0], new char[0], new Entry[0]);
+	static final Held NO_FLAIR = new Held(0, new String[0], new char[0], new Entry[0]);
+	volatile Held held = NO_FLAIR;
 
 	int version() { return held.v; }
 
 	/** Take a whole list. False when it is unusable (then nothing changes). */
 	synchronized boolean adopt(Wire w) {
 		if (w == null || w.v <= 0 || w.names == null || w.ix == null || w.styles == null || w.ix.length != w.names.length) return false;
-		var all = new TreeMap<String, Entry>();
-		put(all, w);
-		held = build(w.v, all);
+		held = merge(w.v, NO_FLAIR, put(w), Set.of());
 		return true;
 	}
 
@@ -95,8 +94,7 @@ class ChatFlair {
 	synchronized boolean apply(Wire d) {
 		var h = held;
 		if (d == null || d.from == null || d.from != h.v || h.v <= 0 || Boolean.TRUE.equals(d.full)) return false;
-		var set = new TreeMap<String, Entry>();
-		put(set, d);
+		var set = put(d);
 		var gone = new HashSet<String>();
 		for (var n : d.del == null ? new String[0] : d.del) gone.add(normalize(n));
 		// Merge the sorted held names with the sorted changes: one pass, no map of everything.
@@ -104,27 +102,19 @@ class ChatFlair {
 		return true;
 	}
 
-	static void put(Map<String, Entry> into, Wire w) {
-		if (w.names == null || w.ix == null || w.styles == null) return;
+	static TreeMap<String, Entry> put(Wire w) {
+		var into = new TreeMap<String, Entry>();
+		if (w.names == null || w.ix == null || w.styles == null) return into;
 		for (int n = 0; n < w.names.length && n < w.ix.length; n++) {
 			int i = w.ix[n];
 			var e = i >= 0 && i < w.styles.size() ? w.styles.get(i) : null;
 			if (w.names[n] != null && e != null && nameColor(e.c) != null) into.put(normalize(w.names[n]), e);
 		}
+		return into;
 	}
 
-	static Held build(int v, TreeMap<String, Entry> all) {
-		var palette = new HashMap<String, Integer>();
-		var styles = new ArrayList<Entry>();
-		var names = new String[all.size()];
-		var ix = new char[all.size()];
-		int n = 0;
-		for (var kv : all.entrySet()) {
-			names[n] = kv.getKey();
-			ix[n++] = (char) intern(palette, styles, kv.getValue());
-		}
-		return new Held(v, names, ix, styles.toArray(new Entry[0]));
-	}
+	/** The held list with {@code set} laid over it and {@code gone} taken out (a whole list: over NO_FLAIR). */
+
 
 	static Held merge(int v, Held h, TreeMap<String, Entry> set, Set<String> gone) {
 		var palette = new HashMap<String, Integer>();
