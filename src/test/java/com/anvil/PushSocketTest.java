@@ -47,7 +47,7 @@ public class PushSocketTest
 
 		/** Inline, so a test sees what ran as soon as the executor settles. */
 		@Override
-		public ExecutorService interactiveExecutor()
+		public ExecutorService ioExec()
 		{
 			return new AbstractExecutorService()
 			{

@@ -29,7 +29,7 @@ public class RsnHintHeaderTest
 
 	private Request request()
 	{
-		return client.authedRequest("https://anvilosrs.com/api/plugin/config").build();
+		return client.authedReq("https://anvilosrs.com/api/plugin/config").build();
 	}
 
 	@Test

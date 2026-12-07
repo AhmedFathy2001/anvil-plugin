@@ -96,7 +96,7 @@ class PushStash {
 		// Always through merge, which bounds the facts — also when nothing was saved before.
 		var old = readJson(gson, f, Data.class);
 		try {
-			writeAtomic(f, gson.toJson(merge(old == null ? new Data() : old, data)));
+			writeAtom(f, gson.toJson(merge(old == null ? new Data() : old, data)));
 		} catch (Exception e) {
 		}
 	}
@@ -105,9 +105,9 @@ class PushStash {
 	synchronized void put(String key, Data data) {
 		var f = file(key);
 		if (f == null) return;
-		if (data.isEmpty()) deleteQuietly(f);
+		if (data.isEmpty()) delQuiet(f);
 		else try {
-			writeAtomic(f, gson.toJson(data));
+			writeAtom(f, gson.toJson(data));
 		} catch (Exception e) {
 		}
 	}
@@ -116,10 +116,10 @@ class PushStash {
 	synchronized Data take(String key, long now) {
 		var f = file(key);
 		var d = readJson(gson, f, Data.class);
-		deleteQuietly(f);
+		delQuiet(f);
 		return d == null || now - d.savedAt > MAX_AGE_MS ? null : d;
 	}
 
 	/** Signed out: drop every character's saved pushes. */
-	void clearAll() { listFiles(ensureDir(dir), n -> n.startsWith("pushes-")).forEach(DiskFiles::deleteQuietly); }
+	void clearAll() { listFiles(ensureDir(dir), n -> n.startsWith("pushes-")).forEach(DiskFiles::delQuiet); }
 }

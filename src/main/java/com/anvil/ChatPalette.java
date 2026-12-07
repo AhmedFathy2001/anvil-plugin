@@ -50,7 +50,7 @@ class ChatPalette {
 		if ("plain".equals(palette)) return new ChatPalette(null, false);
 		var m = new EnumMap<>(ANVIL.colors);
 		if (colors != null) for (var e : colors.entrySet()) {
-			var v = nameColor(e.getValue());
+			var v = nameCol(e.getValue());
 			if (v != null) m.put(Tone.of(e.getKey()), v);
 		}
 		return new ChatPalette(m, "custom".equals(palette));
@@ -75,7 +75,7 @@ class ChatPalette {
 	 */
 	static String paintName(String safeName, String color, List<String> stops, double shift) {
 		var gradient = stops != null && stops.size() >= 2 ? gradientName(safeName, stops, shift) : null;
-		var solid = nameColor(color);
+		var solid = nameCol(color);
 		return gradient != null ? gradient
 			: solid != null && safeName != null && !safeName.isEmpty() ? "<col=" + solid + ">" + safeName + "</col>" : null;
 	}
@@ -87,7 +87,7 @@ class ChatPalette {
 	static List<int[]> rgbOf(List<String> stops) {
 		var rgb = new ArrayList<int[]>();
 		for (var s : stops == null ? List.<String>of() : stops) {
-			var hex = nameColor(s);
+			var hex = nameCol(s);
 			if (hex != null && rgb.size() < 4) {
 				int v = Integer.parseInt(hex, 16);
 				rgb.add(new int[]{(v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff});
@@ -158,8 +158,8 @@ class ChatPalette {
 	 * when it isn't a colour. readableHex answers bare "rrggbb", which Ui.teamColor refuses, so every
 	 * panel stop used to silently become its fallback (a white Tracking name, a one-colour Lookup name).
 	 */
-	static Color readableColor(String hex, boolean opaque, Color fallback) {
-		var v = nameColor(hex);
+	static Color readableCol(String hex, boolean opaque, Color fallback) {
+		var v = nameCol(hex);
 		return v == null ? fallback : new Color(Integer.parseInt(readableHex(v, opaque), 16));
 	}
 
@@ -201,7 +201,7 @@ class ChatPalette {
 	}
 
 	/** A name colour from the site ("#rrggbb"), or null. */
-	static String nameColor(String s) {
+	static String nameCol(String s) {
 		var v = s == null ? "" : s.replace("#", "");
 		return HEX.matcher(v).matches() ? v.toLowerCase(Locale.ROOT) : null;
 	}

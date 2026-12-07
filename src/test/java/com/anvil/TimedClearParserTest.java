@@ -24,26 +24,26 @@ public class TimedClearParserTest
 	public void parsesDurationWithFractionalSeconds()
 	{
 		// Inferno
-		assertEquals(Integer.valueOf(178), TimedClearParser.parseDurationSeconds("Duration: 2:58.03 (new personal best)"));
+		assertEquals(Integer.valueOf(178), TimedClearParser.durationSecs("Duration: 2:58.03 (new personal best)"));
 		// TzHaar-Ket-Rak's challenge
-		assertEquals(Integer.valueOf(534), TimedClearParser.parseDurationSeconds("Challenge duration: 8:54.00 (new personal best)"));
+		assertEquals(Integer.valueOf(534), TimedClearParser.durationSecs("Challenge duration: 8:54.00 (new personal best)"));
 		// Fortis Colosseum (final wave time)
-		assertEquals(Integer.valueOf(2012), TimedClearParser.parseDurationSeconds("Wave 12 completed! Wave duration: 33:32.40"));
+		assertEquals(Integer.valueOf(2012), TimedClearParser.durationSecs("Wave 12 completed! Wave duration: 33:32.40"));
 	}
 
 	@Test
 	public void parsesPlainDuration()
 	{
 		// Nightmare
-		assertEquals(Integer.valueOf(1475), TimedClearParser.parseDurationSeconds("Team size: Solo Fight duration: 24:35 (new personal best)"));
+		assertEquals(Integer.valueOf(1475), TimedClearParser.durationSecs("Team size: Solo Fight duration: 24:35 (new personal best)"));
 		// Chambers of Xeric raid-complete message
-		assertEquals(Integer.valueOf(939), TimedClearParser.parseDurationSeconds("Congratulations - your raid is complete! Duration: 15:39"));
+		assertEquals(Integer.valueOf(939), TimedClearParser.durationSecs("Congratulations - your raid is complete! Duration: 15:39"));
 	}
 
 	@Test
 	public void parsesHourLongDuration()
 	{
-		assertEquals(Integer.valueOf(3750), TimedClearParser.parseDurationSeconds("Theatre of Blood total completion time: 1:02:30"));
+		assertEquals(Integer.valueOf(3750), TimedClearParser.durationSecs("Theatre of Blood total completion time: 1:02:30"));
 	}
 
 	@Test
@@ -51,92 +51,92 @@ public class TimedClearParserTest
 	{
 		// Slow Inferno/Zuk clears print raw minutes past 99 — real formats captured by RuneLite's
 		// chat-commands tests: "Duration: 172:18. Personal best: 134:52".
-		assertEquals(Integer.valueOf(10338), TimedClearParser.parseDurationSeconds("Duration: 172:18. Personal best: 134:52"));
-		assertEquals(Integer.valueOf(6271), TimedClearParser.parseDurationSeconds("Duration: 104:31 (new personal best)"));
+		assertEquals(Integer.valueOf(10338), TimedClearParser.durationSecs("Duration: 172:18. Personal best: 134:52"));
+		assertEquals(Integer.valueOf(6271), TimedClearParser.durationSecs("Duration: 104:31 (new personal best)"));
 	}
 
 	@Test
 	public void parsesTimeColonFormats()
 	{
 		// Sailing Barracuda Trials
-		assertEquals(Integer.valueOf(364), TimedClearParser.parseDurationSeconds("Time: 6:04.20 (new personal best)."));
+		assertEquals(Integer.valueOf(364), TimedClearParser.durationSecs("Time: 6:04.20 (new personal best)."));
 		// Hallowed Sepulchre floor + overall lines
-		assertEquals(Integer.valueOf(407), TimedClearParser.parseDurationSeconds("Floor 5 time: 6:47.40 (new personal best)"));
-		assertEquals(Integer.valueOf(1599), TimedClearParser.parseDurationSeconds("Overall time: 26:39.20 (new personal best)"));
+		assertEquals(Integer.valueOf(407), TimedClearParser.durationSecs("Floor 5 time: 6:47.40 (new personal best)"));
+		assertEquals(Integer.valueOf(1599), TimedClearParser.durationSecs("Overall time: 26:39.20 (new personal best)"));
 	}
 
 	@Test
 	public void usesRaidTotalTimeNotRoomOrChallengeSubTimes()
 	{
 		// The raid clear time is the "total completion time" line — accept it (ToA + ToB).
-		assertEquals(Integer.valueOf(2090), TimedClearParser.parseDurationSeconds(
+		assertEquals(Integer.valueOf(2090), TimedClearParser.durationSecs(
 			"Tombs of Amascut: Expert Mode total completion time: 34:50. Personal best: 18:31"));
-		assertEquals(Integer.valueOf(3750), TimedClearParser.parseDurationSeconds(
+		assertEquals(Integer.valueOf(3750), TimedClearParser.durationSecs(
 			"Theatre of Blood total completion time: 1:02:30"));
 		// ToA sub-times must NOT parse — crediting the 7:05 final room let a 34:50 raid pass a
 		// 25-minute tile. Reject the per-room, per-challenge, and rooms-only aggregate lines.
-		assertNull(TimedClearParser.parseDurationSeconds("Challenge complete: The Wardens. Duration: 7:05"));
-		assertNull(TimedClearParser.parseDurationSeconds("Challenge time: 10:23"));
-		assertNull(TimedClearParser.parseDurationSeconds(
+		assertNull(TimedClearParser.durationSecs("Challenge complete: The Wardens. Duration: 7:05"));
+		assertNull(TimedClearParser.durationSecs("Challenge time: 10:23"));
+		assertNull(TimedClearParser.durationSecs(
 			"Tombs of Amascut: Expert Mode challenge completion time: 30:16. Personal best: 16:08"));
 		// But "Challenge duration:" (Gauntlet / Corrupted Gauntlet / TzHaar-Ket-Rak) is a real
 		// clear time and must still parse.
-		assertEquals(Integer.valueOf(534), TimedClearParser.parseDurationSeconds("Challenge duration: 8:54.00 (new personal best)"));
-		assertEquals(Integer.valueOf(624), TimedClearParser.parseDurationSeconds("Corrupted challenge duration: 10:24. Personal best: 7:59."));
+		assertEquals(Integer.valueOf(534), TimedClearParser.durationSecs("Challenge duration: 8:54.00 (new personal best)"));
+		assertEquals(Integer.valueOf(624), TimedClearParser.durationSecs("Corrupted challenge duration: 10:24. Personal best: 7:59."));
 	}
 
 	@Test
 	public void parsesTemporossSubduedFormat()
 	{
-		assertEquals(Integer.valueOf(392), TimedClearParser.parseDurationSeconds("Subdued in 6:32 (new personal best)."));
+		assertEquals(Integer.valueOf(392), TimedClearParser.durationSecs("Subdued in 6:32 (new personal best)."));
 	}
 
 	@Test
 	public void ignoresMessagesWithoutADurationKeyword()
 	{
 		// A failed Inferno/TzHaar attempt carries a time but no "duration"/"completion time" keyword.
-		assertNull(TimedClearParser.parseDurationSeconds("You survived for 1:16.80 but failed to kill any JalTok-Jads before perishing."));
-		assertNull(TimedClearParser.parseDurationSeconds("Your TzKal-Zuk kill count is: 1."));
-		assertNull(TimedClearParser.parseDurationSeconds(null));
+		assertNull(TimedClearParser.durationSecs("You survived for 1:16.80 but failed to kill any JalTok-Jads before perishing."));
+		assertNull(TimedClearParser.durationSecs("Your TzKal-Zuk kill count is: 1."));
+		assertNull(TimedClearParser.durationSecs(null));
 		// Countdowns aren't clears: "time" without a fused colon must not parse.
-		assertNull(TimedClearParser.parseDurationSeconds("Time remaining: 5:00"));
+		assertNull(TimedClearParser.durationSecs("Time remaining: 5:00"));
 		// Clan broadcast carries the time after "personal best:" — no duration keyword.
-		assertNull(TimedClearParser.parseDurationSeconds("Drenvox mdps has achieved a new Maggot King personal best: 1:19"));
+		assertNull(TimedClearParser.durationSecs("Drenvox mdps has achieved a new Maggot King personal best: 1:19"));
 	}
 
 	@Test
 	public void matchesBarracudaTrialIdentityLines()
 	{
 		// Specific-course tiles ride the plain fallback — both flanking lines name the course.
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Gwenith Glide completion count is: 49", "Gwenith Glide"));
-		assertTrue(TimedClearParser.messageMatchesActivity(
+		assertTrue(TimedClearParser.matchesActivity("Your Gwenith Glide completion count is: 49", "Gwenith Glide"));
+		assertTrue(TimedClearParser.matchesActivity(
 			"You have completed the Gwenith Glide and achieved the Marlin rank.", "The Gwenith Glide"));
 		// A generic any-trial tile matches every course via the signature table.
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Gwenith Glide completion count is: 49", "Barracuda Trials"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Tempor Tantrum completion count is: 3", "Barracuda Trials"));
-		assertFalse(TimedClearParser.messageMatchesActivity("Your Gwenith Glide completion count is: 49", "Tempor Tantrum"));
+		assertTrue(TimedClearParser.matchesActivity("Your Gwenith Glide completion count is: 49", "Barracuda Trials"));
+		assertTrue(TimedClearParser.matchesActivity("Your Tempor Tantrum completion count is: 3", "Barracuda Trials"));
+		assertFalse(TimedClearParser.matchesActivity("Your Gwenith Glide completion count is: 49", "Tempor Tantrum"));
 	}
 
 	@Test
 	public void matchesSepulchreRunsAndFloors()
 	{
 		// Full-run tiles: the "Overall time" exit line both carries the time and identifies the run.
-		assertTrue(TimedClearParser.messageMatchesActivity("Overall time: 26:39.20 (new personal best)", "Hallowed Sepulchre"));
-		assertFalse(TimedClearParser.messageMatchesActivity("Floor 5 time: 6:47.40 (new personal best)", "Hallowed Sepulchre"));
+		assertTrue(TimedClearParser.matchesActivity("Overall time: 26:39.20 (new personal best)", "Hallowed Sepulchre"));
+		assertFalse(TimedClearParser.matchesActivity("Floor 5 time: 6:47.40 (new personal best)", "Hallowed Sepulchre"));
 		// Floor tiles ride the fallback against the floor line itself.
-		assertTrue(TimedClearParser.messageMatchesActivity("Floor 5 time: 6:47.40 (new personal best)", "Floor 5"));
+		assertTrue(TimedClearParser.matchesActivity("Floor 5 time: 6:47.40 (new personal best)", "Floor 5"));
 	}
 
 	@Test
 	public void matchesActivityFromTheAdjacentIdentityLine()
 	{
-		assertTrue(TimedClearParser.messageMatchesActivity("Your TzKal-Zuk kill count is: 1.", "Inferno"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Sol Heredit kill count is: 100.", "Fortis Colosseum"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your completed Chambers of Xeric count is: 306.", "Chambers of Xeric"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Nightmare kill count is: 11.", "Nightmare"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your completed Fractured Archive count is: 1.", "The Fractured Archive"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your completed Fractured Archive count is: 1.", "TFA"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your completion count for TzHaar-Ket-Rak's Sixth Challenge is: 1.", "TzHaar-Ket-Rak"));
+		assertTrue(TimedClearParser.matchesActivity("Your TzKal-Zuk kill count is: 1.", "Inferno"));
+		assertTrue(TimedClearParser.matchesActivity("Your Sol Heredit kill count is: 100.", "Fortis Colosseum"));
+		assertTrue(TimedClearParser.matchesActivity("Your completed Chambers of Xeric count is: 306.", "Chambers of Xeric"));
+		assertTrue(TimedClearParser.matchesActivity("Your Nightmare kill count is: 11.", "Nightmare"));
+		assertTrue(TimedClearParser.matchesActivity("Your completed Fractured Archive count is: 1.", "The Fractured Archive"));
+		assertTrue(TimedClearParser.matchesActivity("Your completed Fractured Archive count is: 1.", "TFA"));
+		assertTrue(TimedClearParser.matchesActivity("Your completion count for TzHaar-Ket-Rak's Sixth Challenge is: 1.", "TzHaar-Ket-Rak"));
 	}
 
 	@Test
@@ -147,50 +147,50 @@ public class TimedClearParserTest
 				"Your completion count for TzHaar-Ket-Rak's Second Challenge is: 1.",
 				"Challenge duration: 3:11 (new personal best)",
 				"You need to complete the Inferno to unlock TzHaar-Ket-Rak's Third Challenge.");
-		assertFalse(TimedClearParser.messageMatchesActivity(lines.get(2), "Inferno"));
-		assertTrue(TimedClearParser.clearBelongsElsewhere(lines, "Inferno"));
+		assertFalse(TimedClearParser.matchesActivity(lines.get(2), "Inferno"));
+		assertTrue(TimedClearParser.clearElsewhere(lines, "Inferno"));
 		// The challenge kills TzTok-Jad, which names the Fight Caves tile via the boss-death path.
-		assertTrue(TimedClearParser.clearBelongsElsewhere(lines, "Fight Caves"));
-		assertFalse(TimedClearParser.clearBelongsElsewhere(lines, "TzHaar-Ket-Rak"));
+		assertTrue(TimedClearParser.clearElsewhere(lines, "Fight Caves"));
+		assertFalse(TimedClearParser.clearElsewhere(lines, "TzHaar-Ket-Rak"));
 		// A real Inferno clear is untouched.
-		assertFalse(TimedClearParser.clearBelongsElsewhere(java.util.Arrays.asList(
+		assertFalse(TimedClearParser.clearElsewhere(java.util.Arrays.asList(
 				"Duration: 58:03 (new personal best)", "Your TzKal-Zuk kill count is: 1."), "Inferno"));
 	}
 
 	@Test
 	public void doesNotCrossMatchUnrelatedActivities()
 	{
-		assertFalse(TimedClearParser.messageMatchesActivity("Your Sol Heredit kill count is: 100.", "Inferno"));
-		assertFalse(TimedClearParser.messageMatchesActivity("Your TzKal-Zuk kill count is: 1.", "Chambers of Xeric"));
+		assertFalse(TimedClearParser.matchesActivity("Your Sol Heredit kill count is: 100.", "Inferno"));
+		assertFalse(TimedClearParser.matchesActivity("Your TzKal-Zuk kill count is: 1.", "Chambers of Xeric"));
 	}
 
 	@Test
 	public void matchesArticledBossNamesAgainstArticleFreeKillCountLines()
 	{
 		// DT2-style bosses: the kill-count line drops the "The".
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Leviathan kill count is: 4.", "The Leviathan"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Whisperer kill count is: 12.", "The Whisperer"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Hueycoatl kill count is: 3.", "The Hueycoatl"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Royal Titans kill count is: 8.", "The Royal Titans"));
+		assertTrue(TimedClearParser.matchesActivity("Your Leviathan kill count is: 4.", "The Leviathan"));
+		assertTrue(TimedClearParser.matchesActivity("Your Whisperer kill count is: 12.", "The Whisperer"));
+		assertTrue(TimedClearParser.matchesActivity("Your Hueycoatl kill count is: 3.", "The Hueycoatl"));
+		assertTrue(TimedClearParser.matchesActivity("Your Royal Titans kill count is: 8.", "The Royal Titans"));
 		// Article-free tile names ride the plain-substring fallback.
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Vardorvis kill count is: 20.", "Vardorvis"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Duke Sucellus kill count is: 7.", "Duke Sucellus"));
+		assertTrue(TimedClearParser.matchesActivity("Your Vardorvis kill count is: 20.", "Vardorvis"));
+		assertTrue(TimedClearParser.matchesActivity("Your Duke Sucellus kill count is: 7.", "Duke Sucellus"));
 	}
 
 	@Test
 	public void nexOnlyMatchesItsKillCountLine()
 	{
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Nex kill count is: 51.", "Nex"));
+		assertTrue(TimedClearParser.matchesActivity("Your Nex kill count is: 51.", "Nex"));
 		// "next" must not credit a Nex tile from an unrelated nearby line.
-		assertFalse(TimedClearParser.messageMatchesActivity("The next wave will begin soon.", "Nex"));
+		assertFalse(TimedClearParser.matchesActivity("The next wave will begin soon.", "Nex"));
 	}
 
 	@Test
 	public void gauntletMatchesItsCompletionLineButNotCorrupted()
 	{
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Gauntlet completion count is: 45.", "The Gauntlet"));
-		assertFalse(TimedClearParser.messageMatchesActivity("Your Corrupted Gauntlet completion count is: 4.", "The Gauntlet"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your Corrupted Gauntlet completion count is: 4.", "Corrupted Gauntlet"));
+		assertTrue(TimedClearParser.matchesActivity("Your Gauntlet completion count is: 45.", "The Gauntlet"));
+		assertFalse(TimedClearParser.matchesActivity("Your Corrupted Gauntlet completion count is: 4.", "The Gauntlet"));
+		assertTrue(TimedClearParser.matchesActivity("Your Corrupted Gauntlet completion count is: 4.", "Corrupted Gauntlet"));
 	}
 
 	@Test
@@ -209,14 +209,14 @@ public class TimedClearParserTest
 			"Chambers of Xeric CM",
 		})
 		{
-			assertTrue(activity, TimedClearParser.messageMatchesActivity(coxCm, activity));
+			assertTrue(activity, TimedClearParser.matchesActivity(coxCm, activity));
 		}
 
 		// ToB Hard Mode + ToA Expert Mode (which DO carry a colon in-game) — same tolerance.
-		assertTrue(TimedClearParser.messageMatchesActivity("Your completed Theatre of Blood: Hard Mode count is: 3.", "ToB HM"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your completed Theatre of Blood: Hard Mode count is: 3.", "Theatre of Blood Hard Mode"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your completed Tombs of Amascut: Expert Mode count is: 2.", "ToA Expert"));
-		assertTrue(TimedClearParser.messageMatchesActivity("Your completed Tombs of Amascut: Expert Mode count is: 2.", "ToA: Expert Mode"));
+		assertTrue(TimedClearParser.matchesActivity("Your completed Theatre of Blood: Hard Mode count is: 3.", "ToB HM"));
+		assertTrue(TimedClearParser.matchesActivity("Your completed Theatre of Blood: Hard Mode count is: 3.", "Theatre of Blood Hard Mode"));
+		assertTrue(TimedClearParser.matchesActivity("Your completed Tombs of Amascut: Expert Mode count is: 2.", "ToA Expert"));
+		assertTrue(TimedClearParser.matchesActivity("Your completed Tombs of Amascut: Expert Mode count is: 2.", "ToA: Expert Mode"));
 	}
 
 	@Test
@@ -226,16 +226,16 @@ public class TimedClearParserTest
 		String coxCm = "Your completed Chambers of Xeric Challenge Mode count is: 1.";
 
 		// A CM tile must NOT complete off a normal Chambers clear (its line lacks "challenge mode").
-		assertFalse(TimedClearParser.messageMatchesActivity(coxBase, "CoX CM"));
-		assertFalse(TimedClearParser.messageMatchesActivity(coxBase, "Chambers of Xeric: Challenge Mode"));
+		assertFalse(TimedClearParser.matchesActivity(coxBase, "CoX CM"));
+		assertFalse(TimedClearParser.matchesActivity(coxBase, "Chambers of Xeric: Challenge Mode"));
 
 		// A base Chambers tile keeps matching every harder mode (the mode line contains the base name).
-		assertTrue(TimedClearParser.messageMatchesActivity(coxBase, "Chambers of Xeric"));
-		assertTrue(TimedClearParser.messageMatchesActivity(coxCm, "Chambers of Xeric"));
-		assertTrue(TimedClearParser.messageMatchesActivity(coxCm, "CoX"));
+		assertTrue(TimedClearParser.matchesActivity(coxBase, "Chambers of Xeric"));
+		assertTrue(TimedClearParser.matchesActivity(coxCm, "Chambers of Xeric"));
+		assertTrue(TimedClearParser.matchesActivity(coxCm, "CoX"));
 
 		// ToB Hard Mode tile likewise doesn't fire on a base Theatre clear.
-		assertFalse(TimedClearParser.messageMatchesActivity("Your completed Theatre of Blood count is: 5.", "ToB HM"));
+		assertFalse(TimedClearParser.matchesActivity("Your completed Theatre of Blood count is: 5.", "ToB HM"));
 	}
 
 	@Test

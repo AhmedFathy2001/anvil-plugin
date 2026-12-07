@@ -52,7 +52,7 @@ class Ui {
 	 * <p>Use {@link #esc} instead when the string is being placed INSIDE markup we are building: there the
 	 * leading-{@code <html} test does not apply and every occurrence has to be escaped.</p>
 	 */
-	static String plainText(String s) {
+	static String plainTxt(String s) {
 		if (s == null) return "";
 		s = fontSafe(s);
 		return s.stripLeading().regionMatches(true, 0, "<html", 0, 5) ? esc(s) : s;
@@ -74,9 +74,9 @@ class Ui {
 	/** {@code html} wrapped to {@code widthPt} so a long line breaks instead of clipping at the panel's edge. */
 	static String wrapHtml(String html, int widthPt) { return "<html><body style='width:" + widthPt + "pt'>" + html + "</body></html>"; }
 
-	/** A label in {@code font} and {@code color}, its text sanitized ({@link #plainText}). */
+	/** A label in {@code font} and {@code color}, its text sanitized ({@link #plainTxt}). */
 	static JLabel label(String text, Font font, Color color) {
-		var l = new ClipLabel(plainText(text));
+		var l = new ClipLabel(plainTxt(text));
 		l.setFont(font);
 		l.setForeground(color);
 		return l;

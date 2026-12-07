@@ -47,7 +47,7 @@ class DropSource {
 	 * @param observed  the loot source the client saw around the drop; may be null
 	 * @param killCount source name -> the player's kill count there, for the tie-break; may be null
 	 */
-	static String resolvePetSource(DropFacts facts, String petName, String observed,
+	static String petSourceOf(DropFacts facts, String petName, String observed,
 								   Map<String, Integer> killCount) {
 		var pet = petEntry(facts, petName);
 		// Nothing known about this pet: an older site, or a pet the catalogue has not placed.

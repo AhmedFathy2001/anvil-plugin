@@ -63,7 +63,7 @@ public class AccountOptOutTest
 
 		// Anything that slips past a gate is refused before it touches the network. 127.0.0.1:9 is
 		// the discard port: if the gate didn't fire we'd get a connect error, not this message.
-		Request r = client.authedRequest("http://127.0.0.1:9/api/plugin/config").get().build();
+		Request r = client.authedReq("http://127.0.0.1:9/api/plugin/config").get().build();
 		OkHttpClient http = client.httpClient;
 		try
 		{

@@ -55,11 +55,11 @@ class DeathAttribution {
 		attackers.put(name, nowMs);
 		if (player) players.add(name);
 		else players.remove(name);
-		while (attackers.size() > 24 /* MAX_ATTACKERS */) stoppedTargetingUs(attackers.keySet().iterator().next());
+		while (attackers.size() > 24 /* MAX_ATTACKERS */) leftUs(attackers.keySet().iterator().next());
 	}
 
 	/** Something stopped targeting us — it is no longer a candidate for killing us. */
-	synchronized void stoppedTargetingUs(String name) {
+	synchronized void leftUs(String name) {
 		if (name == null) return;
 		attackers.remove(name);
 		players.remove(name);

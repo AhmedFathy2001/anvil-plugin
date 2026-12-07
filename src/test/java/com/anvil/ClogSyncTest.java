@@ -122,7 +122,7 @@ public class ClogSyncTest
 		// A colon in the name is the case a naive "name:hash" format would corrupt.
 		sync.offer(page("Chambers of Xeric: Challenge Mode", 1, 20851), 0);
 		sync.onSent(sync.nextBatch());
-		String state = sync.serializeState();
+		String state = sync.stateOut();
 
 		ClogSync restarted = new ClogSync();
 		restarted.restoreState(state);

@@ -109,7 +109,7 @@ class ChatFlair {
 		for (int n = 0; n < w.names.length && n < w.ix.length; n++) {
 			int i = w.ix[n];
 			var e = i >= 0 && i < w.styles.size() ? w.styles.get(i) : null;
-			if (w.names[n] != null && e != null && nameColor(e.c) != null) into.put(normalize(w.names[n]), e);
+			if (w.names[n] != null && e != null && nameCol(e.c) != null) into.put(normalize(w.names[n]), e);
 		}
 		return into;
 	}
@@ -244,7 +244,7 @@ class ChatFlair {
 	 */
 	String paintNameFor(String safeName, boolean opaque) {
 		var e = empty(safeName) ? null : entry(safeName);
-		return e == null ? null : paintName(safeName, readableColor(e, opaque), readableGradient(e, opaque), 0);
+		return e == null ? null : paintName(safeName, readableCol(e, opaque), readableGrad(e, opaque), 0);
 	}
 
 	/** A tenure style's chat icon tag for a surface, coloured at gradient place p (set by the plugin). */
@@ -261,15 +261,15 @@ class ChatFlair {
 	 * the sender isn't a plain name (already decorated by something else). A non-null {@code opaque}
 	 * uses the palette derived once for the chat surface behind it.
 	 */
-	String decorateReadable(String sender, String star, double shift, Boolean opaque) {
+	String decorateRd(String sender, String star, double shift, Boolean opaque) {
 		if (sender == null || isEmpty()) return null;
 		var m = SENDER.matcher(sender);
 		if (!m.matches()) return null;
 		var name = m.group(2);
 		var e = entry(name);
 		if (e == null) return null;
-		var stops = opaque == null ? e.g : readableGradient(e, opaque);
-		var color = opaque == null ? nameColor(e.c) : readableColor(e, opaque);
+		var stops = opaque == null ? e.g : readableGrad(e, opaque);
+		var color = opaque == null ? nameCol(e.c) : readableCol(e, opaque);
 		var moved = e.patron() ? shift : 0;
 		var painted = paintName(name, color, stops, moved);
 		if (painted == null) return null;
@@ -278,28 +278,28 @@ class ChatFlair {
 		return m.group(1) + mark + painted;
 	}
 
-	static String readableColor(Entry e, boolean opaque) {
+	static String readableCol(Entry e, boolean opaque) {
 		var cached = opaque ? e.liteC : e.darkC;
 		if (cached != null) return cached;
 		var own = opaque ? e.l : e.d;
-		var picked = own == null ? null : nameColor(own.c);
-		var source = nameColor(e.c);
+		var picked = own == null ? null : nameCol(own.c);
+		var source = nameCol(e.c);
 		var derived = picked != null ? picked : source == null ? null : readableHex(source, opaque);
 		if (opaque) e.liteC = derived;
 		else e.darkC = derived;
 		return derived;
 	}
 
-	static List<String> readableGradient(Entry e, boolean opaque) {
+	static List<String> readableGrad(Entry e, boolean opaque) {
 		var cached = opaque ? e.liteG : e.darkG;
 		var own = opaque ? e.l : e.d;
-		var picked = own != null && nameColor(own.c) != null;
+		var picked = own != null && nameCol(own.c) != null;
 		if (cached != null || e.g == null && !picked) return cached;
 		// The owner's own surface look is exactly what they chose: a solid one also drops the gradient here.
 		List<String> source = picked ? (own.g == null ? new ArrayList<>() : own.g) : e.g;
 		var derived = new ArrayList<String>(source.size());
 		for (var stop : source) {
-			var hex = nameColor(stop);
+			var hex = nameCol(stop);
 			if (hex != null) derived.add("#" + (picked ? hex : readableHex(hex, opaque)));
 		}
 		if (opaque) e.liteG = derived;
@@ -512,7 +512,7 @@ class ChatFlair {
 	 */
 	String paintMenuTarget(String target, String name, boolean override, double shift) {
 		if (target == null || name == null || isEmpty()) return null;
-		var d = decorateReadable(name, null, shift, false);
+		var d = decorateRd(name, null, shift, false);
 		if (d == null) return null;
 		var s = shown(target);
 		int from = s.text.indexOf(name.replace('\u00A0', ' '));
@@ -692,7 +692,7 @@ class ChatFlair {
 		int rs = s.at[from], re = s.at[to - 1] + 1;
 		var name = raw.substring(rs, re);
 		if (name.indexOf('<') >= 0) return null;
-		var d = decorateReadable(name, star, shift, opaque);
+		var d = decorateRd(name, star, shift, opaque);
 		if (d == null) return null;
 		int k = shown(d).at[0];
 		if (rs >= k && raw.startsWith(d.substring(0, k), rs - k)) return null;

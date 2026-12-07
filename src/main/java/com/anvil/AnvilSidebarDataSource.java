@@ -41,7 +41,7 @@ public class AnvilSidebarDataSource {
 	PanelActions actionsFor() {
 		var p = plugin;
 		if (p == null) return PanelActions.NONE;
-		var profile = p.clogOpen && p.supportsProfileSync();
+		var profile = p.clogOpen && p.profileSyncOk();
 		if (!p.isAdmin()) return new PanelActions(false, profile, null);
 		// Admin — but the roster comes from the clan channel, so it has to be readable. The CACHED
 		// answer: this runs while the panel paints, on the EDT, where asking the client directly is a
@@ -58,13 +58,13 @@ public class AnvilSidebarDataSource {
 	boolean bannerSoundOn(String clip) { return fromPlugin(p -> p.bannerSound.isSelected(clip), false); }
 
 	/** Flip one clip in or out of the cycle. */
-	void toggleBannerSound(String clip) { withPlugin(p -> p.toggleBannerSound(clip)); }
+	void toggleSound(String clip) { withPlugin(p -> p.toggleSound(clip)); }
 
 	/** Copy the sounds folder's path — hub releases may not open a file manager (see Clipboards). */
-	void copyBannerSoundsPath() { withPlugin(AnvilPlugin::copyBannerSoundsPath); }
+	void copySoundsPath() { withPlugin(AnvilPlugin::copySoundsPath); }
 
 	/** Import a .wav into {@code kind}'s clips folder. */
-	void importSounds(BannerSoundService.Kind kind) { withPlugin(p -> p.importSounds(kind)); }
+	void addSounds(BannerSoundService.Kind kind) { withPlugin(p -> p.addSounds(kind)); }
 
 	/** {@code kind}'s clips; for missions, the folder that decides between a clip and the built-in chime. */
 	List<String> sounds(BannerSoundService.Kind kind) { return fromPlugin(p -> p.bannerSound.listClips(kind), List.of()); }
@@ -90,7 +90,7 @@ public class AnvilSidebarDataSource {
 	}
 
 	/** Take + file the starting shot. No-op where {@link #startProof()} is null. Never blocks the EDT. */
-	void captureStartProof() {
+	void captureProof() {
 		var capture = startProofCapture;
 		if (capture != null) capture.run();
 	}
@@ -100,7 +100,7 @@ public class AnvilSidebarDataSource {
 	 * clan (a 404 config) — the You and Lookup tabs are exactly what someone without a clan should
 	 * still get. False ⇒ no tabs, and a lookup opens the browser.
 	 */
-	boolean uiReady() { return config.get() != null || apiClient.signedInWithoutClan(); }
+	boolean uiReady() { return config.get() != null || apiClient.noClanSignedIn(); }
 
 	/** The game's name lists for Lookup's suggestions; {@code then} runs on the client thread. */
 	void lookupNames(Consumer<LookupSuggestions.Names> then) {
@@ -124,7 +124,7 @@ public class AnvilSidebarDataSource {
 	 */
 	void refreshConfig(boolean force) {
 		withPlugin(p -> {
-			p.refreshConfigForSidebar(force);
+			p.sidebarRefresh(force);
 			if (force) {
 				// Each on its own: one failing must not skip the rest (or the panel redraw after them).
 				p.safely("admin probe", p::reprobeAdminNow);

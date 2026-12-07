@@ -46,7 +46,7 @@ class SyncBackoff {
 	}
 
 	/** Seconds until the next attempt, for a log line that explains the silence. */
-	long secondsUntilReady(long now) { return Math.max(0, (nextAttemptAt - now + 999) / 1000); }
+	long secsUntilReady(long now) { return Math.max(0, (nextAttemptAt - now + 999) / 1000); }
 
 	void reset() { onSuccess(); }
 }

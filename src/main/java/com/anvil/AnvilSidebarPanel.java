@@ -125,8 +125,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	JComboBox<ClanChoice> clanBox = new JComboBox<>();
 	// Device sign-in (home-native, DeviceSignIn): shown whenever there is no Account Token yet — the
 	// main way in, so nobody has to copy a token out of the site.
-	JButton refreshBtn = flatButton("Refresh", null, WHITE, () -> refresh(true)),
-		signInBtn = flatButton("Sign in with Discord", null, GOLD, this::startSignIn);
+	JButton refreshBtn = flatBtn("Refresh", null, WHITE, () -> refresh(true)),
+		signInBtn = flatBtn("Sign in with Discord", null, GOLD, this::startSignIn);
 	BingoApiClient api;
 	ConfigManager configManager;
 	/** RuneLite's shared client-lifetime scheduler — paces the sign-in flow's approval polls. */
@@ -145,14 +145,14 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	/**
 	 * The executor for fetches somebody clicked and is now watching a spinner for — off RuneLite's
-	 * single shared thread (see {@link BingoApiClient#interactiveExecutor}).
+	 * single shared thread (see {@link BingoApiClient#ioExec}).
 	 */
 	/** Runs {@code f} on the plugin, if there is one (AnvilSidebarDataSource.withPlugin). */
 	void plug(Consumer<AnvilPlugin> f) { data.withPlugin(f); }
 
 	<T> T from(Function<AnvilPlugin, T> f, T none) { return data.fromPlugin(f, none); }
 
-	Executor interactive() { return api != null ? api.interactiveExecutor() : executor; }
+	Executor interactive() { return api != null ? api.ioExec() : executor; }
 
 	@Inject
 	AnvilSidebarPanel(AnvilSidebarDataSource dataSource, BingoApiClient apiClient, ConfigManager cm, ScheduledExecutorService ex,
@@ -210,13 +210,13 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		add(put(bg(tabBody, DARK), content, NORTH), CENTER);
 
 		poller = new Timer(15_000 /* POLL_INTERVAL_MS */, e -> {
-			// With the live push up, a push asks for the board when it moves (boardChanged) and "2m ago"
+			// With the live push up, a push asks for the board when it moves (boardMoved) and "2m ago"
 			// times tick locally (UiView), so the timer is only a safety net: every 5 minutes.
 			if (!typingNow() && (!pushLive.getAsBoolean() || ++quietTicks % 20 /* PUSH_SAFETY_TICKS */ == 0)) refresh(); // the view redraws only if the site's answer changed
 		});
 		// (a Swing Timer coalesces queued ticks by default)
 
-		renderLoading();
+		showLoading();
 	}
 
 	JPanel buildHeader() {
@@ -303,7 +303,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	public void switchClan(String slug) {
 		clanShown = false; // another clan's events are a different list — start at the top
 		plug(p -> p.setChosenClan(slug));
-		renderLoading();
+		showLoading();
 	}
 
 	// ---- Tabs ---------------------------------------------------------------------------------------
@@ -337,9 +337,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			label.setToolTipText(space ? msg("spaceTip") : null);
 		}
 		styleModes();
-		var on = playerCardsAvailable();
+		var on = cardsOk();
 		// Signed out the strip still shows, greyed: there is more here once you sign in.
-		tabStrip.setVisible(on || api.needsSignIn());
+		tabStrip.setVisible(on || api.signInDue());
 		if (on != tabsOn) {
 			tabsOn = on;
 			if (!on && tab != CLAN) selectTab(CLAN);
@@ -352,7 +352,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * Signed in to a site that builds the panel's cards — the condition for the strip to show at all, and
 	 * for a lookup to open in the panel (false ⇒ the caller opens the browser instead).
 	 */
-	boolean playerCardsAvailable() { return !api.needsSignIn() && data.uiReady(); }
+	boolean cardsOk() { return !api.signInDue() && data.uiReady(); }
 
 	void applyPicker() { clanBox.setVisible(pickerWanted && tab == CLAN); }
 
@@ -378,7 +378,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			var name = rawName == null ? "" : rawName.replace(' ', ' ').trim();
 			toLookup();
 			if (name.isEmpty()) return;
-			if (clansOn || guidesOn) lookupMode("Players");
+			if (clansOn || guidesOn) lookupMd("Players");
 			searchBox.setText(name);
 			remember(name);
 			findView.show("player", singletonMap("rsn", name), "Looking up " + name + "…");
@@ -439,7 +439,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	public void openTab(String name, Map<String, String> args) {
 		if ("lookup".equals(name)) {
 			toLookup();
-			lookupMode("guides".equals(args.get("mode")) ? "Guides" : "Players");
+			lookupMd("guides".equals(args.get("mode")) ? "Guides" : "Players");
 			return;
 		}
 		// Only a tab this panel is showing.
@@ -489,7 +489,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	public void clan(String slug) {
 		toLookup();
-		lookupMode("Clans");
+		lookupMd("Clans");
 		findView.show("clan", singletonMap("slug", slug), "Loading the clan…");
 	}
 
@@ -524,8 +524,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			var wrap = bg(left(new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4))), DARK);
 			for (var n : recents.subList(1, recents.size())) {
 				var chip = pad(new Round(new BorderLayout(), 3, null, MID, null), 2, 6, 2, 6);
-				chip.add(small(plainText(n), LIGHT_GRAY_COLOR));
-				chip.setToolTipText(plainText("Look up " + n));
+				chip.add(small(plainTxt(n), LIGHT_GRAY_COLOR));
+				chip.setToolTipText(plainTxt("Look up " + n));
 				wrap.add(addAll(pad(row(0), 0, 0, 0, 4), onClick(chip, () -> showLookup(n))));
 
 			}
@@ -622,13 +622,13 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		if (!open) load("trip", args, v -> {});
 		else invokeLater(() -> {
 			toLookup();
-			lookupMode("Guides", args);
+			lookupMd("Guides", args);
 		});
 	}
 
-	void lookupMode(String mode) { lookupMode(mode, null); }
+	void lookupMd(String mode) { lookupMd(mode, null); }
 
-	void lookupMode(String mode, Map<String, String> trip) {
+	void lookupMd(String mode, Map<String, String> trip) {
 		clansOn = "Clans".equals(mode);
 		guidesOn = "Guides".equals(mode);
 		for (var c : new JComponent[] {lookupBox, recentRow}) c.setVisible(!guidesOn);
@@ -647,7 +647,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		if (shown.equals(modesShown)) return;
 		modesShown = shown;
 		modeRow.removeAll();
-		modeRow.add(UiView.segments(guides ? List.of("Players", "Clans", "Guides") : List.of("Players", "Clans"), mode, this::lookupMode));
+		modeRow.add(UiView.segments(guides ? List.of("Players", "Clans", "Guides") : List.of("Players", "Clans"), mode, this::lookupMd));
 		redraw(modeRow);
 	}
 
@@ -680,16 +680,16 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		clipCard.add(gap(4));
 
 		// Two buttons on one line, equal halves.
-		clipCard.add(buttons(new GridLayout(1, 2, 4, 0), flatButton("Add clip", msg("addClipTip"), WHITE, () -> data.importSounds(BANNER)),
-			flatButton("Copy folder", msg("copyFolderTip"), WHITE, data::copyBannerSoundsPath)));
+		clipCard.add(buttons(new GridLayout(1, 2, 4, 0), flatBtn("Add clip", msg("addClipTip"), WHITE, () -> data.addSounds(BANNER)),
+			flatBtn("Copy folder", msg("copyFolderTip"), WHITE, data::copySoundsPath)));
 
 		// MISSIONS, stated rather than configured. A mission dropping should not sound like a tile
 		// being finished, and what it sounds like is decided by whether this folder has anything in
 		// it — so the panel says which of the two is happening, and the button is how you change it.
 		var missions = data.sounds(MISSION).size();
 		addAll(clipCard, gap(8), small(missions == 0 ? msg("missionsNone")
-			: "Missions: " + missions + (missions == 1 ? " clip" : " clips"), MUTED), gap(4), fullWidth(flatButton(missions == 0 ? "Add mission clip" : "Add mission clips",
-			msg("addMissionClipTip"), WHITE, () -> data.importSounds(MISSION))));
+			: "Missions: " + missions + (missions == 1 ? " clip" : " clips"), MUTED), gap(4), fullWidth(flatBtn(missions == 0 ? "Add mission clip" : "Add mission clips",
+			msg("addMissionClipTip"), WHITE, () -> data.addSounds(MISSION))));
 		addCard(clipCard);
 		addAll(settingsBox, bold(msg("onSite")), gap(6));
 		// Each page of the site as a raised row: its name, ↗, and what's there under it.
@@ -763,7 +763,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 */
 	void syncSignIn() {
 		if (signingIn) return;
-		var show = api.needsSignIn();
+		var show = api.signInDue();
 		signInRow.setVisible(show);
 		if (show) signInSay("Connects to " + SetupNudge.SITE_HOST + ".");
 		redraw(signInRow);
@@ -891,12 +891,12 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	// ---- The logged-in character's account row -----------------------------------------------------
 
 	void syncAccount() {
-		seasonalChanged();
+		seasonalMoved();
 		var row = from(AnvilPlugin::accountRow, null);
 		var changed = shownRow == null || row == null || shownRow.state != row.state || !shownRow.rsn.equals(row.rsn);
 		shownRow = row;
 		// Shown whenever this computer is signed in — it is also where Sign out lives.
-		acctRow.setVisible(!api.needsSignIn());
+		acctRow.setVisible(!api.signInDue());
 		if (row == null) {
 			acctText("Signed in", msg("signedInTip"), false);
 			acctLink.setVisible(false);
@@ -950,21 +950,21 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	void showName(String rsn) {
 		var e = data.flairOf(rsn);
 		// The panel is a dark surface: the owner's own dark look as-is, else the adapted main one.
-		var own = e == null || e.d == null || ChatPalette.nameColor(e.d.c) == null ? null : e.d;
+		var own = e == null || e.d == null || ChatPalette.nameCol(e.d.c) == null ? null : e.d;
 		var source = own != null ? own.g : e == null ? null : e.g;
 		var stops = new ArrayList<Color>();
-		if (source != null) for (var g : source) if (stops.size() < 4) stops.add(nameColor(own != null, g));
+		if (source != null) for (var g : source) if (stops.size() < 4) stops.add(nameCol(own != null, g));
 		// The tenure badge (any tier) the chat shows; else the old Patron-only star.
 		var tenure = e == null || e.t == null || e.t < 1 || e.t > TENURE_STEPS ? 0 : e.t;
 		var star = e != null && (tenure > 0 || e.patron());
 		var l = stops.size() >= 2 ? new GradientLabel(stops.toArray(new Color[0]), e.patron()) : new JLabel();
 		l.setText(rsn);
 		l.setFont(acctLabel.getFont().deriveFont(Font.BOLD));
-		l.setForeground(nameColor(own != null, own != null ? own.c : e == null ? null : e.c));
+		l.setForeground(nameCol(own != null, own != null ? own.c : e == null ? null : e.c));
 		l.setToolTipText(acctLabel.getToolTipText());
 		if (star) {
 			l.setIconTextGap(2);
-			if (tenure > 0) l.setIcon(new ImageIcon(tenureSprite(tenure, (stops.isEmpty() ? l.getForeground() : stops.get(0)).getRGB() & 0xffffff, -1, 16)));
+			if (tenure > 0) l.setIcon(new ImageIcon(tenureImg(tenure, (stops.isEmpty() ? l.getForeground() : stops.get(0)).getRGB() & 0xffffff, -1, 16)));
 			else {
 				l.setIcon(new GlyphIcon(STAR, 10));
 				if (l instanceof GradientLabel) ((GradientLabel) l).setTintIcon(true);
@@ -976,7 +976,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** A flair colour on the panel's dark surface: the owner's own dark look as-is, else the adapted main one. */
-	Color nameColor(boolean own, String c) { return own ? teamColor("#" + ChatPalette.nameColor(c), WHITE) : ChatPalette.readableColor(c, false, WHITE); }
+	Color nameCol(boolean own, String c) { return own ? teamColor("#" + ChatPalette.nameCol(c), WHITE) : ChatPalette.readableCol(c, false, WHITE); }
 
 
 	/**
@@ -1020,7 +1020,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * which is indefinitely when the new ones are wrong, so the member sits looking at a clan they
 	 * just left and reasonably concludes the change didn't take.
 	 */
-	void clearForCredentialChange() {
+	void clearCreds() {
 		clanShown = false;
 		pickerBusy = true;
 		clanBox.removeAllItems();
@@ -1029,7 +1029,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		applyPicker();
 		signInSay("");
 		syncSignIn();
-		renderLoading();
+		showLoading();
 	}
 
 	/** Worn gear reached the site: a guide open in Lookup asks again a second on, for its "Your gear now" card. */
@@ -1043,8 +1043,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	void refresh() { refresh(false); }
 
 	/** EDT: show or update the seasonal-sharing switch (seasonal world, setting changed, config polled). */
-	void seasonalChanged() {
-		var show = from(AnvilPlugin::seasonalSharingOffered, false);
+	void seasonalMoved() {
+		var show = from(AnvilPlugin::seasonalOffered, false);
 		if (show) {
 			var on = from(AnvilPlugin::shareSeasonal, false);
 			seasonLabel.setText(msg(on ? "seasonOn" : "seasonOff"));
@@ -1106,9 +1106,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	/** The Clan tab: the sign-in card, a line, or the site's view of the clan. EDT. */
 	void showClan(boolean manual) {
-		if (api.needsSignIn() || !data.uiReady()) {
+		if (api.signInDue() || !data.uiReady()) {
 			clanShown = false;
-			if (from(AnvilPlugin::awaitingFirstConfig, false)) renderLoading();
+			if (from(AnvilPlugin::awaitingFirstConfig, false)) showLoading();
 			else renderEmpty();
 			return;
 		}
@@ -1154,7 +1154,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	int quietTicks;
 
 	/** The live push says the board moved: ask now. */
-	void boardChanged() {
+	void boardMoved() {
 		// Every remembered view may hold the old numbers: never redraw one of those first.
 		invokeLater(() -> {
 			askNow(false);
@@ -1163,10 +1163,10 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	AtomicBoolean liveQueued = new AtomicBoolean();
-	Timer catchUp = new Timer(15_000 /* COUNTS_CATCH_UP_MS */, e -> boardChanged());
+	Timer catchUp = new Timer(15_000 /* COUNTS_CATCH_UP_MS */, e -> boardMoved());
 
 	/** Counts moved here (own progress, the push): the Clan tab's live ones redraw, at most once per frame. Any thread. */
-	void liveCountsMoved() {
+	void countsMoved() {
 		if (liveQueued.compareAndSet(false, true)) invokeLater(() -> {
 			liveQueued.set(false);
 			clanView.tickLive();
@@ -1176,7 +1176,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	/** The push carried counts only: they're on screen already; the rest catches up once, a little later. */
 	void countsChanged() {
 		invokeLater(() -> {
-			uiCache.clear(); // see boardChanged
+			uiCache.clear(); // see boardMoved
 			if (!catchUp.isRunning()) {
 				catchUp.setRepeats(false);
 				catchUp.start();
@@ -1271,7 +1271,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	// ---- Render states ----------------------------------------------------------------------------
 
-	void renderLoading() {
+	void showLoading() {
 		// The picker STAYS. Switching clan renders this state on purpose, and yanking the control the
 		// member is holding — then putting it back a second later — reads as the click having failed.
 		var loading = pad(new ClipLabel("Loading progress…", JLabel.CENTER), 24, 0, 0, 0);
@@ -1285,7 +1285,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// reading it as their first contact with the plugin leaves them looking for a clan page nobody
 		// has given them the address of. Signed out is the state to answer first, because it is the
 		// state every new install starts in.
-		if (api.needsSignIn()) {
+		if (api.signInDue()) {
 			// What a fresh install sees: what this is, the one button that connects it, and where that goes.
 			// The sign-in button itself lives in the header (it is shown in exactly this state), so this
 			// points at it rather than repeating it. What it adds is the half a stranger cannot guess — that
@@ -1339,9 +1339,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var why = actions.rosterNote;
 		if (!roster && !profile && why == null) return panel;
 		panel.add(cardTitle("Syncing"));
-		if (profile) addAll(panel, fullWidthButton("Sync profile", msg("syncProfileTip"), () -> plug(AnvilPlugin::syncProfileNow)), gap(4), note(msg("syncProfileTip"), 165));
+		if (profile) addAll(panel, fullWidthButton("Sync profile", msg("syncProfileTip"), () -> plug(AnvilPlugin::syncNow)), gap(4), note(msg("syncProfileTip"), 165));
 		if (profile && (roster || why != null)) panel.add(gap(8));
-		if (roster) addAll(panel, fullWidthButton("Sync clan roster", msg("syncRosterTip"), () -> plug(AnvilPlugin::syncClanRosterFromPanel)), gap(4), note(msg("syncRosterNote"), 165));
+		if (roster) addAll(panel, fullWidthButton("Sync clan roster", msg("syncRosterTip"), () -> plug(AnvilPlugin::panelRosterSync)), gap(4), note(msg("syncRosterNote"), 165));
 		else if (why != null) panel.add(note(why, 165));
 		return panel;
 	}
@@ -1376,7 +1376,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var display = BannerSoundService.displayName(clip);
 
 		var row = pad(left(pane(6, 0)), 2, 0, 2, 4);
-		row.setToolTipText(plainText(display) + msg(on ? "clipMuteTip" : "clipUnmuteTip"));
+		row.setToolTipText(plainTxt(display) + msg(on ? "clipMuteTip" : "clipUnmuteTip"));
 
 		var swatch = new JPanel();
 		sizeTo(swatch, new Dimension(8, 8));
@@ -1392,7 +1392,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		row.setOpaque(true);
 		bg(row, DARKER);
 		onClick(capH(row), () -> {
-			data.toggleBannerSound(clip);
+			data.toggleSound(clip);
 			drawSettings();
 		}).addMouseListener(new MouseAdapter() {
 			public void mouseEntered(MouseEvent e) { bg(row, DARK_GRAY_HOVER_COLOR); }
@@ -1418,7 +1418,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 		if (!empty(proof.location)) {
 			var where = small("Go to " + proof.location, WHITE);
-			where.setToolTipText(plainText(proof.location));
+			where.setToolTipText(plainTxt(proof.location));
 			addAll(card, gap(4), where);
 		}
 
@@ -1460,7 +1460,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			take.setText("Sending...");
 			// The capture itself hops to the next rendered frame and then to a worker; the panel just
 			// asks for it. The button goes away entirely on the next poll, once the site agrees.
-			data.captureStartProof();
+			data.captureProof();
 			// ...unless the capture refused it — standing in the wrong place, or a session too old to
 			// have flushed the hiscores. That answer arrives in chat, so the button has to come back
 			// rather than sit on "Sending..." until the next poll redraws the card.
@@ -1477,7 +1477,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	void drawChecks(JPanel into, StartProof proof) {
-		List<StartProofRules.Check> list = from(p -> p.startProofChecks(proof), emptyList());
+		List<StartProofRules.Check> list = from(p -> p.proofChecks(proof), emptyList());
 		// Ticked every second, but the checks only move when you log in or walk to the spot: rebuild
 		// only when what they say changes.
 		var said = new StringBuilder();
@@ -1518,7 +1518,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	/** A themed action button, wired to one thing it does. */
 
-	static JButton flatButton(String label, String tooltip, Color foreground, Runnable onClick) {
+	static JButton flatBtn(String label, String tooltip, Color foreground, Runnable onClick) {
 		var b = new JButton(label);
 		styleButton(b, foreground);
 		b.setToolTipText(tooltip);
@@ -1530,8 +1530,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	/** A panel laid out in BorderLayout with these gaps. */
 	static JPanel pane(int h, int v) { return new JPanel(new BorderLayout(h, v)); }
 
-	/** An orange {@link #flatButton} holding a whole row, so a lone action doesn't sit in half a line. */
-	static JPanel fullWidthButton(String label, String tooltip, Runnable onClick) { return fullWidth(flatButton(label, tooltip, GOLD, onClick)); }
+	/** An orange {@link #flatBtn} holding a whole row, so a lone action doesn't sit in half a line. */
+	static JPanel fullWidthButton(String label, String tooltip, Runnable onClick) { return fullWidth(flatBtn(label, tooltip, GOLD, onClick)); }
 
 	static JPanel fullWidth(JButton button) { return buttons(new GridLayout(1, 1), button); }
 
@@ -1603,7 +1603,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * the same small font and drops the colour to {@link #MUTED}. This does the same.
 	 *
 	 * Building the row out of components also means no markup, which means no clan name can smuggle
-	 * any: {@link #plainText} was guarding a string we were about to concatenate into HTML ourselves,
+	 * any: {@link #plainTxt} was guarding a string we were about to concatenate into HTML ourselves,
 	 * which is the one case it does not guard.
 	 */
 	static class ChoiceRenderer implements ListCellRenderer<ClanChoice> {
@@ -1626,11 +1626,11 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			name.setForeground(hover ? GOLD : WHITE);
 			detail.setForeground(MUTED);
 
-			name.setText(value == null ? "" : plainText(value.label));
+			name.setText(value == null ? "" : plainTxt(value.label));
 			// The closed field shows the name alone — a second line there would resize the header on
 			// every refresh, and the detail is what you read while choosing, not after.
 			var showDetail = index >= 0 && value != null && !value.detail.isEmpty();
-			detail.setText(showDetail ? plainText(value.detail) : "");
+			detail.setText(showDetail ? plainTxt(value.detail) : "");
 			detail.setVisible(showDetail);
 			return row;
 		}

@@ -241,10 +241,10 @@ class FeedList extends JPanel {
 			h.queued.add(update);
 			return;
 		}
-		applyReactionToList(rowId, update);
+		reactInList(rowId, update);
 	}
 
-	void applyReactionToList(String rowId, JsonObject update) {
+	void reactInList(String rowId, JsonObject update) {
 		for (var row : pending) if (rowId.equals(str(row, "id"))) applyReaction(row, update);
 		int i = model.indexOf(rowId);
 		if (i >= 0 && applyReaction(model.getElementAt(i), update)) model.changed(i);
@@ -285,7 +285,7 @@ class FeedList extends JPanel {
 		var h = held.get(rowId);
 		if (h == null || h.posts > 0 || h.gen != gen) return;
 		held.remove(rowId);
-		for (var update : h.queued) applyReactionToList(rowId, update);
+		for (var update : h.queued) reactInList(rowId, update);
 	}
 
 	/** Pushes for a row whose chip this viewer just pressed. */
@@ -304,9 +304,9 @@ class FeedList extends JPanel {
 		input.setEnabled(!locked);
 		boxPanel.setVisible(!locked);
 		lockBox.setVisible(locked);
-		lockLine.setText(plainText(why));
+		lockLine.setText(plainTxt(why));
 		lockLine.setForeground(warn ? CORAL : Color.WHITE);
-		lockSub.setText(plainText(sub));
+		lockSub.setText(plainTxt(sub));
 		lockSub.setVisible(sub != null && !sub.isEmpty());
 		lockBox.setBorder(createCompoundBorder(createLineBorder(new Color(warn ? 0x6A_3A_34 : 0x4A_4A_4A)), createEmptyBorder(6, 8, 6, 8)));
 		revalidate();
@@ -336,7 +336,7 @@ class FeedList extends JPanel {
 			setPreferredSize(new Dimension(10, 22));
 			// The label is often cut short at panel width ("Announceme…"): the full name on hover.
 			var tip = str(c, "tip");
-			setToolTipText(plainText(!tip.isEmpty() ? tip : label + (n > 0 ? " · " + n + " unread" : "")));
+			setToolTipText(plainTxt(!tip.isEmpty() ? tip : label + (n > 0 ? " · " + n + " unread" : "")));
 		}
 
 		protected void paintComponent(Graphics g0) {
@@ -484,7 +484,7 @@ class FeedList extends JPanel {
 		var box = clear(2);
 		input = new JTextField();
 		styleSearch(input);
-		input.setToolTipText(plainText(str(send, "hint")));
+		input.setToolTipText(plainTxt(str(send, "hint")));
 		((AbstractDocument) input.getDocument()).setDocumentFilter(new MaxLength(intOr(send, "max", 200)));
 		input.addActionListener(e -> sendNow());
 		// Escape hands the keyboard back to the game without sending.
@@ -522,7 +522,7 @@ class FeedList extends JPanel {
 	}
 
 	void showError(String err) {
-		error.setText(plainText(err));
+		error.setText(plainTxt(err));
 		error.setVisible(err != null);
 		revalidate();
 	}
@@ -866,11 +866,11 @@ class FeedList extends JPanel {
 	}
 
 	/** Where a sliding gradient is in its 6s cycle (0 to 2, reflecting back), or 0 when it doesn't slide. */
-	static float phase(JsonObject r) { return moves(r) ? (GradientLabel.animationTimeMillis() % 6000) / 6000f * 2 : 0; }
+	static float phase(JsonObject r) { return moves(r) ? (GradientLabel.animMillis() % 6000) / 6000f * 2 : 0; }
 
 	/** A Supporter's tenure badge in their first colour, centred on {@code f}'s capitals at baseline {@code y}; its width. */
 	static int badge(Graphics2D g, Font f, int step, Color[] grad, Color ink, int x, int y) {
-		var b = AnvilPlugin.tenureSprite(step, (grad != null ? grad[0] : ink).getRGB() & 0xffffff, -1, AnvilPlugin.TENURE_PX);
+		var b = AnvilPlugin.tenureImg(step, (grad != null ? grad[0] : ink).getRGB() & 0xffffff, -1, AnvilPlugin.TENURE_PX);
 		var cap = f.createGlyphVector(g.getFontRenderContext(), "H").getVisualBounds().getHeight();
 		g.drawImage(b, x, y - (int) round(cap / 2 + b.getHeight() / 2.0), null);
 		return b.getWidth();
@@ -924,7 +924,7 @@ class FeedList extends JPanel {
 		if (a == null || a.size() < 2) return null;
 		var out = new ArrayList<Color>();
 		for (var e : a) {
-			var hex = ChatPalette.nameColor(e.isJsonPrimitive() ? e.getAsString() : null);
+			var hex = ChatPalette.nameCol(e.isJsonPrimitive() ? e.getAsString() : null);
 			if (hex == null) return null;
 			out.add(new Color(Integer.parseInt(hex, 16)));
 		}
@@ -1034,14 +1034,14 @@ class FeedList extends JPanel {
 			var moment = !title.isEmpty();
 			// A moment: the item on top, who got it (and their team) under it.
 			// A roll-up line ("+214 smaller drops…"): one plain line.
-			line1.setText(plainText(moment ? title : str(r, "text")));
+			line1.setText(plainTxt(moment ? title : str(r, "text")));
 			line1.setForeground(color(str(r, "textColor"), moment ? Color.WHITE : MUTED));
 			// Who got it, in the colours the site picked (a Supporter's own, else their team's), then
 			// "· Team" in the team's colour on a board.
 			if (moment) line2.r = r;
 			line2.setVisible(moment);
 			var has = r.has("value");
-			value.setText(plainText(has ? str(r, "value") : when));
+			value.setText(plainTxt(has ? str(r, "value") : when));
 			value.setForeground(has ? GOLD : MUTED);
 			// Reactions as pills (GZ / Sad / Sit), so they read as buttons rather than labels; else the
 			// plain gz/time text.
@@ -1052,7 +1052,7 @@ class FeedList extends JPanel {
 			chips.invalidate();
 			chips.hover = index == hoverRow ? hoverChip : -1;
 			chips.setVisible(rowChips != null);
-			gz.setText(has ? plainText(when) : "");
+			gz.setText(has ? plainTxt(when) : "");
 			gz.setVisible(rowChips == null && has);
 			return this;
 		}

@@ -96,11 +96,11 @@ public class StartProofTest
 	public void captureRunsTheBoundActionAndIsSafeWithoutOne()
 	{
 		AnvilSidebarDataSource ds = sourceFor(liveConfig());
-		ds.captureStartProof(); // unbound (tests, or before the plugin wires itself up) — must not throw
+		ds.captureProof(); // unbound (tests, or before the plugin wires itself up) — must not throw
 
 		AtomicInteger fired = new AtomicInteger();
 		ds.setStartProofCapture(fired::incrementAndGet);
-		ds.captureStartProof();
+		ds.captureProof();
 		assertEquals(1, fired.get());
 	}
 

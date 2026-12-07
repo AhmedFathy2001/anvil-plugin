@@ -95,7 +95,7 @@ class AccountProgress {
 		// 6 unranked group). Read here, past the all-zero guard above, so a login's unpopulated
 		// client can't report an ironman as regular. The site maps it and keeps the latest value —
 		// unlike the rest of this map it can go down (de-ironing, a hardcore death). Sent top-level,
-		// not as a progress row: see BingoApiClient.submitProgress.
+		// not as a progress row: see BingoApiClient.sendProgress.
 		out.put(ACCOUNT_TYPE_KEY, client.getVarbitValue(IRONMAN));
 		return out;
 	}

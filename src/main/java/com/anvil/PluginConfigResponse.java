@@ -17,7 +17,7 @@ class PluginConfigResponse {
 		String push;
 	}
 
-	boolean serverSupports(String capability) { return server != null && server.capabilities != null && server.capabilities.contains(capability); }
+	boolean siteHasFeat(String capability) { return server != null && server.capabilities != null && server.capabilities.contains(capability); }
 
 	// ── WHICH CLAN, AND WHICH OTHERS ──────────────────────────────────────────────────────────
 	//

@@ -82,8 +82,8 @@ public class SyncBackoffTest
 	{
 		SyncBackoff backoff = exact();
 		backoff.onFailure(0);
-		assertEquals(SyncBackoff.FIRST_MS / 1000, backoff.secondsUntilReady(0));
-		assertEquals(0, backoff.secondsUntilReady(SyncBackoff.FIRST_MS));
-		assertEquals("never negative", 0, backoff.secondsUntilReady(SyncBackoff.FIRST_MS * 10));
+		assertEquals(SyncBackoff.FIRST_MS / 1000, backoff.secsUntilReady(0));
+		assertEquals(0, backoff.secsUntilReady(SyncBackoff.FIRST_MS));
+		assertEquals("never negative", 0, backoff.secsUntilReady(SyncBackoff.FIRST_MS * 10));
 	}
 }

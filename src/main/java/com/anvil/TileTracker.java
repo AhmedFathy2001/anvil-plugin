@@ -193,10 +193,10 @@ class TileTracker {
 
 	/** The board's fetch; a pin with no board tries each live one. */
 	Progress fetch(Widget w) {
-		if (w.event > 0) return apiClient.fetchTileProgress(w.event, w.tileId);
+		if (w.event > 0) return apiClient.fetchTiles(w.event, w.tileId);
 		var last = GONE;
 		for (int b : boards.get()) {
-			var p = apiClient.fetchTileProgress(b, w.tileId);
+			var p = apiClient.fetchTiles(b, w.tileId);
 			if (p != null && p != GONE) {
 				w.event = b;
 				save();

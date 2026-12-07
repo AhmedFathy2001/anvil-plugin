@@ -140,7 +140,7 @@ class PersonalBests {
 	 * <p>Value first for the same reason as the collection log's state: activity names contain
 	 * colons and spaces, an integer can't contain a pipe, so the parse needs no escaping.
 	 */
-	String serializeState() { return ClogSync.writeLines(sent, String::valueOf); }
+	String stateOut() { return ClogSync.writeLines(sent, String::valueOf); }
 
 	/**
 	 * Restore delivered state. These count as known bests too — otherwise every login would re-push

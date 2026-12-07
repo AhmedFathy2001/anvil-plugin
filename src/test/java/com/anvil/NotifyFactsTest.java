@@ -132,7 +132,7 @@ public class NotifyFactsTest
 		AtomicReference<String> body = new AtomicReference<>();
 		BingoApiClient c = client(body, done);
 		c.noShot = noShot;
-		c.postNotification("levels", null, f, png, "anvil-shot.png");
+		c.postNote("levels", null, f, png, "anvil-shot.png");
 		assertTrue(done.await(5, TimeUnit.SECONDS));
 		return body.get();
 	}

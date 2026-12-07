@@ -112,13 +112,13 @@ class NotifyOutbox {
 			}
 			var it = readJson(gson, f, Item.class);
 			if (it != null && it.id != null && it.url != null && it.payload != null && f.getFileName().equals(it.id + ".json")) found.add(it);
-			else deleteQuietly(f);
+			else delQuiet(f);
 		}
 		// A screenshot whose entry never made it to disk is an orphan nothing will read.
 		for (var png : pngs) {
 			var n = png.getFileName();
 			var id = n.substring(0, n.length() - 4);
-			if (found.stream().noneMatch(it -> it.id.equals(id))) deleteQuietly(png);
+			if (found.stream().noneMatch(it -> it.id.equals(id))) delQuiet(png);
 		}
 		if (found.isEmpty()) return;
 		synchronized (this) {
@@ -136,8 +136,8 @@ class NotifyOutbox {
 		item.pngBytes = png == null ? 0 : png.length;
 		if (d == null) item.png = png;
 		else try {
-			if (png != null && png.length > 0) writeAtomic(d.joinSegment(item.id + ".png"), png);
-			writeAtomic(d.joinSegment(item.id + ".json"), gson.toJson(item));
+			if (png != null && png.length > 0) writeAtom(d.joinSegment(item.id + ".png"), png);
+			writeAtom(d.joinSegment(item.id + ".json"), gson.toJson(item));
 		} catch (Exception e) {
 			item.png = png; // keep it for this session at least
 		}
@@ -230,7 +230,7 @@ class NotifyOutbox {
 					// Only while still queued: a sign-out's clear() meanwhile must not get its file back.
 					var d = dir;
 					if (d != null && items.contains(it)) try {
-						writeAtomic(d.joinSegment(it.id + ".json"), gson.toJson(it));
+						writeAtom(d.joinSegment(it.id + ".json"), gson.toJson(it));
 					} catch (Exception e) {
 					}
 				}
@@ -262,8 +262,8 @@ class NotifyOutbox {
 		var d = dir;
 		if (d == null || it.id == null) return;
 		try {
-			deleteQuietly(d.joinSegment(it.id + ".json"));
-			deleteQuietly(d.joinSegment(it.id + ".png"));
+			delQuiet(d.joinSegment(it.id + ".json"));
+			delQuiet(d.joinSegment(it.id + ".png"));
 		} catch (RuntimeException ignored) {
 			// joinSegment refusing a name read back from disk: nothing of ours to delete.
 		}

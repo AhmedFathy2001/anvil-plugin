@@ -61,8 +61,8 @@ class WorldInfo {
 	}
 
 	/** Is this world a separate save (Leagues, Deadman, hardcore, …)? */
-	static boolean separateSave(Collection<WorldType> types) { return types != null && !Collections.disjoint(types, SEPARATE_SAVE); }
+	static boolean ownSave(Collection<WorldType> types) { return types != null && !Collections.disjoint(types, SEPARATE_SAVE); }
 
 	/** May a level-up post here? The main game, or a separate save the site sent level rules for. */
-	static boolean levelsPost(Collection<WorldType> types, boolean modeRules) { return (types == null || Collections.disjoint(types, PRESET)) && (!separateSave(types) || modeRules); }
+	static boolean levelsOn(Collection<WorldType> types, boolean modeRules) { return (types == null || Collections.disjoint(types, PRESET)) && (!ownSave(types) || modeRules); }
 }

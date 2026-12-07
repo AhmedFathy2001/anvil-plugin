@@ -37,8 +37,8 @@ public class ChatPaletteTest
 		assertEquals("ff3b3b", p.text(ChatPalette.Tone.WARN, "ffffff", false));
 		assertEquals("112233", p.text(ChatPalette.Tone.INFO, "ffffff", false));
 		assertEquals(ChatPalette.Tone.INFO, ChatPalette.Tone.of("nonsense"));
-		assertNull(ChatPalette.nameColor("<col=ff>"));
-		assertEquals("ff7ab8", ChatPalette.nameColor("#FF7AB8"));
+		assertNull(ChatPalette.nameCol("<col=ff>"));
+		assertEquals("ff7ab8", ChatPalette.nameCol("#FF7AB8"));
 	}
 
 	@Test
@@ -167,13 +167,13 @@ public class ChatPaletteTest
 	{
 		java.awt.Color white = java.awt.Color.WHITE;
 		// Light stops are already readable on the dark panel: unchanged, with or without "#".
-		assertEquals(new java.awt.Color(0xffd27a), ChatPalette.readableColor("#ffd27a", false, white));
-		assertEquals(new java.awt.Color(0xff7ab8), ChatPalette.readableColor("ff7ab8", false, white));
+		assertEquals(new java.awt.Color(0xffd27a), ChatPalette.readableCol("#ffd27a", false, white));
+		assertEquals(new java.awt.Color(0xff7ab8), ChatPalette.readableCol("ff7ab8", false, white));
 		// A near-black stop is lightened, never replaced by the fallback.
-		java.awt.Color dark = ChatPalette.readableColor("#940548", false, white);
+		java.awt.Color dark = ChatPalette.readableCol("#940548", false, white);
 		assertFalse(white.equals(dark));
 		assertTrue(dark.getRed() > dark.getGreen());
-		assertEquals(white, ChatPalette.readableColor("nope", false, white));
-		assertEquals(white, ChatPalette.readableColor(null, false, white));
+		assertEquals(white, ChatPalette.readableCol("nope", false, white));
+		assertEquals(white, ChatPalette.readableCol(null, false, white));
 	}
 }

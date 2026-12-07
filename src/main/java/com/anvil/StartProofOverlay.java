@@ -27,11 +27,11 @@ class StartProofOverlay extends OverlayPanel {
 		var cfg = plugin.getPluginConfig();
 		var proof = cfg == null ? null : cfg.startProof;
 		if (proof != null && !proof.guide()) return null;
-		if (plugin.needsStartProof()) {
+		if (plugin.proofDue()) {
 			if (proof == null) return null;
 			title("Starting shot needed", ORANGE);
 			if (proof.location != null) line("Go to", proof.location, WHITE);
-			for (var c : plugin.startProofChecks(proof)) panelComponent.getChildren().add(LineComponent.builder().left(c.text)
+			for (var c : plugin.proofChecks(proof)) panelComponent.getChildren().add(LineComponent.builder().left(c.text)
 				.leftColor(c.state == StartProofRules.Check.State.OK ? GREEN : c.state == StartProofRules.Check.State.BAD ? RED : LIGHT_GRAY).build());
 			if (plugin.startProofSending()) line("Checking tracking", "sending…", YELLOW);
 			else line(proof.auto() ? "Taken automatically once all green" : "Press Take starting shot in the Anvil panel", "", LIGHT_GRAY);

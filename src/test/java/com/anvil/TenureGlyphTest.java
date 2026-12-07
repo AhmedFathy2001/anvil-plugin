@@ -25,7 +25,7 @@ public class TenureGlyphTest
 		java.util.Set<String> seen = new java.util.HashSet<>();
 		for (int t = 1; t <= AnvilPlugin.TENURE_STEPS; t++)
 		{
-			BufferedImage img = AnvilPlugin.tenureSprite(t, 0x4da3ff, -1);
+			BufferedImage img = AnvilPlugin.tenureImg(t, 0x4da3ff, -1);
 			assertEquals(15, img.getWidth());
 			assertEquals(13, img.getHeight());
 			java.util.Set<Integer> tones = new java.util.HashSet<>();
@@ -45,9 +45,9 @@ public class TenureGlyphTest
 		// The Legend's glint moves a highlight across it.
 		boolean differs = false;
 		for (int y = 0; y < 13; y++) for (int x = 0; x < 15; x++)
-			differs |= AnvilPlugin.tenureSprite(6, 0x4da3ff, 1).getRGB(x, y) != AnvilPlugin.tenureSprite(6, 0x4da3ff, -1).getRGB(x, y);
+			differs |= AnvilPlugin.tenureImg(6, 0x4da3ff, 1).getRGB(x, y) != AnvilPlugin.tenureImg(6, 0x4da3ff, -1).getRGB(x, y);
 		assertTrue(differs);
-		assertNotEquals(AnvilPlugin.tenureSprite(6, 0x4da3ff, -1).getRGB(6, 4), AnvilPlugin.tenureSprite(6, 0xe05ad0, -1).getRGB(6, 4));
+		assertNotEquals(AnvilPlugin.tenureImg(6, 0x4da3ff, -1).getRGB(6, 4), AnvilPlugin.tenureImg(6, 0xe05ad0, -1).getRGB(6, 4));
 	}
 
 	@Test

@@ -36,7 +36,7 @@ public class SignInGateTest
 		// It used to require a URL, which hid the button that would have configured them behind the
 		// configuration it was meant to perform.
 		BingoApiClient c = client();
-		assertTrue("a fresh install is offered the way in", c.needsSignIn());
+		assertTrue("a fresh install is offered the way in", c.signInDue());
 	}
 
 	@Test
@@ -44,7 +44,7 @@ public class SignInGateTest
 	{
 		BingoApiClient c = client();
 		c.configure("tok");
-		assertFalse(c.needsSignIn());
+		assertFalse(c.signInDue());
 		assertEquals("signed in: talking to the one site", BingoApiClient.CANONICAL_SITE, c.getApiUrl());
 	}
 
@@ -54,7 +54,7 @@ public class SignInGateTest
 		BingoApiClient c = client();
 		c.configure("tok");
 		c.configure("");
-		assertTrue(c.needsSignIn());
+		assertTrue(c.signInDue());
 		assertEquals("no token, no address — nothing polls", "", c.getApiUrl());
 		c.configure("   ");
 		assertEquals("blank is no token", "", c.getApiUrl());

@@ -9,9 +9,9 @@ import java.util.regex.*;
  * messages without standing up RuneLite.
  *
  * Two responsibilities:
- *   1. {@link #parseDurationSeconds} — pull a clear time out of a "...duration: mm:ss(.ff)" /
+ *   1. {@link #durationSecs} — pull a clear time out of a "...duration: mm:ss(.ff)" /
  *      "...completion time: mm:ss" message (raids, gauntlet, colosseum, inferno, ToB/ToA).
- *   2. {@link #messageMatchesActivity} — decide whether a chat line identifies a given tile's
+ *   2. {@link #matchesActivity} — decide whether a chat line identifies a given tile's
  *      activity, via a signature table. The identifying line is usually NOT the duration line
  *      (it's the adjacent "Your X kill/completion count is:" line), which is why the plugin
  *      correlates the two across a short window.
@@ -75,7 +75,7 @@ class TimedClearParser {
 	}
 
 	/** Returns the clear time in whole seconds, or null if the message carries no duration. */
-	static Integer parseDurationSeconds(String message) {
+	static Integer durationSecs(String message) {
 		if (message == null) return null;
 		var lower = message.toLowerCase();
 		// A ToA per-room / per-challenge sub-time — never the raid clear time. Ignore it so a
@@ -106,14 +106,14 @@ class TimedClearParser {
 	 * True when the lines around a duration show it belongs to a different activity than
 	 * {@code activity} — currently a TzHaar-Ket-Rak challenge, for any non-Ket-Rak tile.
 	 */
-	static boolean clearBelongsElsewhere(Iterable<String> nearbyLines, String activity) {
+	static boolean clearElsewhere(Iterable<String> nearbyLines, String activity) {
 		if (norm(activity).contains("tzhaar-ket-rak")) return false;
 		for (var line : nearbyLines) if (line != null && line.toLowerCase(Locale.ROOT).contains("your completion count for tzhaar-ket-rak" /* KET_RAK_CLEAR */)) return true;
 		return false;
 	}
 
 	/** True when {@code message} contains any of the activity's identifying signatures. */
-	static boolean messageMatchesActivity(String message, String activity) {
+	static boolean matchesActivity(String message, String activity) {
 		if (message == null) return false;
 		var nmsg = norm(message);
 		var a = norm(activity);

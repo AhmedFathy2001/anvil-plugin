@@ -124,7 +124,7 @@ public class ApiClientHttpTest
 
 		// Async: wait for the notification to reach the interceptor.
 		int before = seen.size();
-		c.postNotification("rareDrops", null, new NotifyFacts("drop", "Zezima").put("item", "Twisted bow"), null, null);
+		c.postNote("rareDrops", null, new NotifyFacts("drop", "Zezima").put("item", "Twisted bow"), null, null);
 		long until = System.currentTimeMillis() + 5000;
 		while (seen.size() == before && System.currentTimeMillis() < until)
 		{
@@ -164,7 +164,7 @@ public class ApiClientHttpTest
 		{
 			assertEquals("Config fetch failed: HTTP 404", e.getMessage());
 		}
-		assertTrue(c.signedInWithoutClan());
+		assertTrue(c.noClanSignedIn());
 	}
 
 	@Test
@@ -333,7 +333,7 @@ public class ApiClientHttpTest
 		progress.put(AccountProgress.ACCOUNT_TYPE_KEY, 1);
 		Map<Integer, Integer> varps = new LinkedHashMap<>();
 		varps.put(3116, 7);
-		c.submitProgress(progress, "quest", Collections.singletonList(new AccountProgress.Item(5, "Cook's Assistant", 2)), varps, 40);
+		c.sendProgress(progress, "quest", Collections.singletonList(new AccountProgress.Item(5, "Cook's Assistant", 2)), varps, 40);
 		assertEquals("{\"progress\":[{\"key\":\"questPoints\",\"value\":300}],\"accountType\":1,"
 			+ "\"items\":[{\"category\":\"quest\",\"items\":[{\"id\":5,\"name\":\"Cook's Assistant\",\"state\":2}]}],"
 			+ "\"caVarps\":{\"3116\":7},\"caPoints\":40}", bodies.get(0));

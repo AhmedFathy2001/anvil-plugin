@@ -56,7 +56,7 @@ class GradientLabel extends JLabel {
 	 * a panel rebuild, and it stands still while the client window is in the background, so names
 	 * carry on from where they stopped instead of jumping to a new spot in the cycle.
 	 */
-	static synchronized long animationTimeMillis() {
+	static synchronized long animMillis() {
 		if (!animate) return 0;
 		var now = AnvilPlugin.now();
 		var dt = now - lastWallMs;
@@ -154,7 +154,7 @@ class GradientLabel extends JLabel {
 			fg.scale(sx, sy);
 			fg.setComposite(AlphaComposite.SrcIn);
 			// REFLECT repeats every two widths, so a shift over that whole period wraps seamlessly.
-			var shift = moving && animate ? (animationTimeMillis() % PANEL_CYCLE_MS) / (float) PANEL_CYCLE_MS * (2f * fillR.width) : 0;
+			var shift = moving && animate ? (animMillis() % PANEL_CYCLE_MS) / (float) PANEL_CYCLE_MS * (2f * fillR.width) : 0;
 			fg.setPaint(new LinearGradientPaint(fillR.x - shift, 0, fillR.x - shift + fillR.width, 0, fractions, stops,
 				MultipleGradientPaint.CycleMethod.REFLECT));
 			fg.fillRect(fillR.x, fillR.y, fillR.width, fillR.height);

@@ -40,27 +40,27 @@ public class WorldInfoTest
 	@Test
 	public void separateSaveWorlds()
 	{
-		assertTrue(WorldInfo.separateSave(EnumSet.of(WorldType.DEADMAN, WorldType.MEMBERS)));
-		assertTrue(WorldInfo.separateSave(EnumSet.of(WorldType.HARDCORE_MAIN)));
-		assertTrue(WorldInfo.separateSave(EnumSet.of(WorldType.SEASONAL)));
-		assertFalse(WorldInfo.separateSave(EnumSet.of(WorldType.MEMBERS, WorldType.SKILL_TOTAL)));
-		assertFalse(WorldInfo.separateSave(EnumSet.of(WorldType.PVP, WorldType.HIGH_RISK)));
-		assertFalse(WorldInfo.separateSave(null));
+		assertTrue(WorldInfo.ownSave(EnumSet.of(WorldType.DEADMAN, WorldType.MEMBERS)));
+		assertTrue(WorldInfo.ownSave(EnumSet.of(WorldType.HARDCORE_MAIN)));
+		assertTrue(WorldInfo.ownSave(EnumSet.of(WorldType.SEASONAL)));
+		assertFalse(WorldInfo.ownSave(EnumSet.of(WorldType.MEMBERS, WorldType.SKILL_TOTAL)));
+		assertFalse(WorldInfo.ownSave(EnumSet.of(WorldType.PVP, WorldType.HIGH_RISK)));
+		assertFalse(WorldInfo.ownSave(null));
 	}
 
 	@Test
 	public void levelsPostOnTheMainGameAndOnlyOnAModeWithRules()
 	{
-		assertTrue(WorldInfo.levelsPost(EnumSet.of(WorldType.MEMBERS), false));
-		assertTrue(WorldInfo.levelsPost(null, false));
-		assertFalse(WorldInfo.levelsPost(EnumSet.of(WorldType.HARDCORE_MAIN, WorldType.MEMBERS), false));
-		assertTrue(WorldInfo.levelsPost(EnumSet.of(WorldType.HARDCORE_MAIN, WorldType.MEMBERS), true));
-		assertTrue(WorldInfo.levelsPost(EnumSet.of(WorldType.SEASONAL), true));
+		assertTrue(WorldInfo.levelsOn(EnumSet.of(WorldType.MEMBERS), false));
+		assertTrue(WorldInfo.levelsOn(null, false));
+		assertFalse(WorldInfo.levelsOn(EnumSet.of(WorldType.HARDCORE_MAIN, WorldType.MEMBERS), false));
+		assertTrue(WorldInfo.levelsOn(EnumSet.of(WorldType.HARDCORE_MAIN, WorldType.MEMBERS), true));
+		assertTrue(WorldInfo.levelsOn(EnumSet.of(WorldType.SEASONAL), true));
 		// Preset loadouts never post, rules or not.
 		for (WorldType t : WorldInfo.PRESET)
 		{
-			assertFalse(t.name(), WorldInfo.levelsPost(EnumSet.of(t), true));
-			assertFalse(t.name(), WorldInfo.levelsPost(EnumSet.of(t, WorldType.SEASONAL), true));
+			assertFalse(t.name(), WorldInfo.levelsOn(EnumSet.of(t), true));
+			assertFalse(t.name(), WorldInfo.levelsOn(EnumSet.of(t, WorldType.SEASONAL), true));
 		}
 	}
 

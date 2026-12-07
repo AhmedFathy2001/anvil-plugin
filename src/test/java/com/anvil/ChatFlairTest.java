@@ -65,7 +65,7 @@ public class ChatFlairTest
 		f.tenureIcon = (e, opaque, shift) -> "<img=" + (opaque ? 50 : 40) + e.t + ">";
 		assertEquals("<img=403><col=ffd35c>Ab</col>", f.decorate("Ab", "<img=99>"));
 		assertTrue(f.decorate("Cd", "<img=99>").startsWith("<img=404><col=ff0000>"));
-		assertTrue(f.decorateReadable("Cd", "<img=99>", 0, true).startsWith("<img=504>"));
+		assertTrue(f.decorateRd("Cd", "<img=99>", 0, true).startsWith("<img=504>"));
 		// No t: today's Patron star; no icon asked for: none.
 		assertTrue(f.decorate("Ef", "<img=99>").startsWith("<img=99>"));
 		assertEquals("<col=ffd35c>Ab</col>", f.decorate("Ab", null));
@@ -813,7 +813,7 @@ public class ChatFlairTest
 	{
 		String decorate(String sender, String star)
 		{
-			return decorateReadable(sender, star, 0, null);
+			return decorateRd(sender, star, 0, null);
 		}
 
 		String paintSender(String raw, String star, boolean opaque)

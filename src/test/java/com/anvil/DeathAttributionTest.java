@@ -66,7 +66,7 @@ public class DeathAttributionTest
 		DeathAttribution d = new DeathAttribution();
 		d.targetedUs("Zulrah", false, T);
 		d.tookDamage(T + 100);
-		d.stoppedTargetingUs("Zulrah");
+		d.leftUs("Zulrah");
 		assertNull(d.killer("Zulrah", T + 200, n -> true));
 	}
 
@@ -142,7 +142,7 @@ public class DeathAttributionTest
 		assertEquals("Zezima", d.killer("Zezima", T + 30, n -> true));
 		assertTrue(d.isPlayer("Zezima"));
 		assertFalse(d.isPlayer("Revenant knight"));
-		d.stoppedTargetingUs("Zezima");
+		d.leftUs("Zezima");
 		assertFalse(d.isPlayer("Zezima"));
 		d.targetedUs("Zezima", true, T + 40);
 		d.clear();
@@ -161,7 +161,7 @@ public class DeathAttributionTest
 		d.targetedUs("Revenant dragon", false, T + 30);
 		d.tookDamage(T + 100);
 		assertEquals("NPCs are not players", 3, d.players(T + 200));
-		d.stoppedTargetingUs("Pker2");
+		d.leftUs("Pker2");
 		assertEquals(2, d.players(T + 200));
 		assertEquals("a stale last hit counts nobody", 0, d.players(T + 100 + 15_001));
 		d.clear();

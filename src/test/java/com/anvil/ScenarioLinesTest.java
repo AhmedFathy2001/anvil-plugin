@@ -48,7 +48,7 @@ public class ScenarioLinesTest
 				boolean read = catalogReads(line)
 					// The clan's pet broadcast is read by a pattern in AnvilPlugin, not the catalog.
 					|| AnvilPlugin.PET_BROADCAST.matcher(AnvilPlugin.untag(line)).matches()
-					|| TimedClearParser.parseDurationSeconds(AnvilPlugin.untag(line).toLowerCase()) != null
+					|| TimedClearParser.durationSecs(AnvilPlugin.untag(line).toLowerCase()) != null
 					|| siteWatchReads(AnvilPlugin.untag(line));
 				assertTrue(s.name + ": no plugin parser reads \"" + line + "\"", read);
 			}

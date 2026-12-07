@@ -17,7 +17,7 @@ import java.util.stream.*;
 /**
  * Plays a clip when the bingo banner fires, and another when a mission drops. No clips ship with the
  * plugin — users supply their own WAV/PCM files (the only format stock Java decodes) through
- * {@link #importSounds}, which copies them into {@code sounds/banner/} or {@code sounds/mission/}.
+ * {@link #addSounds}, which copies them into {@code sounds/banner/} or {@code sounds/mission/}.
  * The folder is what makes a clip a banner clip or a mission clip; there is no setting to keep in
  * step with it, and a mission folder left empty simply keeps the built-in chime. The old {@code .runelite/anvil-bingo-sounds}
  * folder is not readable from here and is not the one legacy directory the migration could carry, so
@@ -251,7 +251,7 @@ class BannerSoundService {
 	 * (may be null) is invoked with the successfully-copied filenames so the caller can confirm in chat;
 	 * it's skipped when the user cancels or nothing copied.
 	 */
-	void importSounds(Kind kind, Consumer<List<String>> onImported) {
+	void addSounds(Kind kind, Consumer<List<String>> onImported) {
 		SwingUtilities.invokeLater(() -> {
 			// Filepath.Chooser rather than a bare JFileChooser: the user picking a file is how a
 			// plugin is granted anything outside its own directory, and it is the same dialog they
