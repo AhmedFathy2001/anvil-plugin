@@ -63,10 +63,10 @@ public class RaidKillCountTest
 	private static AnvilPlugin sawLine(String name, int kc, long agoMs)
 	{
 		AnvilPlugin p = new AnvilPlugin();
-		p.lastKcName = name;
-		p.lastKcValue = kc;
-		p.lastKcAtMs = AnvilPlugin.now() - agoMs;
-		p.raidLineOpen = AnvilPlugin.isRaidLine(name);
+		p.kcLast = name;
+		p.kcLastN = kc;
+		p.kcLastAt = AnvilPlugin.now() - agoMs;
+		p.raidOpen = AnvilPlugin.isRaidLine(name);
 		p.kcs.put("tombs of amascut", 144);
 		return p;
 	}
@@ -78,7 +78,7 @@ public class RaidKillCountTest
 		AnvilPlugin p = sawLine("Tombs of Amascut: Expert Mode", 11, 3 * 60_000L);
 		assertEquals(Integer.valueOf(11), p.kcFor("Tombs of Amascut"));
 		// Out of the raid (the next tick outside an instance closes it): the line answers nothing more.
-		p.raidLineOpen = false;
+		p.raidOpen = false;
 		assertEquals(Integer.valueOf(144), p.kcFor("Tombs of Amascut"));
 	}
 
@@ -102,10 +102,10 @@ public class RaidKillCountTest
 	{
 		AnvilPlugin p = sawLine("Tombs of Amascut: Expert Mode", 11, 5 * 60_000L);
 		// A Zulrah kill after the raid: the old raid line no longer answers anything, even for ToA.
-		p.lastKcName = "Zulrah";
-		p.raidLineOpen = false;
-		p.lastKcValue = 51;
-		p.lastKcAtMs = AnvilPlugin.now() - 2 * 60_000L;
+		p.kcLast = "Zulrah";
+		p.raidOpen = false;
+		p.kcLastN = 51;
+		p.kcLastAt = AnvilPlugin.now() - 2 * 60_000L;
 		assertFalse(p.kcLineFresh());
 		assertEquals(Integer.valueOf(144), p.kcFor("Tombs of Amascut")); // the stored count, not the line's 11
 	}
@@ -116,8 +116,8 @@ public class RaidKillCountTest
 		AnvilPlugin p = sawLine("Chambers of Xeric Challenge Mode", 17, 60_000L);
 		assertEquals("Chambers of Xeric Challenge Mode", p.kcLineFor("Chambers of Xeric"));
 		assertEquals(null, p.kcLineFor("Zulrah"));
-		p.raidLineOpen = false;
-		p.lastKcAtMs = AnvilPlugin.now() - 5 * 60_000L;
+		p.raidOpen = false;
+		p.kcLastAt = AnvilPlugin.now() - 5 * 60_000L;
 		assertEquals(null, p.kcLineFor("Chambers of Xeric"));
 	}
 

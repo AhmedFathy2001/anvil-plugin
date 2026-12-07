@@ -30,34 +30,34 @@ public class StatPushGateTest
 	@Test
 	public void aWeeklyOnlyConfigMaySend()
 	{
-		assertTrue(AnvilPlugin.statPushOk(new PluginConfigResponse(), false));
+		assertTrue(AnvilPlugin.statOk(new PluginConfigResponse(), false));
 	}
 
 	/** The case that was broken: a board exists, has not started, and the weekly still has to move. */
 	@Test
 	public void aBoardThatHasNotStartedDoesNotSilenceTheWeekly()
 	{
-		assertTrue(AnvilPlugin.statPushOk(cfgWithEvent(false), false));
+		assertTrue(AnvilPlugin.statOk(cfgWithEvent(false), false));
 	}
 
 	@Test
 	public void aRunningBoardMaySendToo()
 	{
-		assertTrue(AnvilPlugin.statPushOk(cfgWithEvent(true), false));
+		assertTrue(AnvilPlugin.statOk(cfgWithEvent(true), false));
 	}
 
 	@Test
 	public void nothingSendsBeforeThereIsAConfig()
 	{
 		assertFalse("no config means nothing is known to be tracked",
-			AnvilPlugin.statPushOk(null, false));
+			AnvilPlugin.statOk(null, false));
 	}
 
 	@Test
 	public void signedInWithNoClanStillReports()
 	{
 		assertTrue("no clan is an answer, not a stop: the stats are the person's",
-			AnvilPlugin.statPushOk(null, true));
-		assertFalse(AnvilPlugin.statPushOk(null, false));
+			AnvilPlugin.statOk(null, true));
+		assertFalse(AnvilPlugin.statOk(null, false));
 	}
 }
