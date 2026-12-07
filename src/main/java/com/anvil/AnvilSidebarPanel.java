@@ -52,7 +52,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	// Anvil theme for the interactive widgets: flat dark surfaces with the gold/orange accent the
 	// rest of the sidebar (title, bars, links) already uses — default Swing chrome sticks out badly.
-	static final Color WIDGET_BG = DARKER_GRAY_COLOR, EDGE_C = new Color(0x47_47_47),
+	static final Color DARK = DARK_GRAY_COLOR, DARKER = DARKER_GRAY_COLOR, WIDGET_BG = DARKER, EDGE_C = new Color(0x47_47_47),
 	// Buttons sit a step above the panel, not sunk below it, so they read as something to press.
 	BUTTON_BG = new Color(0x3a_3a_3a);
 
@@ -79,10 +79,10 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	// settingsPanel (⚙): syncing and this client's own settings — profile sync, roster sync for admins, sounds.
 	// acctLine: "Tracking" + the tracked name in its Supporter colours (ChatFlair), swapped as the look changes.
 	// seasonRow: on a seasonal world, whether its progress is shared with the clan, and a switch for it.
-	JPanel tabBody = new JPanel(new BorderLayout()), tabStrip = new JPanel(new GridBagLayout()), lookupPanel = column(),
-		lookupModes = column(), settingsPanel = column(), recentRow = column(), lookupBox = new JPanel(new BorderLayout(6, 0)),
-		signInRow = new JPanel(new BorderLayout(0, 2)), acctLine = new JPanel(), acctRow = new JPanel(new BorderLayout(4, 2)),
-		seasonRow = new JPanel(new BorderLayout(6, 0)), content = column();
+	JPanel tabBody = pane(0, 0), tabStrip = new JPanel(new GridBagLayout()), lookupPanel = column(),
+		lookupModes = column(), settingsPanel = column(), recentRow = column(), lookupBox = pane(6, 0),
+		signInRow = pane(0, 2), acctLine = new JPanel(), acctRow = pane(4, 2),
+		seasonRow = pane(6, 0), content = column();
 	Map<Tab, JLabel> tabLabels = new EnumMap<>(Tab.class);
 	/**
 	 * tabsOn: whether the strip is showing, i.e. signed in to a site that serves player cards.
@@ -168,7 +168,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		views = new UiView[]{clanView = view.get(), youView = view.get(), findView = view.get(), feedView = view.get()};
 
 		setLayout(new BorderLayout());
-		bg(pad(this, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET), DARK_GRAY_COLOR);
+		bg(pad(this, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET, BORDER_OFFSET), DARK);
 
 		add(buildHeader(), NORTH);
 		SlimScrollBarUI.applyTo(getWrappedPanel());
@@ -194,7 +194,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			sayHint();
 		});
 		setBoxLine(MEDIUM_GRAY_COLOR);
-		capH(left(put(bg(lookupBox, DARKER_GRAY_COLOR), small("Name", MUTED), WEST, searchBox, CENTER, clearBtn, EAST)));
+		capH(left(put(bg(lookupBox, DARKER), small("Name", MUTED), WEST, searchBox, CENTER, clearBtn, EAST)));
 		// Focus shows as the underline turning orange.
 		searchBox.addFocusListener(new FocusAdapter() {
 			public void focusGained(FocusEvent e) {
@@ -208,7 +208,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		styleModes();
 		addAll(lookupPanel, lookupModes, gap(6), lookupBox, gap(6), recentRow, findView);
 		findView.say(LOOKUP_HINT);
-		add(put(bg(tabBody, DARK_GRAY_COLOR), content, NORTH), CENTER);
+		add(put(bg(tabBody, DARK), content, NORTH), CENTER);
 
 		autoRefresh = new Timer(15_000 /* POLL_INTERVAL_MS */, e -> {
 			// With the live push up, a push asks for the board when it moves (boardChanged) and "2m ago"
@@ -221,18 +221,18 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	JPanel buildHeader() {
-		var header = pad(bg(new JPanel(new BorderLayout(0, 8)), DARK_GRAY_COLOR), 0, 0, 8, 0);
+		var header = pad(bg(pane(0, 8), DARK), 0, 0, 8, 0);
 
 		// As wide as "Refreshing…" from the start, so the header doesn't shift while it works.
 		refreshing(true);
 		refreshButton.setPreferredSize(refreshButton.getPreferredSize());
 		refreshing(false);
 
-		var titleRow = capH(put(bg(left(new JPanel(new BorderLayout())), DARK_GRAY_COLOR), label("Anvil Progress", BOLD, BRAND_ORANGE), WEST, refreshButton, EAST));
+		var titleRow = capH(put(bg(left(pane(0, 0)), DARK), label("Anvil Progress", BOLD, BRAND_ORANGE), WEST, refreshButton, EAST));
 
 		// Sign-in affordance — visible whenever there is no token (see syncSignIn).
 		signInNote.setVisible(false);
-		put(bg(signInRow, DARK_GRAY_COLOR), signInButton, NORTH, signInNote, CENTER, styleLink(pasteTokenLink, msg("pasteTokenTip"), this::pasteToken), SOUTH);
+		put(bg(signInRow, DARK), signInButton, NORTH, signInNote, CENTER, styleLink(pasteTokenLink, msg("pasteTokenTip"), this::pasteToken), SOUTH);
 		left(capH(signInRow)).setVisible(false);
 
 		onClick(acctLink, this::acctButton);
@@ -241,14 +241,14 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// One strip for who you are here: the character being tracked on the left, and everything
 		// about the sign-in itself behind the ⋯ menu on the right. BorderLayout, not FlowLayout: every
 		// label is centred on the same line, where FlowLayout sat the link on its own baseline.
-		var accountActions = put(bg(new JPanel(new BorderLayout(8, 0)), DARKER_GRAY_COLOR), acctLink, CENTER, menuLink, EAST);
+		var accountActions = put(bg(pane(8, 0), DARKER), acctLink, CENTER, menuLink, EAST);
 		acctLine.setLayout(new BoxLayout(acctLine, BoxLayout.X_AXIS));
 		bare(acctLine).add(acctLabel);
-		put(pad(bg(acctRow, DARKER_GRAY_COLOR), 6, 8, 6, 8), acctLine, CENTER, accountActions, EAST, acctStatus, SOUTH);
+		put(pad(bg(acctRow, DARKER), 6, 8, 6, 8), acctLine, CENTER, accountActions, EAST, acctStatus, SOUTH);
 		left(acctRow).setVisible(false);
 
 		styleLink(seasonLink, msg("seasonTip"), () -> plug(p -> p.setShareSeasonal(!p.shareSeasonal())));
-		put(pad(bg(seasonRow, DARKER_GRAY_COLOR), 4, 8, 4, 8), seasonLabel, CENTER, seasonLink, EAST);
+		put(pad(bg(seasonRow, DARKER), 4, 8, 4, 8), seasonLabel, CENTER, seasonLink, EAST);
 		left(capH(seasonRow)).setVisible(false);
 
 		header.add(addAll(column(), titleRow, gap(6), signInRow, acctRow, seasonRow), NORTH);
@@ -262,7 +262,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			var sel = (ClanChoice) clanBox.getSelectedItem();
 			if (sel != null && !sel.slug.equals(data.chosenClan())) switchClan(sel.slug);
 		});
-		bg(tabStrip, DARK_GRAY_COLOR);
+		bg(tabStrip, DARK);
 		var gc = new GridBagConstraints();
 		gc.fill = GridBagConstraints.BOTH;
 		gc.gridy = 0;
@@ -287,7 +287,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		}
 		styleTabs();
 		tabStrip.setVisible(false);
-		header.add(put(bg(new JPanel(new BorderLayout(0, 8)), DARK_GRAY_COLOR), tabStrip, NORTH, clanBox, SOUTH), SOUTH);
+		header.add(put(bg(pane(0, 8), DARK), tabStrip, NORTH, clanBox, SOUTH), SOUTH);
 
 		return header;
 	}
@@ -522,7 +522,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		recentRow.removeAll();
 		if (recents.size() > 1) {
 			// Recent names as chips: a grey outline, one click looks them up again.
-			var wrap = bg(left(new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4))), DARK_GRAY_COLOR);
+			var wrap = bg(left(new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4))), DARK);
 			for (var n : recents.subList(1, recents.size())) {
 				var chip = pad(new Round(new BorderLayout(), 3, null, MEDIUM_GRAY_COLOR, null), 2, 6, 2, 6);
 				chip.add(small(plainText(n), LIGHT_GRAY_COLOR));
@@ -698,7 +698,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			var sub = msg("siteSub" + path);
 			addAll(settingsPanel, linkRow(UiView.RAISED, small(msg("site" + path), WHITE), note(sub, 160), sub, () -> LinkBrowser.browse(api.siteLink(path))), gap(4));
 		}
-		addAll(settingsPanel, gap(6), linkRow(DARKER_GRAY_COLOR, small(isSupporter() ? "★ Your Supporter perks" : "★ Become a Supporter", new Color(0xFF_D3_5C)), null,
+		addAll(settingsPanel, gap(6), linkRow(DARKER, small(isSupporter() ? "★ Your Supporter perks" : "★ Become a Supporter", new Color(0xFF_D3_5C)), null,
 			PERKS_TIP, this::openSupporter));
 		redraw(settingsPanel);
 	}
@@ -706,12 +706,12 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	/** A section as a card: the darker rounded surface, 10px in. */
 	void addCard(JPanel inner) {
 		darken(inner);
-		addAll(settingsPanel, capH(addAll(pad(left(new Round(new BorderLayout(), 6, DARKER_GRAY_COLOR, null, null)), 10, 10, 10, 10), inner)), gap(10));
+		addAll(settingsPanel, capH(addAll(pad(left(new Round(new BorderLayout(), 6, DARKER, null, null)), 10, 10, 10, 10), inner)), gap(10));
 	}
 
 	/** Panel-grey grounds inside a card take the card's colour. */
 	static void darken(Component c) {
-		if (c instanceof JPanel && !(c instanceof Round) && DARK_GRAY_COLOR.equals(c.getBackground())) c.setBackground(DARKER_GRAY_COLOR);
+		if (c instanceof JPanel && !(c instanceof Round) && DARK.equals(c.getBackground())) c.setBackground(DARKER);
 		if (c instanceof Container) for (var k : ((Container) c).getComponents()) darken(k);
 	}
 
@@ -1370,12 +1370,12 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	JPanel clipRow(String clip, boolean on) {
 		var display = BannerSoundService.displayName(clip);
 
-		var row = pad(left(new JPanel(new BorderLayout(6, 0))), 2, 0, 2, 4);
+		var row = pad(left(pane(6, 0)), 2, 0, 2, 4);
 		row.setToolTipText(plainText(display) + (on ? " — click to mute" : " — muted; click to unmute"));
 
 		var swatch = new JPanel();
 		sizeTo(swatch, new Dimension(8, 8));
-		bg(swatch, on ? PROGRESS_COMPLETE_COLOR : DARK_GRAY_COLOR);
+		bg(swatch, on ? PROGRESS_COMPLETE_COLOR : DARK);
 		swatch.setBorder(createLineBorder(on ? PROGRESS_COMPLETE_COLOR : EDGE_C));
 		// Centre the 8px square against the text line rather than stretching it down the row.
 		var swatchBox = bare(new JPanel(new GridBagLayout()));
@@ -1385,7 +1385,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		put(row, swatchBox, WEST, small(display.length() <= 26 ? display : display.substring(0, 25).trim() + "…", on ? TEXT_COLOR : MUTED), CENTER);
 		// Lights up under the mouse, so the row says it can be clicked.
 		row.setOpaque(true);
-		bg(row, DARKER_GRAY_COLOR);
+		bg(row, DARKER);
 		onClick(capH(row), () -> {
 			data.toggleBannerSound(clip);
 			drawSettings();
@@ -1393,7 +1393,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			public void mouseEntered(MouseEvent e) { bg(row, DARK_GRAY_HOVER_COLOR); }
 
 			public void mouseExited(MouseEvent e) {
-				if (row.getMousePosition(true) == null) row.setBackground(DARKER_GRAY_COLOR); // into a child is still inside
+				if (row.getMousePosition(true) == null) row.setBackground(DARKER); // into a child is still inside
 			}
 		});
 		return row;
@@ -1520,6 +1520,9 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 
+	/** A panel laid out in BorderLayout with these gaps. */
+	static JPanel pane(int h, int v) { return new JPanel(new BorderLayout(h, v)); }
+
 	/** An orange {@link #flatButton} holding a whole row, so a lone action doesn't sit in half a line. */
 	static JPanel fullWidthButton(String label, String tooltip, Runnable onClick) { return fullWidth(flatButton(label, tooltip, BRAND_ORANGE, onClick)); }
 
@@ -1530,7 +1533,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * stretch to whatever space is left, which turns a pair of buttons into a pair of slabs.
 	 */
 	static JPanel buttons(GridLayout layout, JButton... buttons) {
-		var row = bg(left(new JPanel(layout)), DARK_GRAY_COLOR);
+		var row = bg(left(new JPanel(layout)), DARK);
 		for (var b : buttons) row.add(b);
 		return capH(row);
 	}
@@ -1597,7 +1600,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * which is the one case it does not guard.
 	 */
 	static class ChoiceRenderer implements ListCellRenderer<ClanChoice> {
-		JPanel row = new JPanel(new BorderLayout(0, 1));
+		JPanel row = pane(0, 1);
 		JLabel name = new ClipLabel(), detail = new ClipLabel();
 
 		ChoiceRenderer() {
