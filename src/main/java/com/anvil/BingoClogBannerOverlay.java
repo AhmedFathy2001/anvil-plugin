@@ -34,7 +34,8 @@ public class BingoClogBannerOverlay extends Overlay {
 	// background unsquishes to full HEIGHT; close reverses it. Linear motion, no fade.
 	// H_EXPAND: line grows to full width; V_EXPAND: unsquish to full height; V_COLLAPSE: squish back down
 	// to the line; H_COLLAPSE: line shrinks to nothing.
-	static final long H_EXPAND_MS = 800, V_EXPAND_MS = 800, V_COLLAPSE_MS = 650, H_COLLAPSE_MS = 650;
+	// Each phase's end, ms from the start: expand 800 + 800, hold 2500, collapse 650 + 650.
+	static final long H_END = 800, V_END = 1600, HOLD_END = 4100, VC_END = 4750, TOTAL = 5400;
 
 	static final Color ORANGE = new Color(255, 152, 31);
 
@@ -84,13 +85,7 @@ public class BingoClogBannerOverlay extends Overlay {
 		if (background == null || AnvilPlugin.capturing) return null;
 
 		var now = AnvilPlugin.now();
-		var hEnd = H_EXPAND_MS;
-		var vEnd = hEnd + V_EXPAND_MS;
-		var holdEnd = vEnd + 2500 /* HOLD_MS */;
-		var vCollapseEnd = holdEnd + V_COLLAPSE_MS;
-		var total = vCollapseEnd + H_COLLAPSE_MS;
-
-		if (active == null || now - startedAt >= total) {
+		if (active == null || now - startedAt >= TOTAL) {
 			active = queue.poll();
 			int n = active == null ? folded.getAndSet(0) : 0;
 			if (n > 0) active = new String[]{"Anvil Bingo", "+" + n + " more", "See chat and the panel"};
@@ -103,14 +98,14 @@ public class BingoClogBannerOverlay extends Overlay {
 		long e = now - startedAt;
 
 		// w/h = current panel size; line = just the thin opening/closing line (no bg/text yet).
-		var line = e < hEnd || e >= vCollapseEnd;
+		var line = e < H_END || e >= VC_END;
 		float w = BASE_W, h = line ? LINE_H : BASE_H;
 		// P1: thin line grows to full width. P2: whole background unsquishes from the line up to full height.
 		// P4: squish back down to the line. P5: line shrinks horizontally to nothing.
-		if (e < hEnd) w = BASE_W * (e / (float) H_EXPAND_MS);
-		else if (e < vEnd) h = LINE_H + (BASE_H - LINE_H) * ((e - hEnd) / (float) V_EXPAND_MS);
-		else if (e >= holdEnd && e < vCollapseEnd) h = BASE_H - (BASE_H - LINE_H) * ((e - holdEnd) / (float) V_COLLAPSE_MS);
-		else if (line) w = BASE_W * (1f - (e - vCollapseEnd) / (float) H_COLLAPSE_MS);
+		if (e < H_END) w = BASE_W * (e / 800f);
+		else if (e < V_END) h = LINE_H + (BASE_H - LINE_H) * ((e - H_END) / 800f);
+		else if (e >= HOLD_END && e < VC_END) h = BASE_H - (BASE_H - LINE_H) * ((e - HOLD_END) / 650f);
+		else if (line) w = BASE_W * (1f - (e - VC_END) / 650f);
 
 		int iw = max(1, round(w)), ih = max(1, round(h)),
 			x = (BASE_W - iw) / 2, // centre the (partly-open) panel within the reserved area
@@ -144,12 +139,12 @@ public class BingoClogBannerOverlay extends Overlay {
 			// Text only while opening/holding (e < holdEnd). On close it's dropped immediately so the
 			// panel collapses cleanly instead of a centre sliver of text lingering. Full-size, fixed
 			// in place, clipped to the opened region so it's revealed centre-out as the bg unsquishes.
-			if (e < holdEnd) {
+			if (e < HOLD_END) {
 				g2.clipRect(x, y, iw, ih);
 				if (wrapped == null) {
-					int maxTextW = BASE_W - 2 * 12 /* TEXT_MARGIN_X */;
-					wrapped = Arrays.asList(wrap(active[0], g2.getFontMetrics(headerFont), maxTextW, 1), wrap(active[1], g2.getFontMetrics(bodyFont), maxTextW, 1),
-						wrap(active[2], g2.getFontMetrics(bodyFont), maxTextW, 2 /* BOTTOM_MAX_LINES */));
+					int m = BASE_W - 2 * 12 /* TEXT_MARGIN_X */;
+					var bf = g2.getFontMetrics(bodyFont);
+					wrapped = Arrays.asList(wrap(active[0], g2.getFontMetrics(headerFont), m, 1), wrap(active[1], bf, m, 1), wrap(active[2], bf, m, 2 /* BOTTOM_MAX_LINES */));
 				}
 				drawLines(g2, wrapped.get(0), headerFont, ORANGE, 11 /* TOP_Y */);
 				drawLines(g2, wrapped.get(1), bodyFont, ORANGE, 36 /* MID_Y */);
@@ -199,11 +194,9 @@ public class BingoClogBannerOverlay extends Overlay {
 	static List<String> wrap(String text, FontMetrics fm, int maxWidth, int maxLines) {
 		var lines = new ArrayList<String>();
 		if (AnvilPlugin.empty(text)) return lines;
-		if (maxWidth <= 0 || fm.stringWidth(text) <= maxWidth) {
-			lines.add(text);
-			return lines;
-		}
+		if (maxWidth <= 0 || fm.stringWidth(text) <= maxWidth) return List.of(text);
 		var line = new StringBuilder();
+
 		for (var word : text.split("\\s+")) {
 			var trial = line.length() == 0 ? word : line + " " + word;
 			if (fm.stringWidth(trial) > maxWidth && line.length() > 0) {

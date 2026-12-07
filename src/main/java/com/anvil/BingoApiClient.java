@@ -306,10 +306,10 @@ public class BingoApiClient {
 	}
 
 	/** Asked like the config (the brief is built from the same answer). Null on any failure. */
-	Brief fetchBrief() { return isConfigured() ? getOrNull(authedRequest(configUrl(API + "brief")).get(), Brief.class) : null; }
+	Brief fetchBrief() { return isConfigured() ? getOrNull(authedRequest(configUrl(API + "brief")), Brief.class) : null; }
 
 	/** GET /api/plugin/chat-chans: where the chatbox event chat input may post ({one, chans}). Null on failure. */
-	JsonObject chatChans() { return getOrNull(authedRequest(clanUrl(API + "chat-chans")).get(), JsonObject.class); }
+	JsonObject chatChans() { return getOrNull(authedRequest(clanUrl(API + "chat-chans")), JsonObject.class); }
 
 
 	String ticketPath(boolean feed, int relayWorld, String fc) {
@@ -375,10 +375,9 @@ public class BingoApiClient {
 	 * which clan the caller means. A caller without a token gets exactly what it got before.
 	 */
 	Request.Builder publicRequest(String url) {
-		var rb = plainRequest(url).get();
-		var token = playerToken;
-		if (token != null && !token.trim().isEmpty()) rb.header("Authorization", "Bearer " + token.trim());
-		return rb;
+		var t = playerToken;
+		var rb = plainRequest(url);
+		return t == null || t.trim().isEmpty() ? rb : rb.header("Authorization", "Bearer " + t.trim());
 	}
 
 	/** Reads one response: status and headers on {@code r}, its body already read as text ("" when none). */
@@ -443,11 +442,10 @@ public class BingoApiClient {
 		if (!empty(hash)) b.header("X-Account-Hash", hash);
 		// Ambient like the RSN. A queued notification carries its own copy in the payload (`world`),
 		// which the site prefers, so a resend from another world isn't misfiled by these.
-		var types = worldTypes;
-		var activity = worldActivity;
-		if (types != null) b.header("X-World-Types", types);
-		if (activity != null) b.header("X-World-Activity", activity);
-		return b;
+		var t = worldTypes;
+		var a = worldActivity;
+		if (t != null) b.header("X-World-Types", t);
+		return a == null ? b : b.header("X-World-Activity", a);
 	}
 
 	boolean isConfigured() { return isSignedIn() && !accountPaused; }
@@ -512,25 +510,25 @@ public class BingoApiClient {
 		}
 
 		var url = clanUrl(API + "notify");
-		var payloadJson = payload.toString();
+		var pj = payload.toString();
 		// Read once: a retry, should this attempt fail, says the same thing as the same character.
 		var rsn = currentRsn;
 		var hash = accountHash;
 		// Runs on an OkHttp callback thread: hand the failed notification to the outbox.
 		Runnable keep = () -> {
-			var outbox = notifyOutbox;
-			if (outbox == null) return;
+			var o = notifyOutbox;
+			if (o == null) return;
 			var it = NotifyOutbox.newItem(System.currentTimeMillis());
 			it.url = url;
 			it.channel = channel;
-			it.payload = payloadJson;
+			it.payload = pj;
 			it.filename = filename;
 			it.rsn = rsn;
 			it.accountHash = hash;
 			it.account = DiskFiles.fingerprint(playerToken);
-			outbox.enqueue(it, png);
+			o.enqueue(it, png);
 		};
-		httpClient.newCall(authedRequest(url, rsn, rsnHint, hash).post(notifyBody(payloadJson, png, filename)).build()).enqueue(new Callback() {
+		httpClient.newCall(authedRequest(url, rsn, rsnHint, hash).post(notifyBody(pj, png, filename)).build()).enqueue(new Callback() {
 			// WARN, not debug. RuneLite logs at INFO, so both of these were invisible: a notification
 			// that the server rejected looked exactly like one that was never sent, and the only
 			// honest answer to "why didn't my 99 post" was that nobody could tell.
@@ -621,7 +619,7 @@ public class BingoApiClient {
 			// The no-clan fallback: /api/version's capabilities, read at most every 10 minutes (VERSION_CAPS_TTL_MS).
 			if (lastConfigNoClan && now - versionCapsAt >= 10 * 60_000L) {
 				versionCapsAt = now;
-				var info = getOrNull(plainRequest(site + "/api/version").get(), PluginConfigResponse.ServerInfo.class); // /api/version: same capabilities shape
+				var info = getOrNull(plainRequest(site + "/api/version"), PluginConfigResponse.ServerInfo.class); // /api/version: same capabilities shape
 				if (info != null) versionCaps = info.capabilities == null ? emptySet() : new HashSet<>(info.capabilities);
 			}
 			throw e;
@@ -675,12 +673,12 @@ public class BingoApiClient {
 	static RequestBody image(byte[] b) { return create(isJpeg(b) ? JPEG : PNG, b); }
 
 	/** GET chat-flair/v?since= — the Supporter list's version and the deltas to it (ChatFlairSync). Public; null on failure. */
-	ChatFlair.Since fetchChatFlairSince(int v) { return getOrNull(plainRequest(rootUrl(API + "chat-flair/v?since=" + v)).get(), ChatFlair.Since.class); }
+	ChatFlair.Since fetchChatFlairSince(int v) { return getOrNull(plainRequest(rootUrl(API + "chat-flair/v?since=" + v)), ChatFlair.Since.class); }
 
 	/** GET chat-flair/v/&lt;v&gt;?f=1 — the whole list at a version, plain JSON. Public; null on failure. The ?f=1 is a new
 	 * cache key: the CDN still holds the old double-gzipped answers under the bare path for a year. */
 	ChatFlair.Wire fetchChatFlairList(int v) {
-		var req = plainRequest(rootUrl(API + "chat-flair/v/" + v + "?f=1")).get().build();
+		var req = plainRequest(rootUrl(API + "chat-flair/v/" + v + "?f=1")).build();
 		OffThread.check("HTTP GET " + req.url().encodedPath());
 		try (var r = readClient.newCall(req).execute()) {
 			if (!r.isSuccessful() || r.body() == null) throw new HttpStatusException("HTTP " + r.code(), r.code());
@@ -769,7 +767,7 @@ public class BingoApiClient {
 	 * {@link HttpStatusException} otherwise. A {@code persistAs} kind also saves a fresh body to disk.
 	 */
 	<T> T etagGet(String url, Class<T> type, Map<String, Object[]> cache, String label, String persistAs) throws IOException {
-		var rb = authedRequest(url).get();
+		var rb = authedRequest(url);
 		var hit = cache.get(url);
 		if (hit != null) rb.header("If-None-Match", (String) hit[0]).header("X-Anvil-Inm", (String) hit[0]);
 		return execute(readClient, rb, (response, text) -> {
@@ -804,7 +802,7 @@ public class BingoApiClient {
 		var url = HttpUrl.get(rootUrl(API + "ui")).newBuilder().addQueryParameter("v", view);
 		args.forEach(url::addQueryParameter);
 		if (!empty(clan)) url.addQueryParameter("clan", clan);
-		return getOrNull(uiRequest(url.build().toString()).get(), JsonObject.class);
+		return getOrNull(uiRequest(url.build().toString()), JsonObject.class);
 	}
 
 	/** {@code POST /api/plugin/ui}: one of a view's actions, answered with the view to show next. */
@@ -861,8 +859,7 @@ public class BingoApiClient {
 			done.accept(hit instanceof GifIcon ? ((GifIcon) hit).copy() : hit);
 			return;
 		}
-		var imageRequest = accountPaused ? publicRequest(url.toString()) : authedRequest(url.toString());
-		readClient.newCall(imageRequest.get().build()).enqueue(new Callback() {
+		readClient.newCall(asMe("" + url).build()).enqueue(new Callback() {
 			public void onFailure(Call call, IOException e) { done.accept(null); }
 
 			public void onResponse(Call call, Response r) {
@@ -935,7 +932,7 @@ public class BingoApiClient {
 
 	Request.Builder uiRequest(String url) {
 		// The panel draws the Feed tab: the site's clan card can keep its drop log short.
-		return (accountPaused ? publicRequest(url) : authedRequest(url)).header("X-Anvil-Feed-Tab", "1").header("X-Anvil-Panel-Images", "1").header("X-Anvil-Tab-Links", "2").header("X-Anvil-Glyphs", "1").header("X-Anvil-Bank-Filter", "1").header("X-Anvil-Text-Input", "1");
+		return asMe(url).header("X-Anvil-Feed-Tab", "1").header("X-Anvil-Panel-Images", "1").header("X-Anvil-Tab-Links", "2").header("X-Anvil-Glyphs", "1").header("X-Anvil-Bank-Filter", "1").header("X-Anvil-Text-Input", "1");
 	}
 
 	/**
@@ -947,6 +944,9 @@ public class BingoApiClient {
 	 * dispatcher pool belongs to the client's own HTTP stack (the pool its async calls run on), so
 	 * this adds no thread of ours and the shared thread stays free.
 	 */
+	/** With the token, and as the character unless paused (then nothing names it). */
+	Request.Builder asMe(String url) { return accountPaused ? publicRequest(url) : authedRequest(url); }
+
 	ExecutorService interactiveExecutor() { return httpClient.dispatcher().executorService(); }
 
 	/** {@code body} as a JSON object, or null when it isn't one. */
@@ -1051,10 +1051,10 @@ public class BingoApiClient {
 	 * (the site returns {isAdmin:true} for admins, 401 for non-admins / invalid tokens).
 	 * Tolerates network/parse failures by returning false — a hidden panel is the safe default.
 	 */
-	boolean fetchIsAdmin(String accountToken) {
-		if (getApiUrl().isEmpty() || empty(accountToken)) return false;
+	boolean fetchIsAdmin(String token) {
+		if (getApiUrl().isEmpty() || empty(token)) return false;
 		try {
-			return execute(readClient, tokenRequest(API + "me", accountToken).get(), (r, body) -> {
+			return execute(readClient, tokenRequest(API + "me", token), (r, body) -> {
 				// 401 = this token's user isn't an admin (or the token is stale). Anything else is
 				// the site having a bad time. Logged either way: "the button vanished" is otherwise
 				// indistinguishable between the two, and one of them is worth retrying.
@@ -1071,27 +1071,28 @@ public class BingoApiClient {
 	 * POST /api/plugin/clan-sync — upload the scraped clan roster. Authenticated with the
 	 * caller's per-user account token (must belong to a site admin).
 	 */
-	ClanSyncResponse syncClan(String accountToken, String clanName, List<ClanMember> members) throws IOException, ClanMismatchException, AdminUnauthorizedException {
+	ClanSyncResponse syncClan(String token, String clanName, List<ClanMember> members) throws IOException, ClanMismatchException, AdminUnauthorizedException {
 		if (getApiUrl().isEmpty()) throw new IOException("Not signed in to Anvil");
 		// The checked refusals can't leave the lambda, so it hands back the status and they're thrown here.
 		int[] status = new int[1];
-		var responseBody = execute(httpClient, tokenRequest(API + "clan-sync", accountToken).post(json(obj("clanName", clanName, "members", gson.toJsonTree(members)))),
+		var res = execute(httpClient, tokenRequest(API + "clan-sync", token).post(json(obj("clanName", clanName, "members", gson.toJsonTree(members)))),
 			(r, body) -> {
 				status[0] = r.code();
 				return body;
 			});
 		int code = status[0];
 		if (code == 401) throw new AdminUnauthorizedException();
-		if (code == 409) throw new ClanMismatchException(jsonString(jsonObject(responseBody), "serverClanName"));
+		if (code == 409) throw new ClanMismatchException(jsonString(jsonObject(res), "serverClanName"));
 		// The site has a limit and told us how long it is; the caller waits exactly that
 		// long rather than backing off blindly from a message it couldn't read.
-		if (code == 429) throw new RateLimitedException(friendlyError(429, responseBody), retryAfterFrom(responseBody));
-		if (code < 200 || code >= 300) throw new HttpStatusException("HTTP " + code + " — " + responseBody, code);
-		return gson.fromJson(responseBody, ClanSyncResponse.class);
+		if (code == 429) throw new RateLimitedException(friendlyError(429, res), retryAfterFrom(res));
+		if (code < 200 || code >= 300) throw new HttpStatusException("HTTP " + code + " — " + res, code);
+		return gson.fromJson(res, ClanSyncResponse.class);
 	}
 
 	/** A clan-scoped request carrying an explicit account token (the admin probe and roster sync). */
-	Request.Builder tokenRequest(String path, String accountToken) { return plainRequest(clanUrl(path)).header("Authorization", "Bearer " + accountToken); }
+	Request.Builder tokenRequest(String path, String token) { return plainRequest(clanUrl(path)).header("Authorization", "Bearer " + token); }
+
 
 	static class ClanMember {
 		String rsn, rank;
