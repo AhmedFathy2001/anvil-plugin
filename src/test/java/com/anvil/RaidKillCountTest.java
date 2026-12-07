@@ -76,10 +76,10 @@ public class RaidKillCountTest
 	{
 		// Wardens die, the Expert line says 11, the chest is opened minutes later, still in the raid: not normal-mode 144.
 		AnvilPlugin p = sawLine("Tombs of Amascut: Expert Mode", 11, 3 * 60_000L);
-		assertEquals(Integer.valueOf(11), p.killCountFor("Tombs of Amascut"));
+		assertEquals(Integer.valueOf(11), p.kcFor("Tombs of Amascut"));
 		// Out of the raid (the next tick outside an instance closes it): the line answers nothing more.
 		p.raidLineOpen = false;
-		assertEquals(Integer.valueOf(144), p.killCountFor("Tombs of Amascut"));
+		assertEquals(Integer.valueOf(144), p.kcFor("Tombs of Amascut"));
 	}
 
 	@Test
@@ -88,13 +88,13 @@ public class RaidKillCountTest
 		AnvilPlugin p = sawLine("Tombs of Amascut: Expert Mode", 144, 5 * 60_000L);
 		p.killCounts.put("zulrah", 50);
 		// Another boss's drop answers with its own count, never the raid's.
-		assertEquals(Integer.valueOf(50), p.killCountFor("Zulrah"));
-		assertEquals(null, p.killCountFor("Vorkath"));
+		assertEquals(Integer.valueOf(50), p.kcFor("Zulrah"));
+		assertEquals(null, p.kcFor("Vorkath"));
 		// Another raid's chest neither.
-		assertEquals(null, p.killCountFor("Chambers of Xeric"));
-		assertEquals(null, p.killCountFor("Theatre of Blood"));
+		assertEquals(null, p.kcFor("Chambers of Xeric"));
+		assertEquals(null, p.kcFor("Theatre of Blood"));
 		// A clue casket or a skilling pet has no kill line of its own.
-		assertEquals(null, p.killCountFor("Clue Scroll (elite)"));
+		assertEquals(null, p.kcFor("Clue Scroll (elite)"));
 	}
 
 	@Test
@@ -107,7 +107,7 @@ public class RaidKillCountTest
 		p.lastKcValue = 51;
 		p.lastKcAtMs = AnvilPlugin.now() - 2 * 60_000L;
 		assertFalse(p.kcLineFresh());
-		assertEquals(Integer.valueOf(144), p.killCountFor("Tombs of Amascut")); // the stored count, not the line's 11
+		assertEquals(Integer.valueOf(144), p.kcFor("Tombs of Amascut")); // the stored count, not the line's 11
 	}
 
 	@Test
