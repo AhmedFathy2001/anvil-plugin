@@ -1902,7 +1902,14 @@ public class AnvilPlugin extends Plugin {
 				bankTagGone();
 			});
 		}
-		movesOpened(g);
+		// A trade or shared-storage window opening: snapshot the inventory to diff against later.
+		if (g == TRADECONFIRM) movedTick = -1; // still trading
+		var kind = g == TRADEMAIN ? "trade" : g == SHARED_BANK ? "storage" : null;
+		var me = me();
+		if (kind == null || movedFrom != null || me == null || me.on == null || !me.on.containsKey(kind)) return;
+		movedFrom = new HashMap<>();
+		addCounts(movedFrom, INV);
+		movedKind = kind;
 	}
 
 	@Subscribe void onWidgetClosed(WidgetClosed e) {
@@ -2441,8 +2448,9 @@ public class AnvilPlugin extends Plugin {
 			}
 			var survivors = client.getWidget(BrOverlay.SURVIVOR_COUNT);
 			if (survivors != null && !survivors.isHidden()) {
-				int n = parseLeadingInt(survivors.getText());
-				if (n > 0) lmsLeft = n;
+				// Digits of "5" or "Survivors: 5" (tags stripped); a null text reads as no digits.
+				var n = NON_DIGIT.matcher(MARKUP_TAG.matcher("" + survivors.getText()).replaceAll("")).replaceAll("");
+				if (!n.isEmpty() && n.length() <= 3 && parseInt(n) > 0) lmsLeft = parseInt(n);
 			}
 			lmsKills = varbit(BR_KILLCOUNT);
 		} else if (lmsInGame) {
@@ -2496,12 +2504,6 @@ public class AnvilPlugin extends Plugin {
 		return n + (m >= 11 && m <= 13 || d < 1 || d > 3 ? "th" : d == 1 ? "st" : d == 2 ? "nd" : "rd");
 	}
 
-	/** Digits of a widget text like "5" or "Survivors: 5" (tags stripped); -1 when unparseable. */
-	static int parseLeadingInt(String text) {
-		if (text == null) return -1;
-		var digits = NON_DIGIT.matcher(MARKUP_TAG.matcher(text).replaceAll("")).replaceAll("");
-		return digits.isEmpty() || digits.length() > 3 ? -1 : parseInt(digits);
-	}
 
 	@Subscribe void onGameStateChanged(GameStateChanged e) {
 		// Game-value counters: a loading zone pauses reads (same account, values persist); leaving the
@@ -2847,7 +2849,10 @@ public class AnvilPlugin extends Plugin {
 
 	/** A config refresh failed. Classify + (throttled) nag when it's a token/URL problem, not a blip. */
 	void noteConnIssue(IOException e) {
-		var problem = connProblemOf(e);
+		int code = e instanceof HttpStatusException ? ((HttpStatusException) e).code : 0;
+		// NONE: e.g. a 5xx / other transient — logged, but not a config problem
+		var problem = e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException || e instanceof java.net.SocketTimeoutException || e instanceof javax.net.ssl.SSLException ? UNREACHABLE
+				: code == 401 || code == 403 ? TOKEN : NONE;
 		if (problem == NONE) return; // unclassified/transient — already logged; don't guess-nag
 		var now = now();
 		if (connProblem != problem) {
@@ -2863,11 +2868,6 @@ public class AnvilPlugin extends Plugin {
 		warn(msg(problem == TOKEN ? "tokenRejected" : "siteUnreachable", CANONICAL_SITE.replaceFirst("^https?://", "")));
 	}
 
-	static ConnProblem connProblemOf(IOException e) {
-		if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException || e instanceof java.net.SocketTimeoutException || e instanceof javax.net.ssl.SSLException) return UNREACHABLE;
-		int code = e instanceof HttpStatusException ? ((HttpStatusException) e).code : 0;
-		return code == 401 || code == 403 ? TOKEN : NONE; // NONE: e.g. a 5xx / other transient — logged, but not a config problem
-	}
 
 
 	void sendHello() {
@@ -4682,16 +4682,6 @@ public class AnvilPlugin extends Plugin {
 	Map<Integer, Integer> movedFrom;
 	String movedKind;
 	int movedTick = -1;
-
-	void movesOpened(int g) {
-		if (g == TRADECONFIRM) movedTick = -1; // still trading
-		var kind = g == TRADEMAIN ? "trade" : g == SHARED_BANK ? "storage" : null;
-		var me = me();
-		if (kind == null || movedFrom != null || me == null || me.on == null || !me.on.containsKey(kind)) return;
-		movedFrom = new HashMap<>();
-		addCounts(movedFrom, INV);
-		movedKind = kind;
-	}
 
 	void addCounts(Map<Integer, Integer> counts, int containerId) {
 		var c = client.getItemContainer(containerId);
@@ -7397,12 +7387,12 @@ public class AnvilPlugin extends Plugin {
 			case "me":
 				// This person's clan, role, sign-up or character link moved (site: hub tellPeople). The config
 				// says what; a new board or team re-tickets through syncPush after it, like any fetch.
-				submit(() -> safely("refreshConfig", this::refreshConfig));
+				refreshSoon();
 				return;
 			case "hello":
 				// Changes made while it was down went unheard (and a re-ticket is how the site says this
 				// person's seat moved): the config once, unless it was just fetched (ETag: usually a 304).
-				if (now() - lastFetchAt > 30_000) submit(() -> safely("refreshConfig", this::refreshConfig));
+				if (now() - lastFetchAt > 30_000) refreshSoon();
 				relayHere.clear();
 				onClient(() -> {
 					pmModeSent = "";
@@ -7655,11 +7645,30 @@ public class AnvilPlugin extends Plugin {
 			missionAlerts(site);
 			// Covers login (stampGreet calls refreshConfig) AND an event with CA
 			// tiles going live mid-session via the periodic refresh. No-ops once sent.
-			nudgeCaRepeat();
+			// CA "Repeat completion" setting: without it, tasks already owned never re-fire the line, so
+			// incomplete CA tiles can never track. The varbit is read on the client thread.
+			if (!caNudged && rules.has("ca") && live()) whenLoggedIn(() -> {
+				if (varbit(CA_TASK_RECOMPLETION_NOTIFICATIONS) == 1) return; // already on
+				caNudged = true;
+				tell(msg("caRepeatNudge"));
+			});
 			nudgeLootNotify();
-			nudgeClogNotify();
+			// The in-game collection-log notification prints the line unlocks are read from; only
+			// nudged when it is OFF outright (its other values are not worth guessing at).
+			var me = me();
+			if (!clogNudged && me != null && me.clog) whenLoggedIn(() -> {
+				if (varbit(OPTION_COLLECTION_NEW_ITEM) != 0) return;
+				clogNudged = true;
+				tell(msg("clogNotifyNudge"));
+			});
 			nudgeStartShot();
-			reprobeAdmin();
+			// Admin re-probe: a no at login (site hiccup, seat not yet linked) re-asks every 5 minutes;
+			// a yes is never re-checked.
+			var now = now();
+			if (!isAdmin && siteOn() && now - probeAt >= 5 * 60_000L) {
+				probeAt = now;
+				if (isAdmin = api.fetchIsAdmin(config.playerToken())) log.info("Admin confirmed on retry");
+			}
 
 		} catch (JsonParseException e) {
 			// A 200 that isn't the config (a proxy page mid-deploy): a failed refresh, keep what we have.
@@ -7705,23 +7714,6 @@ public class AnvilPlugin extends Plugin {
 		if (shotWarned || !needsStartProof()) return;
 		shotWarned = true;
 		warn(msg("startShotMissing"));
-	}
-
-	/**
-	 * Ask again whether this account is an admin, while the answer is still no.
-	 *
-	 * <p>The probe used to be strictly once per login, and it latched its "attempted" flag BEFORE the
-	 * request — so a site that was restarting at the three-second mark cost an admin their
-	 * "Sync clan roster" button for the entire session, with nothing in chat to say why. Re-asking
-	 * every few minutes costs one tiny request and heals that by itself. A yes is never re-checked;
-	 * losing admin mid-session is a logout-shaped problem, not a poll-shaped one.
-	 */
-	void reprobeAdmin() {
-		if (isAdmin || !siteOn()) return;
-		var now = now();
-		if (now - probeAt < 5 * 60_000L /* ADMIN_REPROBE_MS */) return;
-		probeAt = now;
-		if (isAdmin = api.fetchIsAdmin(config.playerToken())) log.info("Admin confirmed on retry");
 	}
 
 	/**
@@ -9338,44 +9330,6 @@ public class AnvilPlugin extends Plugin {
 	void whenLoggedIn(Runnable r) {
 		onClientLater(() -> {
 			if (loggedIn()) r.run();
-		});
-	}
-
-	/**
-	 * One-time (per session) reminder to enable the in-game "Repeat completion" Combat
-	 * Achievement setting when the active event has incomplete CA tiles — without it, tasks
-	 * the player already owns never re-fire the completion line, so those tiles can never
-	 * track for them. Reads the setting's varbit, so the check runs on the client thread.
-	 */
-	void nudgeCaRepeat() {
-		if (caNudged || !rules.has("ca") || !live()) return;
-		whenLoggedIn(() -> {
-			if (varbit(CA_TASK_RECOMPLETION_NOTIFICATIONS) == 1) return; // setting already on — nothing to remind about
-			caNudged = true;
-			tell(msg("caRepeatNudge"));
-		});
-	}
-
-	/**
-	 * The in-game collection-log notification, which is what prints the line the plugin reads.
-	 *
-	 * <p>With it off, an unlock is invisible here: no achievements post, no tile credit, no
-	 * kill-count stamp. The clan broadcast covers it for anyone in a clan that announces slots —
-	 * that is the fallback in {@link #onClogUnlock} — but a solo player, or a clan that doesn't
-	 * broadcast them, has nothing at all. Worth one line per account, since the cost of not saying
-	 * it is a log that silently never fills in.</p>
-	 *
-	 * <p>Only when the setting is OFF outright. The option has more than two values and the others
-	 * are not worth guessing at: a nudge that fires for a correctly-configured client is the kind
-	 * that teaches people to ignore the next one.</p>
-	 */
-	void nudgeClogNotify() {
-		var me = me();
-		if (clogNudged || me == null || !me.clog) return;
-		whenLoggedIn(() -> {
-			if (varbit(OPTION_COLLECTION_NEW_ITEM) != 0) return;
-			clogNudged = true;
-			tell(msg("clogNotifyNudge"));
 		});
 	}
 
