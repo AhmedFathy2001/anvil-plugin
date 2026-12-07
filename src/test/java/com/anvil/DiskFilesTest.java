@@ -281,10 +281,10 @@ public class DiskFilesTest
 		AnvilPlugin p = new AnvilPlugin();
 		p.api = api;
 		p.pushStash = stash();
-		p.factQueue.add(fact(7));
+		p.factQ.add(fact(7));
 
 		Runnable save = p.stashPushes();
-		assertEquals("taken out of memory, so nothing sends it as nobody after a logout", 0, p.factQueue.size());
+		assertEquals("taken out of memory, so nothing sends it as nobody after a logout", 0, p.factQ.size());
 		save.run();
 		String key = PushStash.keyFor("Zezima", null);
 		PushStash.Data onDisk = DiskFiles.readJson(gson, root.joinSegment("outbox").joinSegment("pushes-" + key + ".json"), PushStash.Data.class);
@@ -294,19 +294,19 @@ public class DiskFilesTest
 		// Another sign-in on this computer logs the same character in: the facts are not sent.
 		api.configure("token-b");
 		p.restorePushes("Zezima", null);
-		assertEquals(0, p.factQueue.size());
+		assertEquals(0, p.factQ.size());
 		assertNull("and they are gone, not waiting for a third sign-in", stash().take(key, System.currentTimeMillis()));
 
 		// The same sign-in: back in the queue (the executor, absent here, would send them).
 		api.configure("token-a");
-		p.factQueue.add(fact(9));
+		p.factQ.add(fact(9));
 		p.stashPushes().run();
 		p.executor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
 		try
 		{
 			p.restorePushes("Zezima", null);
-			assertEquals(1, p.factQueue.size());
-			assertEquals(9, p.factQueue.get(0).getAsJsonObject().get("t").getAsInt());
+			assertEquals(1, p.factQ.size());
+			assertEquals(9, p.factQ.get(0).getAsJsonObject().get("t").getAsInt());
 		}
 		finally
 		{
@@ -352,25 +352,25 @@ public class DiskFilesTest
 		{
 			p.queueFact(fact(7), false, null);
 			p.queueFact(fact(8), false, null);
-			String id = idOf(p.factQueue.get(0));
+			String id = idOf(p.factQ.get(0));
 			assertTrue(id, id.matches("^[A-Za-z0-9_-]{8,40}$"));
-			assertTrue(!id.equals(idOf(p.factQueue.get(1))));
+			assertTrue(!id.equals(idOf(p.factQ.get(1))));
 
 			// The site is down: the send fails and the facts come back to the queue as they were.
 			p.flushFacts();
 			p.executor.submit(() -> { }).get();
 			assertEquals(1, bodies.size());
 			assertTrue(bodies.get(0), bodies.get(0).contains("\"id\":\"" + id + "\""));
-			assertEquals(2, p.factQueue.size());
+			assertEquals(2, p.factQ.size());
 			assertEquals(0, p.factsOut.size());
-			assertEquals(id, idOf(p.factQueue.get(0)));
+			assertEquals(id, idOf(p.factQ.get(0)));
 
 			// Client closed and started again: the same ids come off the disk.
 			p.stashPushes().run();
-			assertEquals(0, p.factQueue.size());
+			assertEquals(0, p.factQ.size());
 			p.restorePushes("Zezima", null);
-			assertEquals(2, p.factQueue.size());
-			assertEquals(id, idOf(p.factQueue.get(0)));
+			assertEquals(2, p.factQ.size());
+			assertEquals(id, idOf(p.factQ.get(0)));
 		}
 		finally
 		{
@@ -386,10 +386,10 @@ public class DiskFilesTest
 		AnvilPlugin p = pluginAnswering(code, bodies);
 		com.google.gson.JsonObject sending = fact(7);
 		sending.addProperty("id", "wire-fact-0001");
-		p.factQueue.add(sending);
+		p.factQ.add(sending);
 		// Handed to a send that never answers: there is no executor, as after the plugin stopped.
 		p.flushFacts();
-		assertEquals(0, p.factQueue.size());
+		assertEquals(0, p.factQ.size());
 		assertEquals(1, p.factsOut.size());
 
 		p.stashPushes().run();
@@ -402,13 +402,13 @@ public class DiskFilesTest
 		try
 		{
 			p.restorePushes("Zezima", null);
-			assertEquals(1, p.factQueue.size());
+			assertEquals(1, p.factQ.size());
 			p.flushFacts();
 			p.executor.submit(() -> { }).get();
 			assertEquals(1, bodies.size());
 			assertTrue(bodies.get(0), bodies.get(0).contains("\"id\":\"wire-fact-0001\""));
 			// Answered: gone from the queue, the in-flight list and the disk.
-			assertEquals(0, p.factQueue.size());
+			assertEquals(0, p.factQ.size());
 			assertEquals(0, p.factsOut.size());
 			assertNull(stash().take(key, System.currentTimeMillis()));
 		}
@@ -430,9 +430,9 @@ public class DiskFilesTest
 		try
 		{
 			p.restorePushes("Zezima", null);
-			assertEquals(1, p.factQueue.size());
-			assertEquals(7, p.factQueue.get(0).getAsJsonObject().get("t").getAsInt());
-			assertTrue(idOf(p.factQueue.get(0)).matches("^[A-Za-z0-9_-]{8,40}$"));
+			assertEquals(1, p.factQ.size());
+			assertEquals(7, p.factQ.get(0).getAsJsonObject().get("t").getAsInt());
+			assertTrue(idOf(p.factQ.get(0)).matches("^[A-Za-z0-9_-]{8,40}$"));
 		}
 		finally
 		{
