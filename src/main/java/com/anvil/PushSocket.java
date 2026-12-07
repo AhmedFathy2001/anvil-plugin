@@ -145,13 +145,13 @@ class PushSocket extends WebSocketListener {
 		try {
 			a = f.get(read ? 8_000 : timeoutMs > 0 ? timeoutMs : 60_000, TimeUnit.MILLISECONDS);
 		} catch (TimeoutException e) {
-			asks.remove(i);
 			if (read) return null;
 			throw new InterruptedIOException("timeout");
 		} catch (InterruptedException | ExecutionException e) {
-			asks.remove(i);
 			if (read && e instanceof ExecutionException) return null;
 			throw new IOException("push socket closed", e);
+		} finally {
+			asks.remove(i); // answered: already gone
 		}
 		var st = a.get("s").getAsInt();
 		if (st == 0) return null;
@@ -196,7 +196,7 @@ class PushSocket extends WebSocketListener {
 			// Connected; the site sends our team's view straight after.
 			synchronized (this) {
 				failures = 0;
-				helloAt = System.currentTimeMillis();
+				helloAt = AnvilPlugin.now();
 				if (!api.pushViaSite) pushFails = 0;
 				else probeIn(10 * 60_000);
 			}
@@ -272,6 +272,6 @@ class PushSocket extends WebSocketListener {
 		lost();
 		// An expired ticket reconnects at once, the first time; a site that keeps saying so gets the backoff.
 		// Only a socket that stayed up a while: a site closing each one at once would otherwise loop hot.
-		retryIn(ticketExpired && failures++ == 0 && System.currentTimeMillis() - helloAt > 60_000 ? 0 : backoff());
+		retryIn(ticketExpired && failures++ == 0 && AnvilPlugin.now() - helloAt > 60_000 ? 0 : backoff());
 	}
 }

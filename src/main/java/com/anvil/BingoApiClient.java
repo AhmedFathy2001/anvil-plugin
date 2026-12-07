@@ -283,7 +283,7 @@ public class BingoApiClient {
 
 	/** Begin the device sign-in. Deliberately UNAUTHENTICATED (the whole point is no token yet), and
 	 * only ever started by a click on Sign in. Null on transport/HTTP failure. */
-	public DeviceAuthStart authStart() { return getOrNull(plainRequest(authUrl(API + "auth/start")).post(EMPTY), DeviceAuthStart.class); }
+	public DeviceAuthStart authStart() { return getOrNull(plain(authUrl(API + "auth/start")).post(EMPTY), DeviceAuthStart.class); }
 
 	/** GET /api/plugin/brief: the lines printed at login and the palette Anvil chat lines use. */
 	static class Brief {
@@ -339,7 +339,7 @@ public class BingoApiClient {
 	boolean pushReachable() {
 		var h = pushHost;
 		if (h == null) return false;
-		try (var r = readClient.newCall(plainRequest("https://" + h + "/api/version").build()).execute()) {
+		try (var r = readClient.newCall(plain("https://" + h + "/api/version").build()).execute()) {
 			return r.isSuccessful();
 		} catch (IOException | RuntimeException e) {
 			return false;
@@ -348,7 +348,7 @@ public class BingoApiClient {
 
 	/** Poll the device sign-in. Null on transport failure (caller treats as a pending tick). */
 	public DeviceAuthPoll authPoll(String deviceCode) {
-		return empty(deviceCode) ? null : getOrNull(plainRequest(authUrl(API + "auth/poll")).post(create(MediaType.parse("application/json"),
+		return empty(deviceCode) ? null : getOrNull(plain(authUrl(API + "auth/poll")).post(create(MediaType.parse("application/json"),
 			gson.toJson(singletonMap("device_code", deviceCode)))), DeviceAuthPoll.class);
 	}
 
@@ -364,7 +364,7 @@ public class BingoApiClient {
 	}
 
 	/** An unauthenticated request carrying only the plugin version. */
-	static Request.Builder plainRequest(String url) { return new Request.Builder().url(url).header("X-Anvil-Plugin-Version", PLUGIN_VERSION); }
+	static Request.Builder plain(String url) { return new Request.Builder().url(url).header("X-Anvil-Plugin-Version", PLUGIN_VERSION); }
 
 	/**
 	 * A GET that sends the Account Token when there is one — never X-RSN or the account hash: a lookup
@@ -376,7 +376,7 @@ public class BingoApiClient {
 	 */
 	Request.Builder publicRequest(String url) {
 		var t = playerToken;
-		var rb = plainRequest(url);
+		var rb = plain(url);
 		return t == null || t.trim().isEmpty() ? rb : rb.header("Authorization", "Bearer " + t.trim());
 	}
 
@@ -436,7 +436,7 @@ public class BingoApiClient {
 	 */
 	Request.Builder authedRequest(String url, String rsn, String hint, String hash) {
 		// X-Anvil-Boards: this client credits tiles tagged with another board (a tile's board tag).
-		var b = plainRequest(url).header("Authorization", "Bearer " + playerToken).header("X-Anvil-Boards", "1");
+		var b = plain(url).header("Authorization", "Bearer " + playerToken).header("X-Anvil-Boards", "1");
 		if (!empty(rsn)) b.header("X-RSN", rsn);
 		else if (hint != null) b.header("X-RSN-Hint", hint);
 		if (!empty(hash)) b.header("X-Account-Hash", hash);
@@ -518,7 +518,7 @@ public class BingoApiClient {
 		Runnable keep = () -> {
 			var o = notifyOutbox;
 			if (o == null) return;
-			var it = NotifyOutbox.newItem(System.currentTimeMillis());
+			var it = NotifyOutbox.newItem(AnvilPlugin.now());
 			it.url = url;
 			it.channel = channel;
 			it.payload = pj;
@@ -589,14 +589,14 @@ public class BingoApiClient {
 	}
 
 	/** The last config poll was the site's "no clan for this account yet" (lib/pluginNoClan). */
-	volatile boolean lastConfigNoClan;
+	volatile boolean noClan;
 
 	/**
 	 * Signed in, and the site says this person is in no clan. Not an error state: their stats are still
 	 * theirs, and the stats route takes a push for a character the token owns (the site's account-only
 	 * path), so the plugin keeps reporting — that's what makes the profile useful without a clan.
 	 */
-	boolean signedInWithoutClan() { return isConfigured() && lastConfigNoClan; }
+	boolean signedInWithoutClan() { return isConfigured() && noClan; }
 
 	// What the site can do, for someone the config can't tell: a person in no clan gets a 404 config
 	// and so no `server.capabilities`. /api/version is public and tiny; read at most every 10 minutes,
@@ -611,15 +611,15 @@ public class BingoApiClient {
 		try {
 			var parsed = etagGet(configUrl(API + "config"), PluginConfigResponse.class, polls, "Config fetch",
 				ResponseDiskCache.CONFIG);
-			lastConfigNoClan = false;
+			noClan = false;
 			return parsed;
 		} catch (HttpStatusException e) {
-			lastConfigNoClan = e.code == 404;
-			var now = System.currentTimeMillis();
+			noClan = e.code == 404;
+			var now = AnvilPlugin.now();
 			// The no-clan fallback: /api/version's capabilities, read at most every 10 minutes (VERSION_CAPS_TTL_MS).
-			if (lastConfigNoClan && now - versionCapsAt >= 10 * 60_000L) {
+			if (noClan && now - versionCapsAt >= 10 * 60_000L) {
 				versionCapsAt = now;
-				var info = getOrNull(plainRequest(site + "/api/version"), PluginConfigResponse.ServerInfo.class); // /api/version: same capabilities shape
+				var info = getOrNull(plain(site + "/api/version"), PluginConfigResponse.ServerInfo.class); // /api/version: same capabilities shape
 				if (info != null) versionCaps = info.capabilities == null ? emptySet() : new HashSet<>(info.capabilities);
 			}
 			throw e;
@@ -673,12 +673,12 @@ public class BingoApiClient {
 	static RequestBody image(byte[] b) { return create(isJpeg(b) ? JPEG : PNG, b); }
 
 	/** GET chat-flair/v?since= — the Supporter list's version and the deltas to it (ChatFlairSync). Public; null on failure. */
-	ChatFlair.Since fetchChatFlairSince(int v) { return getOrNull(plainRequest(rootUrl(API + "chat-flair/v?since=" + v)), ChatFlair.Since.class); }
+	ChatFlair.Since fetchChatFlairSince(int v) { return getOrNull(plain(rootUrl(API + "chat-flair/v?since=" + v)), ChatFlair.Since.class); }
 
 	/** GET chat-flair/v/&lt;v&gt;?f=1 — the whole list at a version, plain JSON. Public; null on failure. The ?f=1 is a new
 	 * cache key: the CDN still holds the old double-gzipped answers under the bare path for a year. */
 	ChatFlair.Wire fetchChatFlairList(int v) {
-		var req = plainRequest(rootUrl(API + "chat-flair/v/" + v + "?f=1")).build();
+		var req = plain(rootUrl(API + "chat-flair/v/" + v + "?f=1")).build();
 		OffThread.check("HTTP GET " + req.url().encodedPath());
 		try (var r = readClient.newCall(req).execute()) {
 			if (!r.isSuccessful() || r.body() == null) throw new HttpStatusException("HTTP " + r.code(), r.code());
@@ -720,7 +720,7 @@ public class BingoApiClient {
 	static String forPlayer(IOException e) {
 		if (e instanceof HttpStatusException) {
 			var h = (HttpStatusException) e;
-			return h.playerMessage != null ? h.playerMessage : friendlyError(h.code, null);
+			return h.playerMessage != null ? h.playerMessage : friendly(h.code, null);
 		}
 		return "couldn't reach the site";
 	}
@@ -1080,13 +1080,13 @@ public class BingoApiClient {
 		if (code == 409) throw new ClanMismatchException(jsonString(jsonObject(res), "serverClanName"));
 		// The site has a limit and told us how long it is; the caller waits exactly that
 		// long rather than backing off blindly from a message it couldn't read.
-		if (code == 429) throw new RateLimitedException(friendlyError(429, res), retryAfterFrom(res));
+		if (code == 429) throw new RateLimitedException(friendly(429, res), retryAfterFrom(res));
 		if (code < 200 || code >= 300) throw new HttpStatusException("HTTP " + code + " — " + res, code);
 		return gson.fromJson(res, ClanSyncResponse.class);
 	}
 
 	/** A clan-scoped request carrying an explicit account token (the admin probe and roster sync). */
-	Request.Builder tokenRequest(String path, String token) { return plainRequest(clanUrl(path)).header("Authorization", "Bearer " + token); }
+	Request.Builder tokenRequest(String path, String token) { return plain(clanUrl(path)).header("Authorization", "Bearer " + token); }
 
 
 	static class ClanMember {
@@ -1158,7 +1158,7 @@ public class BingoApiClient {
 	 * chat box is the shape of a bug report, not an explanation, so the message field is unwrapped
 	 * and everything else gets a sentence written for a person.
 	 */
-	static String friendlyError(int code, String body) {
+	static String friendly(int code, String body) {
 		// Not JSON, or not the shape we expect — fall through to the generic wording.
 		var s = jsonString(jsonObject(body), "error");
 		return !empty(s) ? s : msg(code == 401 || code == 403 ? "http.token" : code == 404 || code == 413 || code == 429 ? "http." + code : code >= 500 ? "http.5xx" : "http.other", code);
@@ -1181,7 +1181,7 @@ public class BingoApiClient {
 	static HttpStatusException classified(String message, int code, String body) {
 		return (RetryPolicy.isPermanent(code) && !(body != null && body.contains("start_proof_required" /* START_PROOF_REQUIRED */))
 			? new PermanentSubmissionException(message, code)
-			: new HttpStatusException(message, code)).withPlayerMessage(friendlyError(code, body));
+			: new HttpStatusException(message, code)).withPlayerMessage(friendly(code, body));
 	}
 
 	/**
@@ -1200,16 +1200,16 @@ public class BingoApiClient {
 			int code = r.code();
 			if (r.isSuccessful()) return body;
 			if (what == null) {
-				if (code == 429) throw new RateLimitedException(friendlyError(429, body), retryAfterFrom(body));
+				if (code == 429) throw new RateLimitedException(friendly(429, body), retryAfterFrom(body));
 				// A failure a player will read: the site's own sentence, classified the same way as any other.
 				// The diagnostic form (status, body) still goes to the log via the caller — this is what ends
 				// up in a chat box, where a JSON blob is worse than saying nothing.
-				throw classified(friendlyError(code, body), code, body);
+				throw classified(friendly(code, body), code, body);
 			}
 			var shown = body.isEmpty() ? "no body" : body;
 			throw classify
 				? submissionError(what, code, shown)
-				: new HttpStatusException(what + ": HTTP " + code + " — " + shown, code).withPlayerMessage(friendlyError(code, body));
+				: new HttpStatusException(what + ": HTTP " + code + " — " + shown, code).withPlayerMessage(friendly(code, body));
 		});
 	}
 
