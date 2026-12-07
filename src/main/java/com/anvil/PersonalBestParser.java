@@ -35,13 +35,10 @@ class PersonalBestParser {
 		if (marker < 0) return null;
 
 		var explicit = EXPLICIT.matcher(lower);
-		var time = TIME.matcher(lower);
+		var m = TIME.matcher(lower);
 		// "Personal best: <time>" — read the time AFTER the label, and only that one. Else "(new
 		// personal best)" — this run IS the best, so the line's own duration is the number.
-		return (explicit.find(marker) ? time.find(explicit.end()) : time.find()) ? toCentis(time) : null;
-	}
-
-	static Integer toCentis(Matcher m) {
+		if (!(explicit.find(marker) ? m.find(explicit.end()) : m.find())) return null;
 		try {
 			int centis = TimedClearParser.clockSeconds(m.group(1), m.group(2), m.group(3)) * 100;
 			var fraction = m.group(4);
