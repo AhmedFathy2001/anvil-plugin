@@ -194,8 +194,7 @@ class Ui {
 	static JScrollPane scroller(Component view, int w, int h) {
 		var sp = new JScrollPane(view, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 		sp.setBorder(createEmptyBorder());
-		sp.getVerticalScrollBar().setUnitIncrement(16);
-		SlimScrollBarUI.applyTo(sp);
+		SlimScrollBarUI.style(sp.getVerticalScrollBar()); // its own bar: applyTo only styles panes INSIDE a container
 		sp.setPreferredSize(new Dimension(w, h));
 		sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
 		return sp;
