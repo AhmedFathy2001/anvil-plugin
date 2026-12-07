@@ -3076,7 +3076,6 @@ public class AnvilPlugin extends Plugin {
 		long gp = 0;
 		for (var c : new ItemContainer[] {bank, client.getItemContainer(INV), client.getItemContainer(WORN)})
 			if (c != null) for (var it : c.getItems()) if (it.getId() > 0 && it.getQuantity() > 0) gp += (long) max(0, itemManager.getItemPrice(it.getId())) * it.getQuantity();
-		gp = min(gp, Integer.MAX_VALUE); // the site reads a value up to int max: a richer bank still meets any tile
 		if (gp > 0 && claim(lastSubmittedAt, "bank:" + gp, now(), DEDUP_WINDOW_MS)) emit(rules.value("Bank", "bank", gp));
 	}
 
