@@ -95,7 +95,6 @@ class DeviceSignIn {
 
 		poll(start.device_code, (start.interval > 0 ? start.interval : 5 /* DEFAULT_INTERVAL_S */) * 1000L,
 			now() + (start.expires_in > 0 ? start.expires_in : 600 /* DEFAULT_EXPIRES_S */) * 1000L);
-
 	}
 
 	/** One scheduled approval poll; reschedules itself (server {@code slow_down} stretches the delay)

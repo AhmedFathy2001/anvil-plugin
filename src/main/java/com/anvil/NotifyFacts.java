@@ -52,12 +52,8 @@ class NotifyFacts {
 
 	/** Adds one entry to the drop's {@code items}. */
 	NotifyFacts item(int id, String name, int qty, long value) {
-		var items = facts.getAsJsonArray("items");
-		if (items == null) {
-			items = new JsonArray();
-			facts.add("items", items);
-		}
-		items.add(BingoApiClient.obj("id", id, "name", name, "qty", qty, "value", value));
+		if (!facts.has("items")) facts.add("items", new JsonArray());
+		facts.getAsJsonArray("items").add(BingoApiClient.obj("id", id, "name", name, "qty", qty, "value", value));
 		return this;
 	}
 

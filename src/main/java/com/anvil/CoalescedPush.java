@@ -161,7 +161,6 @@ class CoalescedPush {
 		synchronized (this) {
 			failures = 0;
 			if (onlyRises) batch.forEach((k, v) -> sent.merge(k, v, Integer::max));
-
 		}
 		afterSend.run(); // pull back the updated progress / any completion the push triggered
 	}

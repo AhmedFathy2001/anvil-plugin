@@ -33,7 +33,6 @@ class ClogPageReader {
 	/** Widget tags: the log wraps names in colour tags we don't want in the payload. */
 	TAGS = Pattern.compile("<[^>]*>");
 
-
 	/**
 	 * The page on screen, or null when it isn't readable yet (mid-draw, empty, or the obtained
 	 * count disagrees with what we read — see the class note).

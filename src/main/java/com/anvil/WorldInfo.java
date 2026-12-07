@@ -26,7 +26,6 @@ class WorldInfo {
 
 	/** Minigame worlds with a preset loadout or no save: their levels never post. */
 	PRESET = EnumSet.of(
-
 		PVP_ARENA, QUEST_SPEEDRUNNING, LAST_MAN_STANDING, NOSAVE_MODE);
 
 	/** Longest activity line sent. World-list activities are short; this only bounds a surprise. */

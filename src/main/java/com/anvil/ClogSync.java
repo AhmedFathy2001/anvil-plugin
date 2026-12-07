@@ -38,8 +38,7 @@ class ClogSync {
 	 */
 	boolean offer(ClogPage page, long now) {
 		if (page == null || page.name == null || page.name.isEmpty()) return false;
-		var alreadySent = sent.get(page.name);
-		if (alreadySent != null && alreadySent == page.hash) return false;
+		if (Long.valueOf(page.hash).equals(sent.get(page.name))) return false;
 		var queued = pending.get(page.name);
 		if (queued != null && queued.hash == page.hash) return false;
 		pending.put(page.name, page);

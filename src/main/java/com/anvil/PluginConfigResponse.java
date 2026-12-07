@@ -138,7 +138,6 @@ class PluginConfigResponse {
 	/** A tracked tile judges ToA invocations: read the party's Invocations tab, and nudge in the lobby when it hasn't been. */
 	toaInvos;
 
-
 	boolean rushLive() { return Boolean.TRUE.equals(rush); }
 
 	/** Is this board one of them? */

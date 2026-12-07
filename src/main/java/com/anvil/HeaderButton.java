@@ -229,7 +229,6 @@ class HeaderButton {
 		}
 		if (!enabled.getAsBoolean()) {
 			hideParts();
-
 			return;
 		}
 		render();
@@ -268,7 +267,6 @@ class HeaderButton {
 	boolean stillAttached(Widget parent) {
 		var kids = parts == null || parts[TEXT] == null ? null : parent.getDynamicChildren();
 		if (kids != null) for (var w : kids) if (w == parts[TEXT]) return true;
-
 		return false;
 	}
 }

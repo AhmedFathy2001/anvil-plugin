@@ -40,7 +40,6 @@ class AnvilMoments {
 	BATCH = 25;
 
 
-
 	@RequiredArgsConstructor
 	static class Moment {
 		/** 'pet' | 'drop' | 'death' | 'ca' | 'level', and the chat feed's own 'clog' | 'diary'. */

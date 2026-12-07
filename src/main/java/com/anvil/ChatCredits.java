@@ -22,7 +22,6 @@ class ChatCredits {
 	 *  not only the first (a new clog-slot Obsidian cape counted twice). */
 	spent = new HashMap<>();
 
-
 	synchronized void note(Collection<ItemStack> credited, long now) {
 		for (var s : credited) {
 			var o = owed.get(s.getId());

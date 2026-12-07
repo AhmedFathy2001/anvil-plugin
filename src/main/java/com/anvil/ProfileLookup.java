@@ -75,10 +75,8 @@ class ProfileLookup {
 	 * there — the same carve-out the hiscores plugin makes.
 	 */
 	static int listPlacement(int groupId, String option) {
-		var nameList = NAME_LISTS.contains(groupId) || (groupId == CHATBOX && !"Kick".equals(option));
-		if (!nameList || option == null) return 0;
-		if (AFTER_OPTIONS.contains(option)) return 1;
-		return BEFORE_OPTIONS.contains(option) ? -1 : 0;
+		return option == null || !(NAME_LISTS.contains(groupId) || groupId == CHATBOX && !"Kick".equals(option)) ? 0
+			: AFTER_OPTIONS.contains(option) ? 1 : BEFORE_OPTIONS.contains(option) ? -1 : 0;
 	}
 
 	/** Whether the per-surface setting lets the entry onto names in this interface. */

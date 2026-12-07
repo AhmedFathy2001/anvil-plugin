@@ -23,8 +23,7 @@ class PersonalBestParser {
 	/** An [h:]mm:ss[.cc] token. The game never prints a bare seconds count for a PB. */
 	static final Pattern TIME = Pattern.compile("(\\d{1,3}):(\\d{2})(?::(\\d{2}))?(?:\\.(\\d{1,2}))?"),
 	/** "personal best: 7:59" — the explicit form, where this run was NOT the best. */
-	EXPLICIT = Pattern
-.compile("personal best:\\s*");
+	EXPLICIT = Pattern.compile("personal best:\\s*");
 
 	/**
 	 * The personal best this line reports, in centiseconds, or null when it reports none.

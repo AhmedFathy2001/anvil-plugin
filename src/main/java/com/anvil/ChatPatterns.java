@@ -77,7 +77,6 @@ class ChatPatterns {
 	static synchronized void loadDefaults(Gson gson) {
 		if (!defaults.isEmpty()) return;
 		try (var r = new InputStreamReader(ChatPatterns.class.getResourceAsStream("chat-patterns.json"), StandardCharsets.UTF_8)) {
-
 			var c = gson.fromJson(r, Catalog.class);
 			var e = new HashMap<String, Entry>();
 			var d = new HashMap<String, Pattern>();
