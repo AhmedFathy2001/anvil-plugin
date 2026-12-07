@@ -67,7 +67,7 @@ public class AnvilSidebarDataSource {
 	void importSounds(BannerSoundService.Kind kind) { withPlugin(p -> p.importSounds(kind)); }
 
 	/** {@code kind}'s clips; for missions, the folder that decides between a clip and the built-in chime. */
-	List<String> sounds(BannerSoundService.Kind kind) { return fromPlugin(p -> p.bannerSound.listClips(kind), Collections.emptyList()); }
+	List<String> sounds(BannerSoundService.Kind kind) { return fromPlugin(p -> p.bannerSound.listClips(kind), List.of()); }
 
 	/**
 	 * The STARTING SHOT this account still owes on the addressed clan's live event (site lib/startProof),
@@ -138,7 +138,7 @@ public class AnvilSidebarDataSource {
 	/** Every clan the signed-in person holds a seat in. Empty on an older site, or before the first poll. */
 	List<PluginConfigResponse.ClanRef> clans() {
 		var cfg = config.get();
-		return cfg == null ? Collections.emptyList() : cfg.switchableClans();
+		return cfg == null ? List.of() : cfg.switchableClans();
 	}
 
 	/** The member's explicit pick, or "" when they are on Auto and the site is deciding. */
