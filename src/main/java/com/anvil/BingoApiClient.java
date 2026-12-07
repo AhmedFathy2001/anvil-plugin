@@ -770,12 +770,12 @@ public class BingoApiClient {
 		var rb = authedRequest(url);
 		var hit = cache.get(url);
 		if (hit != null) rb.header("If-None-Match", (String) hit[0]).header("X-Anvil-Inm", (String) hit[0]);
-		return execute(readClient, rb, (response, text) -> {
-			var code = response.code();
+		return execute(readClient, rb, (r, text) -> {
+			var code = r.code();
 			if (code == 304 && hit != null) return type.cast(hit[1]); // unchanged since the last poll — reuse it, no body transferred
-			if (!response.isSuccessful()) throw new HttpStatusException(label + " failed: HTTP " + code + (code == 410 ? " — " + text : ""), code);
+			if (!r.isSuccessful()) throw new HttpStatusException(label + " failed: HTTP " + code + (code == 410 ? " — " + text : ""), code);
 			var parsed = gson.fromJson(text, type);
-			var etag = response.header("ETag");
+			var etag = r.header("ETag");
 			if (etag != null && parsed != null) cache.put(url, new Object[]{etag, parsed});
 			var disk = diskCache;
 			if (persistAs != null && disk != null && parsed != null) disk.store(persistAs, url, etag, text, currentRsn != null ? currentRsn : rsnHint);
@@ -921,13 +921,8 @@ public class BingoApiClient {
 	static BufferedImage fit(BufferedImage src, int w, int h) {
 		if (src == null) return null;
 		var k = min(1, min(w / (double) src.getWidth(), h / (double) src.getHeight()));
-		int tw = max(1, (int) round(src.getWidth() * k)), th = max(1, (int) round(src.getHeight() * k));
-		var out = new BufferedImage(tw, th, BufferedImage.TYPE_INT_RGB);
-		var g = out.createGraphics();
-		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-		g.drawImage(src, 0, 0, tw, th, null);
-		g.dispose();
-		return out;
+		return AnvilPlugin.scaled(src, max(1, (int) round(src.getWidth() * k)), max(1, (int) round(src.getHeight() * k)), RenderingHints.VALUE_INTERPOLATION_BILINEAR, BufferedImage.TYPE_INT_RGB);
+
 	}
 
 	Request.Builder uiRequest(String url) {
@@ -1165,9 +1160,8 @@ public class BingoApiClient {
 	 */
 	static String friendlyError(int code, String body) {
 		// Not JSON, or not the shape we expect — fall through to the generic wording.
-		var serverSaid = jsonString(jsonObject(body), "error");
-		if (!empty(serverSaid)) return serverSaid;
-		return msg(code == 401 || code == 403 ? "http.token" : code == 404 || code == 413 || code == 429 ? "http." + code : code >= 500 ? "http.5xx" : "http.other", code);
+		var s = jsonString(jsonObject(body), "error");
+		return !empty(s) ? s : msg(code == 401 || code == 403 ? "http.token" : code == 404 || code == 413 || code == 429 ? "http." + code : code >= 500 ? "http.5xx" : "http.other", code);
 	}
 
 	/** Milliseconds the server asked us to wait, or 0 when it didn't say. */
@@ -1202,9 +1196,9 @@ public class BingoApiClient {
 
 	String post(String path, RequestBody payload, String what, boolean classify) throws IOException {
 		// A full URL (configUrl) is already addressed.
-		return execute(httpClient, authedRequest(path.startsWith("/") ? clanUrl(path) : path).post(payload), (response, body) -> {
-			int code = response.code();
-			if (response.isSuccessful()) return body;
+		return execute(httpClient, authedRequest(path.startsWith("/") ? clanUrl(path) : path).post(payload), (r, body) -> {
+			int code = r.code();
+			if (r.isSuccessful()) return body;
 			if (what == null) {
 				if (code == 429) throw new RateLimitedException(friendlyError(429, body), retryAfterFrom(body));
 				// A failure a player will read: the site's own sentence, classified the same way as any other.
@@ -1332,10 +1326,10 @@ public class BingoApiClient {
 	 * POST /api/plugin/coffer — one absolute in-game Clan Coffer transition. The event key makes a
 	 * retry idempotent; the server also serializes distinct clients observing the same final balance.
 	 */
-	void submitClanCoffer(String eventKey, ClanCofferTracker.Observation observation) throws IOException {
-		if (observation == null) return;
-		postJson(API + "coffer", obj("eventKey", eventKey, "kind", observation.kind.wire, "beforeBalance", observation.beforeBalance,
-			"afterBalance", observation.afterBalance, "actorConfirmed", observation.actorConfirmed), "Coffer sync failed", false);
+	void submitClanCoffer(String eventKey, ClanCofferTracker.Observation o) throws IOException {
+		if (o == null) return;
+		postJson(API + "coffer", obj("eventKey", eventKey, "kind", o.kind.wire, "beforeBalance", o.beforeBalance,
+			"afterBalance", o.afterBalance, "actorConfirmed", o.actorConfirmed), "Coffer sync failed", false);
 	}
 
 	/**
@@ -1365,8 +1359,8 @@ public class BingoApiClient {
 	 *
 	 * <p>Never scoring: nothing here completes a tile or moves a standing.
 	 */
-	void submitProgress(Map<String, Integer> progress, String itemCategory,
-		List<AccountProgress.Item> items) throws IOException { submitProgress(progress, itemCategory, items, null, 0); }
+	void submitProgress(Map<String, Integer> progress, String cat,
+		List<AccountProgress.Item> items) throws IOException { submitProgress(progress, cat, items, null, 0); }
 
 	/**
 	 * The same push, carrying the raw combat-achievement varps.
@@ -1375,10 +1369,10 @@ public class BingoApiClient {
 	 * and refuses the lot if the points don't reconcile. Nothing here knows what a combat task is,
 	 * which is the point: the catalogue lives where it can be updated without a release.
 	 */
-	void submitProgress(Map<String, Integer> progress, String itemCategory,
+	void submitProgress(Map<String, Integer> progress, String cat,
 		List<AccountProgress.Item> items, Map<Integer, Integer> caVarps,
 		int caPoints) throws IOException {
-		var hasItems = itemCategory != null && !empty(items);
+		var hasItems = cat != null && !empty(items);
 		var hasVarps = !empty(caVarps) && caPoints > 0;
 		// The game mode is not a progress row: rows are max-merged, and a mode goes down. It has
 		// its own top-level field, which a server that doesn't know it simply ignores.
@@ -1392,7 +1386,7 @@ public class BingoApiClient {
 		if (hasItems) {
 			var itemRows = new JsonArray();
 			for (var item : items) if (item != null && !empty(item.name)) itemRows.add(gson.toJsonTree(item)); // {id, name, state}
-			payload.add("items", one(obj("category", itemCategory, "items", itemRows)));
+			payload.add("items", one(obj("category", cat, "items", itemRows)));
 		}
 		if (hasVarps) {
 			payload.add("caVarps", gson.toJsonTree(caVarps)); // {"<varp id>": value}
@@ -1420,7 +1414,8 @@ public class BingoApiClient {
 	 * POST /api/plugin/presence — the clan whose GUEST channel this character sits in now (null: none),
 	 * for the chat feed's guest bridge. Only the channel's name.
 	 */
-	void submitGuestChannel(String guestChannel) throws IOException { postJson(API + "presence", obj("guestChannel", guestChannel), "Presence push failed", false); }
+	void submitGuestChannel(String g) throws IOException { postJson(API + "presence", obj("guestChannel", g), "Presence push failed", false); }
+
 
 	/** DELETE /api/plugin/items: sharing was turned off, so what this character sent goes. True once nothing is left (a 403/404 never stored any). */
 	boolean deleteItems() throws IOException { return execute(httpClient, authedRequest(clanUrl(API + "items")).delete(), (r, b) -> r.isSuccessful() || r.code() == 403 || r.code() == 404); }

@@ -2,6 +2,7 @@ package com.anvil;
 
 import static java.lang.Math.*;
 import static com.anvil.AnvilPlugin.empty;
+import static java.util.Locale.ROOT;
 import com.google.gson.*;
 import java.util.*;
 import java.util.function.*;
@@ -169,7 +170,7 @@ class RuleEngine {
 
 	boolean tracksKill(String name) {
 		var t = table;
-		return t != null && name != null && t.kills.containsKey(name.toLowerCase(Locale.ROOT));
+		return t != null && name != null && t.kills.containsKey(name.toLowerCase(ROOT));
 	}
 
 	/** Item ids some drop tile tracks (clog lines and inferred drops look items up by name). */
@@ -186,7 +187,7 @@ class RuleEngine {
 		var t = table;
 		if (t == null) return out;
 		var byRule = new IdentityHashMap<KillRule, Integer>();
-		for (var e : moved.entrySet()) for (var r : t.kills.getOrDefault(e.getKey().toLowerCase(Locale.ROOT), List.of())) {
+		for (var e : moved.entrySet()) for (var r : t.kills.getOrDefault(e.getKey().toLowerCase(ROOT), List.of())) {
 			byRule.merge(r, e.getValue(), Math::max);
 			if (r.st && r.have < r.of) {
 				out.streak = e.getKey();
@@ -433,10 +434,9 @@ class RuleEngine {
 	String raidKey(Predicate<String> names) {
 		var t = table;
 		String key = null;
-		if (t != null) for (var r : t.events) {
-			if ("raid".equals(r.on) && r.keys != null) for (var k : r.keys) if ((key == null || k.length() > key.length()) && names.test(k)) key = k;
-		}
+		if (t != null) for (var r : t.events) if ("raid".equals(r.on) && r.keys != null) for (var k : r.keys) if ((key == null || k.length() > key.length()) && names.test(k)) key = k;
 		return key;
+
 	}
 
 	/** A raid clear for the site to judge: one fact ({@code kv} in pairs) and a screenshot, nothing said or counted. */
@@ -473,7 +473,7 @@ class RuleEngine {
 	synchronized Out kc(String name, long gained) { return stat("kc", name, gained, null, 0); }
 
 	/** A stat name as the site spells rule names: letters and digits, so "Kree'Arra" and "kree arra" meet. */
-	static String key(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); }
+	static String key(String s) { return s == null ? "" : s.toLowerCase(ROOT).replaceAll("[^a-z0-9]", ""); }
 
 	Out stat(String on, String name, long gained, TreeSet<Long> minutes, long minute) {
 		var out = new Out();
@@ -495,8 +495,7 @@ class RuleEngine {
 
 	/** Gains in at least active[0] distinct minutes of the last active[1]; no gate when none is set. */
 	static boolean busy(int[] active, TreeSet<Long> minutes, long minute) {
-		if (active == null || active.length < 2 || minutes == null) return true;
-		return minutes.subSet(minute - active[1] + 1, true, minute, true).size() >= active[0];
+		return active == null || active.length < 2 || minutes == null || minutes.subSet(minute - active[1] + 1, true, minute, true).size() >= active[0];
 	}
 
 	/** The site's answer: every touched tile's real count replaces the local guess. Returns lines to print. */
@@ -584,8 +583,8 @@ class RuleEngine {
 		var s = t.say.getOrDefault(key, "{label} ({have}/{of})");
 		var f = r.of >= 10_000 ? "%,d" : "%d";
 		s = s.replace("{label}", r.label == null ? "" : r.label)
-			.replace("{have}", String.format(Locale.ROOT, f, r.have))
-			.replace("{of}", String.format(Locale.ROOT, f, r.of))
+			.replace("{have}", String.format(ROOT, f, r.have))
+			.replace("{of}", String.format(ROOT, f, r.of))
 			.replace("{pct}", "" + (r.of > 0 ? r.have * 100 / r.of : 0));
 		for (int i = 0; i + 1 < extra.length; i += 2) s = s.replace(extra[i], extra[i + 1] == null ? "" : extra[i + 1]);
 		return s;
@@ -615,7 +614,7 @@ class RuleEngine {
 	static String more(String s, int n) { return n > 1 ? s + " +" + (n - 1) + " more" : s; }
 
 	static String gp(long gp) {
-		return gp >= 1_000_000 ? String.format(Locale.ROOT, "%.1fM gp", gp / 1_000_000.0)
-			: gp >= 1_000 ? String.format(Locale.ROOT, "%.0fk gp", gp / 1_000.0) : gp + " gp";
+		return gp >= 1_000_000 ? String.format(ROOT, "%.1fM gp", gp / 1_000_000.0)
+			: gp >= 1_000 ? String.format(ROOT, "%.0fk gp", gp / 1_000.0) : gp + " gp";
 	}
 }
