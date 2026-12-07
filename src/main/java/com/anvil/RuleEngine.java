@@ -132,14 +132,12 @@ class RuleEngine {
 
 
 	volatile Table table;
-	Map<Integer, Long> seenItems = new HashMap<>();
-	/** An award credited off its kill line: the loot event that brings the same item later is that one (a fire cape). */
-	Map<Integer, Long> heldItems = new HashMap<>();
+	/** heldItems: an award credited off its kill line: the loot event that brings the same item later is that one (a fire cape).
+	 *  held: gains held per tile until the batch goes or the tile completes. huntSeen: see {@link #huntFresh}. */
+	Map<Integer, Long> seenItems = new HashMap<>(), heldItems = new HashMap<>(), held = new HashMap<>(), huntSeen = new HashMap<>();
 
 	synchronized void hold(int itemId, long until) { heldItems.put(itemId, until); }
 	Map<String, TreeSet<Long>> xpMinutes = new HashMap<>();
-	/** Gains held per tile until the batch goes or the tile completes. */
-	Map<Integer, Long> held = new HashMap<>();
 	/** This client's unconfirmed count for a tile: event rules build on it when the table is older. */
 	volatile IntToLongFunction floor = t -> 0;
 	/** A name's absolute count off the game's count line just read for it, else null. */
@@ -301,7 +299,7 @@ class RuleEngine {
 		return out;
 	}
 
-	Map<Integer, Long> huntSeen = new HashMap<>();
+
 
 	boolean huntFresh(int itemId, long now) {
 		var last = huntSeen.put(itemId, now);

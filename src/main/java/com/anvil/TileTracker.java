@@ -446,11 +446,9 @@ class TileTracker {
 			bar = null;
 			startsIn = null;
 			shownSecs = -1;
-			if (p == null || p.teams == null && p.label == null) {
-				lines.add(TitleComponent.builder().text(msg("pinLoading")).color(GOLD).build());
-				return;
-			}
-			lines.add(TitleComponent.builder().text(p.label).color(GOLD).build());
+			var loading = p == null || p.teams == null && p.label == null;
+			lines.add(TitleComponent.builder().text(loading ? msg("pinLoading") : p.label).color(GOLD).build());
+			if (loading) return;
 			for (var note : builtNotes) lines.add(LineComponent.builder().left(note).leftColor(Color.LIGHT_GRAY).build());
 			if ("upcoming".equals(p.phase)) {
 				// Nothing counts before the start, so there is no progress to draw yet — only when.
