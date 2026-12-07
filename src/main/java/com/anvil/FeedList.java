@@ -351,11 +351,11 @@ class FeedList extends JPanel {
 			g.setFont(getFont());
 			var fm = g.getFontMetrics();
 			var pill = !on && n > 0 ? (n > 99 ? "99+" : String.valueOf(n)) : null;
-			int pw = pill == null ? 0 : max(14, fm.stringWidth(pill) + 8);
+			int pw = pill == null ? 0 : max(14, fm.stringWidth(pill) + 8), room = pw > 0 ? pw + 3 : 0;
 			var text = label;
-			while (text.length() > 1 && fm.stringWidth(text) + pw + (pw > 0 ? 3 : 0) > w - 4) text = text.substring(0, text.length() - 1);
+			while (text.length() > 1 && fm.stringWidth(text) + room > w - 4) text = text.substring(0, text.length() - 1);
 			if (!text.equals(label)) text = text.substring(0, max(1, text.length() - 1)) + "…";
-			int tw = fm.stringWidth(text) + (pw > 0 ? pw + 3 : 0), x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
+			int tw = fm.stringWidth(text) + room, x = (w - tw) / 2, base = (h + fm.getAscent() - fm.getDescent()) / 2;
 			g.setColor(on ? Color.WHITE : MUTED);
 			g.drawString(text, x, base);
 			if (pill != null) {

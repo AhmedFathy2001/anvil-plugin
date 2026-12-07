@@ -55,9 +55,7 @@ class Ui {
 	static String plainText(String s) {
 		if (s == null) return "";
 		s = fontSafe(s);
-		int i = 0;
-		while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
-		return s.regionMatches(true, i, "<html", 0, 5) ? esc(s) : s;
+		return s.stripLeading().regionMatches(true, 0, "<html", 0, 5) ? esc(s) : s;
 	}
 
 	/**

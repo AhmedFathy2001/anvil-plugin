@@ -723,15 +723,16 @@ class UiView extends JPanel {
 		var strip = new JComponent() {
 			protected void paintComponent(Graphics gr) {
 				var g2 = (Graphics2D) gr.create();
-				g2.setPaint(new GradientPaint(0, 0, from, getWidth(), 0, to));
-				g2.fillRect(0, 0, getWidth(), getHeight());
+				int w = getWidth(), h = getHeight();
+				g2.setPaint(new GradientPaint(0, 0, from, w, 0, to));
+				g2.fillRect(0, 0, w, h);
 				if (pic[0] != null) {
-					g2.clipRect(0, 0, getWidth(), getHeight()); // intersect: setClip would drop the card's rounded clip
+					g2.clipRect(0, 0, w, h); // intersect: setClip would drop the card's rounded clip
 					// Cover: scale to fill the strip at its real size, crop the overflow (a GIF scales as it plays).
 					int iw = max(1, pic[0].getIconWidth()), ih = max(1, pic[0].getIconHeight());
-					var k = max((double) getWidth() / iw, (double) getHeight() / ih);
+					var k = max((double) w / iw, (double) h / ih);
 					g2.setRenderingHint(KEY_INTERPOLATION, VALUE_INTERPOLATION_BILINEAR);
-					g2.translate((getWidth() - iw * k) / 2, (getHeight() - ih * k) / 2);
+					g2.translate((w - iw * k) / 2, (h - ih * k) / 2);
 					g2.scale(k, k);
 					pic[0].paintIcon(this, g2, 0, 0);
 				}
@@ -1076,10 +1077,8 @@ class UiView extends JPanel {
 
 	JComponent fold(JsonObject n) {
 		var wrap = bare(column());
-		var head = Ui.row(5);
-		head.add(node(n.getAsJsonObject("head")), CENTER);
 		var chevron = new ClipLabel();
-		head.add(chevron, EAST);
+		var head = put(Ui.row(5), node(n.getAsJsonObject("head")), CENTER, chevron, EAST);
 		var body = node(n.getAsJsonObject("c"));
 		var chev = bool(n, "chev");
 		Runnable paint = () -> chevron.setIcon(chev ? new GlyphIcon(body.isVisible() ? CHEVRON_DOWN : CHEVRON_RIGHT, 11, LIGHT_GRAY_COLOR) : null);
@@ -1418,15 +1417,13 @@ class UiView extends JPanel {
 
 			public void mouseEntered(MouseEvent e) {
 				c.setOpaque(true);
-				bg(c, hover);
-				c.repaint();
+				bg(c, hover).repaint();
 			}
 
 			public void mouseExited(MouseEvent e) {
 				if (c.getMousePosition(true) == null) { // into a child is still inside
 					c.setOpaque(opaque);
-					bg(c, base);
-					c.repaint();
+					bg(c, base).repaint();
 				}
 			}
 		});
