@@ -283,9 +283,11 @@ class RuleEngine {
 		var out = new Out();
 		var t = table;
 		if (t == null || gp <= 0) return out;
+		var bank = "bank".equals(kind);
 		for (var r : t.values) {
 			var total = r.min <= 0;
-			if ((total ? r.have >= r.of : gp < r.min) || !valueSourceOk(r.src, source, kind)) continue;
+			// A bank is a reading, not a haul: never summed, and judged until its tile is met.
+			if ((total ? bank || r.have >= r.of : gp < r.min || bank && r.have >= r.of) || !valueSourceOk(r.src, source, kind)) continue;
 			r.have = total ? min(r.of, r.have + gp) : r.of;
 			out.raised.put(r.t, r.have);
 			out.say.add(fill(t, "value", r, "{gp}", gp(gp)));
@@ -555,10 +557,18 @@ class RuleEngine {
 		return floor(current / step) > floor((current - added) / step);
 	}
 
+	/** "PvP" = a player kill, "Bank" = the bank's worth (only ever when named), else a source name; none = any loot. */
 	static boolean valueSourceOk(List<String> sources, String source, String kind) {
-		if (empty(sources)) return true;
-		for (var s : sources) if (s != null && (s.equalsIgnoreCase("PvP") ? "pvp".equals(kind) : s.equalsIgnoreCase(source))) return true;
+		var bank = "bank".equals(kind);
+		if (empty(sources)) return !bank;
+		for (var s : sources) if (s != null && (s.equalsIgnoreCase("PvP") ? "pvp".equals(kind) : s.equalsIgnoreCase("Bank") ? bank : !bank && s.equalsIgnoreCase(source))) return true;
 		return false;
+	}
+
+	/** Some open value tile is judged on the bank's worth. */
+	synchronized boolean banks() {
+		var t = table;
+		return t != null && t.values.stream().anyMatch(r -> r.src != null && r.src.stream().anyMatch("Bank"::equalsIgnoreCase));
 	}
 
 	static JsonObject fact(String k) { return put(new JsonObject(), "k", k); }

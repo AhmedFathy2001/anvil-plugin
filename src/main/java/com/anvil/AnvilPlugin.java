@@ -3070,6 +3070,16 @@ public class AnvilPlugin extends Plugin {
 
 
 
+	/** Bank-worth tiles: bank, inventory and gear at GE prices, judged as the bank opens or changes. */
+	void bankWorth(ItemContainer bank) {
+		if (bank == null || trackingGate() != null) return;
+		long gp = 0;
+		for (var c : new ItemContainer[] {bank, client.getItemContainer(INV), client.getItemContainer(WORN)})
+			if (c != null) for (var it : c.getItems()) if (it.getId() > 0 && it.getQuantity() > 0) gp += (long) max(0, itemManager.getItemPrice(it.getId())) * it.getQuantity();
+		gp = min(gp, Integer.MAX_VALUE); // the site reads a value up to int max: a richer bank still meets any tile
+		if (gp > 0 && claim(lastSubmittedAt, "bank:" + gp, now(), DEDUP_WINDOW_MS)) emit(rules.value("Bank", "bank", gp));
+	}
+
 	/** GE value of a whole haul. Client thread only (itemManager.getItemPrice). */
 	long haulValue(Collection<ItemStack> items) {
 		long haulGp = 0;
@@ -4222,6 +4232,7 @@ public class AnvilPlugin extends Plugin {
 		// diffing here per-container would read the unequip's inventory bump as a phantom gain.
 		int id = e.getContainerId();
 		if (id == INV || id == WORN) heldItemsDirty = encDirty = true;
+		if (id == BANK && rules.banks()) bankWorth(e.getItemContainer());
 		if (id == LOOTING_BAG) {
 			var bag = e.getItemContainer();
 			var now = new HashMap<Integer, Integer>();

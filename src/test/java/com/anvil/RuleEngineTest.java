@@ -391,6 +391,36 @@ public class RuleEngineTest
 		assertTrue(RuleEngine.valueSourceOk(null, "Wilderness", "pvp"));
 	}
 
+	@Test
+	public void bankWorthOnlyMeetsTilesNamingBank()
+	{
+		RuleEngine.Table t = table();
+		RuleEngine.ValueRule any = value(32, 1_000_000, 0, 1_000_000, null);
+		RuleEngine.ValueRule sum = value(33, 0, 0, 5_000_000, Collections.singletonList("Bank"));
+		RuleEngine.ValueRule bank = value(34, 1_000_000_000L, 0, 1_000_000_000L, Collections.singletonList("Bank"));
+		t.values.add(any);
+		t.values.add(sum);
+		t.values.add(bank);
+		RuleEngine e = engine(t);
+		assertTrue(e.banks());
+		assertTrue(e.value("Bank", "bank", 900_000_000L).facts.isEmpty());
+		RuleEngine.Out out = e.value("Bank", "bank", 1_200_000_000L);
+		assertEquals(1, out.raised.size());
+		assertEquals(bank.of, bank.have);
+		assertEquals(0, any.have);
+		assertEquals(0, sum.have);
+		// Met: reopening the bank says nothing more.
+		assertTrue(e.value("Bank", "bank", 1_300_000_000L).facts.isEmpty());
+	}
+
+	@Test
+	public void lootNeverMeetsBankTile()
+	{
+		assertFalse(RuleEngine.valueSourceOk(Collections.singletonList("Bank"), "Bank", "npc"));
+		assertFalse(RuleEngine.valueSourceOk(null, "Bank", "bank"));
+		assertTrue(RuleEngine.valueSourceOk(Collections.singletonList("bank"), "Bank", "bank"));
+	}
+
 	// ---- xp() / kc() ------------------------------------------------------------------------
 
 	@Test
