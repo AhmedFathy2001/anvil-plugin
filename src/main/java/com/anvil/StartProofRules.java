@@ -107,7 +107,7 @@ class StartProofRules {
 	 * stamp). The window closing is not a failure state: the ask simply expires, so this reads as a
 	 * countdown rather than a threat.
 	 */
-	static String describeWindow(StartProof proof, long nowMs) {
+	static String windowText(StartProof proof, long nowMs) {
 		if (proof == null || empty(proof.windowEndsAt)) return null;
 		var minutes = (Ui.utcMillis(proof.windowEndsAt) - nowMs) / 60_000L; // unreadable: -1, so past
 		return minutes <= 0 ? null : minutesText(minutes);

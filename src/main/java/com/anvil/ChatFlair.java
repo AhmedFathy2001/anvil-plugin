@@ -244,7 +244,7 @@ class ChatFlair {
 	 */
 	String paintNameFor(String safeName, boolean opaque) {
 		var e = empty(safeName) ? null : entry(safeName);
-		return e == null ? null : paintName(safeName, readableCol(e, opaque), readableGrad(e, opaque), 0);
+		return e == null ? null : paintName(safeName, readCol(e, opaque), readGrad(e, opaque), 0);
 	}
 
 	/** A tenure style's chat icon tag for a surface, coloured at gradient place p (set by the plugin). */
@@ -268,8 +268,8 @@ class ChatFlair {
 		var name = m.group(2);
 		var e = entry(name);
 		if (e == null) return null;
-		var stops = opaque == null ? e.g : readableGrad(e, opaque);
-		var color = opaque == null ? nameCol(e.c) : readableCol(e, opaque);
+		var stops = opaque == null ? e.g : readGrad(e, opaque);
+		var color = opaque == null ? nameCol(e.c) : readCol(e, opaque);
 		var moved = e.patron() ? shift : 0;
 		var painted = paintName(name, color, stops, moved);
 		if (painted == null) return null;
@@ -278,7 +278,7 @@ class ChatFlair {
 		return m.group(1) + mark + painted;
 	}
 
-	static String readableCol(Entry e, boolean opaque) {
+	static String readCol(Entry e, boolean opaque) {
 		var cached = opaque ? e.liteC : e.darkC;
 		if (cached != null) return cached;
 		var own = opaque ? e.l : e.d;
@@ -290,7 +290,7 @@ class ChatFlair {
 		return derived;
 	}
 
-	static List<String> readableGrad(Entry e, boolean opaque) {
+	static List<String> readGrad(Entry e, boolean opaque) {
 		var cached = opaque ? e.liteG : e.darkG;
 		var own = opaque ? e.l : e.d;
 		var picked = own != null && nameCol(own.c) != null;
@@ -561,7 +561,7 @@ class ChatFlair {
 	 * was set for this same sender line. A matching value from a different sender is the game's plain
 	 * layout that happens to coincide, and still needs moving.
 	 */
-	static boolean alreadyRoomed(int value, int roomed, String plain, String roomedFor) { return value == roomed && plain != null && plain.equals(roomedFor); }
+	static boolean hasRoom(int value, int roomed, String plain, String roomedFor) { return value == roomed && plain != null && plain.equals(roomedFor); }
 
 	/**
 	 * Raw chat text's drawn width: the visible characters measured by the font ({@code textWidth}, given

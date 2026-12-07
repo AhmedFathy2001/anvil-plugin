@@ -164,7 +164,7 @@ class NotifyOutbox {
 			items.clear();
 			cancel();
 		}
-		all.forEach(this::deleteFiles);
+		all.forEach(this::delFiles);
 	}
 
 	/** Plugin stopping: cancel the timer; the files stay for next time. */
@@ -178,7 +178,7 @@ class NotifyOutbox {
 		if (evict.isEmpty()) return;
 		items.removeAll(evict);
 		log.info("Dropped {} stale notification(s)", evict.size());
-		onPool(() -> evict.forEach(this::deleteFiles));
+		onPool(() -> evict.forEach(this::delFiles));
 	}
 
 	/** Call with the monitor held. */
@@ -255,10 +255,10 @@ class NotifyOutbox {
 		synchronized (this) {
 			items.remove(it);
 		}
-		deleteFiles(it);
+		delFiles(it);
 	}
 
-	void deleteFiles(Item it) {
+	void delFiles(Item it) {
 		var d = dir;
 		if (d == null || it.id == null) return;
 		try {

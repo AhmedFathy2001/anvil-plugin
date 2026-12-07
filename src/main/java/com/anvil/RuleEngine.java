@@ -172,7 +172,7 @@ class RuleEngine {
 	}
 
 	/** Item ids some drop tile tracks (clog lines and inferred drops look items up by name). */
-	Set<Integer> dropItemIds() {
+	Set<Integer> dropIds() {
 		var t = table;
 		var ids = new HashSet<Integer>();
 		if (t != null) t.drops.keySet().forEach(k -> ids.add(Integer.valueOf(k)));

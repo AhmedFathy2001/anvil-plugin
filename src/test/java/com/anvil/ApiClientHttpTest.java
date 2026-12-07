@@ -164,7 +164,7 @@ public class ApiClientHttpTest
 		{
 			assertEquals("Config fetch failed: HTTP 404", e.getMessage());
 		}
-		assertTrue(c.noClanSignedIn());
+		assertTrue(c.clanlessIn());
 	}
 
 	@Test

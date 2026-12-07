@@ -185,12 +185,12 @@ class BannerSoundService {
 	 * {@link AnvilConfig#bannerSoundClip()}; an empty allowlist means "every clip plays".
 	 */
 	boolean isSelected(String name) {
-		var sel = parseSelected(config.bannerSoundClip());
+		var sel = parseSel(config.bannerSoundClip());
 		return sel.isEmpty() || sel.contains(name.toLowerCase());
 	}
 
 	/** Parse the comma-separated clip allowlist into lowercased ".wav" filenames. Empty = play all. */
-	static Set<String> parseSelected(String csv) {
+	static Set<String> parseSel(String csv) {
 		var out = new LinkedHashSet<String>();
 		if (csv == null) return out;
 		for (var part : csv.split(",")) {
@@ -232,7 +232,7 @@ class BannerSoundService {
 			// The cycle is the allowlist (comma-separated filenames); empty = every clip is eligible.
 			// Each banner plays one at random from the eligible set, so a multi-clip cycle varies.
 			// Mission clips have no allowlist: the folder is already the choice of what plays.
-			var selected = kind == Kind.BANNER ? parseSelected(config.bannerSoundClip()) : Set.<String>of();
+			var selected = kind == Kind.BANNER ? parseSel(config.bannerSoundClip()) : Set.<String>of();
 			files.removeIf(f -> !selected.isEmpty() && !selected.contains(f.getFileName().toLowerCase()));
 			if (files.isEmpty()) return;
 

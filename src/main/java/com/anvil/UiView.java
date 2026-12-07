@@ -340,7 +340,7 @@ class UiView extends JPanel {
 	static void replace(JPanel holder, Component c) {
 		holder.removeAll();
 		holder.add(c, CENTER);
-		growAncestors(c); // new content may be taller than a capped card around it was built for
+		growUp(c); // new content may be taller than a capped card around it was built for
 		redraw(holder);
 	}
 
@@ -684,7 +684,7 @@ class UiView extends JPanel {
 	/** A Supporter's name: up to four "#rrggbb" stops ({@code move}: sliding); else the plain colour. */
 	static JLabel gradient(JsonArray grad, Color fallback, boolean move) {
 		var stops = new ArrayList<Color>();
-		for (var e : grad) if (stops.size() < 4 && e.isJsonPrimitive()) stops.add(ChatPalette.readableCol(e.getAsString(), false, fallback));
+		for (var e : grad) if (stops.size() < 4 && e.isJsonPrimitive()) stops.add(ChatPalette.readCol(e.getAsString(), false, fallback));
 		return stops.size() < 2 ? new ClipLabel() : new GradientLabel(stops.toArray(new Color[0]), move);
 	}
 
@@ -787,7 +787,7 @@ class UiView extends JPanel {
 			if (got) l.setIcon(bool(n, "round") || num(n, "rad", 0) > 0 ? roundIcon(image, w, h, num(n, "rad", 0)) : image);
 			sizeTo(l, got ? new Dimension(w, h) : empty);
 			l.setVisible(got);
-			if (got) growAncestors(l);
+			if (got) growUp(l);
 			l.revalidate();
 		});
 		return l;
@@ -798,7 +798,7 @@ class UiView extends JPanel {
 	 * the picture decodes, lift each capped ancestor to its new preferred height or the icon is cropped
 	 * into a squashed sliver.
 	 */
-	static void growAncestors(Component c) {
+	static void growUp(Component c) {
 		for (Container p = c.getParent(); p instanceof JComponent && !(p instanceof JViewport); p = p.getParent()) {
 			// Only what capH capped: pinning a plain column to today's height cut off whatever it grew by later
 			// (a proofs card lost its last rows and "Show more" once the remaining thumbnails arrived).

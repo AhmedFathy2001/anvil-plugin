@@ -37,8 +37,8 @@ public class SidebarActionsTest
 	{
 		AnvilSidebarDataSource ds = source();
 		ds.toggleSound("nope.wav");
-		ds.copySoundsPath();
+		ds.soundsPath();
 		ds.addSounds(BannerSoundService.Kind.BANNER);
-		assertFalse(ds.bannerSoundOn("nope.wav"));
+		assertFalse(ds.soundIsOn("nope.wav"));
 	}
 }

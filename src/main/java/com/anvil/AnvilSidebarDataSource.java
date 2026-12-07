@@ -41,7 +41,7 @@ public class AnvilSidebarDataSource {
 	PanelActions actionsFor() {
 		var p = plugin;
 		if (p == null) return PanelActions.NONE;
-		var profile = p.clogOpen && p.profileSyncOk();
+		var profile = p.clogOpen && p.syncOk();
 		if (!p.isAdmin()) return new PanelActions(false, profile, null);
 		// Admin — but the roster comes from the clan channel, so it has to be readable. The CACHED
 		// answer: this runs while the panel paints, on the EDT, where asking the client directly is a
@@ -55,13 +55,13 @@ public class AnvilSidebarDataSource {
 	ChatFlair.Entry flairOf(String rsn) { return fromPlugin(p -> p.flairOf(rsn), null); }
 
 	/** Is this clip in the play cycle? */
-	boolean bannerSoundOn(String clip) { return fromPlugin(p -> p.bannerSound.isSelected(clip), false); }
+	boolean soundIsOn(String clip) { return fromPlugin(p -> p.bannerSound.isSelected(clip), false); }
 
 	/** Flip one clip in or out of the cycle. */
 	void toggleSound(String clip) { withPlugin(p -> p.toggleSound(clip)); }
 
 	/** Copy the sounds folder's path — hub releases may not open a file manager (see Clipboards). */
-	void copySoundsPath() { withPlugin(AnvilPlugin::copySoundsPath); }
+	void soundsPath() { withPlugin(AnvilPlugin::soundsPath); }
 
 	/** Import a .wav into {@code kind}'s clips folder. */
 	void addSounds(BannerSoundService.Kind kind) { withPlugin(p -> p.addSounds(kind)); }
@@ -100,7 +100,7 @@ public class AnvilSidebarDataSource {
 	 * clan (a 404 config) — the You and Lookup tabs are exactly what someone without a clan should
 	 * still get. False ⇒ no tabs, and a lookup opens the browser.
 	 */
-	boolean uiReady() { return config.get() != null || apiClient.noClanSignedIn(); }
+	boolean uiReady() { return config.get() != null || apiClient.clanlessIn(); }
 
 	/** The game's name lists for Lookup's suggestions; {@code then} runs on the client thread. */
 	void lookupNames(Consumer<LookupSuggestions.Names> then) {

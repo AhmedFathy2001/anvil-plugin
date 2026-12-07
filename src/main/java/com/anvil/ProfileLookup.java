@@ -98,7 +98,7 @@ class ProfileLookup {
 
 	void startUp() {
 		eventBus.register(this);
-		syncPlayerItem();
+		syncItem();
 	}
 
 	void shutDown() {
@@ -117,7 +117,7 @@ class ProfileLookup {
 	}
 
 	/** Add or remove the in-world player item to match the settings. Called on start and config change. */
-	void syncPlayerItem() {
+	void syncItem() {
 		var want = config.profileLookupMenu() && config.lookupPlayers();
 		if (want == playerItemShown) return;
 		if (want) menuManager.addPlayerMenuItem(OPTION);

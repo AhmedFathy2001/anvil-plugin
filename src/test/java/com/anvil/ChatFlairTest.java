@@ -745,12 +745,12 @@ public class ChatFlairTest
 	public void roomIsOnlyAlreadyMadeForTheSameSender()
 	{
 		// Moving repaint of the same starred line: never moved twice.
-		assertTrue(ChatFlair.alreadyRoomed(53, 53, "MaxAcc:", "MaxAcc:"));
+		assertTrue(ChatFlair.hasRoom(53, 53, "MaxAcc:", "MaxAcc:"));
 		// A longer name whose plain layout lands exactly where a shorter starred name was moved to.
-		assertFalse(ChatFlair.alreadyRoomed(53, 53, "Sam Says:", "MaxAcc:"));
+		assertFalse(ChatFlair.hasRoom(53, 53, "Sam Says:", "MaxAcc:"));
 		// The game laid the line out again: plain position, move it.
-		assertFalse(ChatFlair.alreadyRoomed(40, 53, "MaxAcc:", "MaxAcc:"));
-		assertFalse(ChatFlair.alreadyRoomed(53, 53, "MaxAcc:", null));
+		assertFalse(ChatFlair.hasRoom(40, 53, "MaxAcc:", "MaxAcc:"));
+		assertFalse(ChatFlair.hasRoom(53, 53, "MaxAcc:", null));
 	}
 
 	@Test

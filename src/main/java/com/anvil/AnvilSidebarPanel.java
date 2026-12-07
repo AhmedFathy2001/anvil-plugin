@@ -674,14 +674,14 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 		if (clips.isEmpty()) clipCard.add(note(msg("noBannerClips"), 165));
 		else {
-			for (var clip : clips.subList(0, Math.min(clips.size(), CLIPS_SHOWN))) addAll(clipCard, clipRow(clip, data.bannerSoundOn(clip)), gap(2));
+			for (var clip : clips.subList(0, Math.min(clips.size(), CLIPS_SHOWN))) addAll(clipCard, clipRow(clip, data.soundIsOn(clip)), gap(2));
 			if (clips.size() > CLIPS_SHOWN) clipCard.add(pad(small(msg("moreClips", clips.size() - CLIPS_SHOWN), MUTED), 2, CLIP_INSET, 0, 0));
 		}
 		clipCard.add(gap(4));
 
 		// Two buttons on one line, equal halves.
 		clipCard.add(buttons(new GridLayout(1, 2, 4, 0), flatBtn("Add clip", msg("addClipTip"), WHITE, () -> data.addSounds(BANNER)),
-			flatBtn("Copy folder", msg("copyFolderTip"), WHITE, data::copySoundsPath)));
+			flatBtn("Copy folder", msg("copyFolderTip"), WHITE, data::soundsPath)));
 
 		// MISSIONS, stated rather than configured. A mission dropping should not sound like a tile
 		// being finished, and what it sounds like is decided by whether this folder has anything in
@@ -731,7 +731,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	String settingsKey(PanelActions actions) {
 		var k = new StringBuilder(actions.canSyncProfile + "|" + actions.canSyncRoster + "|" + actions.rosterNote + "|" + isSupporter());
-		for (var clip : data.sounds(BANNER)) k.append('|').append(clip).append(data.bannerSoundOn(clip) ? '+' : '-');
+		for (var clip : data.sounds(BANNER)) k.append('|').append(clip).append(data.soundIsOn(clip) ? '+' : '-');
 		return k.append("|m").append(data.sounds(MISSION).size()).toString();
 	}
 
@@ -900,11 +900,11 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		if (row == null) {
 			acctText("Signed in", msg("signedInTip"), false);
 			acctLink.setVisible(false);
-			accountSay("");
+			acctSay("");
 			acctRow.repaint();
 			return;
 		}
-		if (changed && !acctBusy) accountSay("");
+		if (changed && !acctBusy) acctSay("");
 		var name = esc(row.rsn);
 		// Everyday state (TRACKING): nothing to decide, so the action lives in the Account menu.
 		var paused = row.state == AccountRow.State.PAUSED;
@@ -931,11 +931,11 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		if (!paused && !ask(msg(other ? "disputeAsk" : "notMineAsk", row.rsn), QUESTION_MESSAGE)) return;
 		acctBusy = true;
 		acctLink.setEnabled(false);
-		accountSay("Working…");
+		acctSay("Working…");
 		plug(p -> p.accountAction(action, outcome -> invokeLater(() -> {
 			acctBusy = false;
 			syncAccount();
-			accountSay(outcome);
+			acctSay(outcome);
 			refresh();
 		})));
 	}
@@ -976,7 +976,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	}
 
 	/** A flair colour on the panel's dark surface: the owner's own dark look as-is, else the adapted main one. */
-	Color nameCol(boolean own, String c) { return own ? teamColor("#" + ChatPalette.nameCol(c), WHITE) : ChatPalette.readableCol(c, false, WHITE); }
+	Color nameCol(boolean own, String c) { return own ? teamColor("#" + ChatPalette.nameCol(c), WHITE) : ChatPalette.readCol(c, false, WHITE); }
 
 
 	/**
@@ -994,7 +994,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		acctLabel.setToolTipText(tooltip);
 	}
 
-	void accountSay(String text) { setStatus(acctStatus, text, acctRow); }
+	void acctSay(String text) { setStatus(acctStatus, text, acctRow); }
 
 	/**
 	 * A status line under a control, wrapped as HTML so a long line breaks instead of being clipped at
@@ -1443,7 +1443,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// carries on has no way to know their drops are landing in a review queue meanwhile.
 		addAll(card, gap(4), small(msg("startShotHeld"), ERR));
 
-		var left = StartProofRules.describeWindow(proof, now());
+		var left = StartProofRules.windowText(proof, now());
 		if (left != null) {
 			var expires = small(msg("lapsesIn", left), WHITE)
 ;

@@ -73,7 +73,7 @@ class ChatPalette {
 	 * handles static versus gradient markup and animation sampling.
 	 */
 	static String paintName(String safeName, String color, List<String> stops, double shift) {
-		var gradient = stops != null && stops.size() >= 2 ? gradientName(safeName, stops, shift) : null;
+		var gradient = stops != null && stops.size() >= 2 ? gradName(safeName, stops, shift) : null;
 		var solid = nameCol(color);
 		return gradient != null ? gradient
 			: solid != null && safeName != null && !safeName.isEmpty() ? "<col=" + solid + ">" + safeName + "</col>" : null;
@@ -109,7 +109,7 @@ class ChatPalette {
 		return out;
 	}
 
-	static String gradientName(String safeName, List<String> stops, double shift) {
+	static String gradName(String safeName, List<String> stops, double shift) {
 		var rgb = rgbOf(stops);
 		if (rgb.size() < 2 || safeName == null || safeName.isEmpty()) return null;
 		int n = safeName.codePointCount(0, safeName.length());
@@ -157,7 +157,7 @@ class ChatPalette {
 	 * when it isn't a colour. readableHex answers bare "rrggbb", which Ui.teamColor refuses, so every
 	 * panel stop used to silently become its fallback (a white Tracking name, a one-colour Lookup name).
 	 */
-	static Color readableCol(String hex, boolean opaque, Color fallback) {
+	static Color readCol(String hex, boolean opaque, Color fallback) {
 		var v = nameCol(hex);
 		return v == null ? fallback : new Color(Integer.parseInt(readableHex(v, opaque), 16));
 	}

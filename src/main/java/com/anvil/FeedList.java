@@ -245,13 +245,13 @@ class FeedList extends JPanel {
 	}
 
 	void reactInList(String rowId, JsonObject update) {
-		for (var row : pending) if (rowId.equals(str(row, "id"))) applyReaction(row, update);
+		for (var row : pending) if (rowId.equals(str(row, "id"))) reactTo(row, update);
 		int i = model.indexOf(rowId);
-		if (i >= 0 && applyReaction(model.getElementAt(i), update)) model.changed(i);
+		if (i >= 0 && reactTo(model.getElementAt(i), update)) model.changed(i);
 	}
 
 	/** Lays one push over a row's chips; true when any chip changed. Kinds the row has no chip for are ignored. */
-	static boolean applyReaction(JsonObject row, JsonObject update) {
+	static boolean reactTo(JsonObject row, JsonObject update) {
 		// The plain GZ chip carries no kind of its own.
 		if (arr(row, "reacts") == null) return obj(row, "gz") != null && applyChip(obj(row, "gz"), "gz", update);
 		var changed = false;

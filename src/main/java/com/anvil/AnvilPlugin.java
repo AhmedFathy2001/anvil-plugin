@@ -1856,7 +1856,7 @@ public class AnvilPlugin extends Plugin {
 		}
 		if (isInternalStateKey(key)) return;
 		configureApiClient();
-		if ("profileLookupMenu".equals(key) || "lookupPlayers".equals(key)) profileLookup.syncPlayerItem();
+		if ("profileLookupMenu".equals(key) || "lookupPlayers".equals(key)) profileLookup.syncItem();
 		if ("chatFeed".equals(key) || "anvilChat".equals(key)) {
 			syncPush();
 			submit(() -> safely("pushGuestChannel", this::pushGuestChannel));
@@ -2031,7 +2031,7 @@ public class AnvilPlugin extends Plugin {
 			headerDue = true;
 			// The collection-log page the game just drew: a widget read and a hash compare on the client
 			// thread; the push happens on the executor. A whole-page clog tile is proved off it too.
-			var sync = profileSyncOk();
+			var sync = syncOk();
 			var page = id == COLLECTION_DRAW_LIST && (sync || rules.has("page")) ? ClogPageReader.read(client) : null;
 			if (page != null) {
 				if (sync) clogSync.offer(page, now());
@@ -2078,7 +2078,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	TransmitResult askClogSend() {
 		// The POH varbit: someone else's log, via a POH adventure log.
-		if (!profileSyncOk() || varbit(COLLECTION_POH_HOST_BOOK_OPEN) == 1) return UNAVAILABLE;
+		if (!syncOk() || varbit(COLLECTION_POH_HOST_BOOK_OPEN) == 1) return UNAVAILABLE;
 		// THE GUARD THAT MATTERS. The init script below re-fires the setup script that got us here,
 		// and it does so on a LATER tick — so a flag cleared at the end of this method is already
 		// false when the re-fire lands, and we ask again, and again: toggle search, re-init, setup,
@@ -3196,7 +3196,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void toggleSound(String name) {
 		var all = bannerSound.listClips(BANNER);
-		var sel = BannerSoundService.parseSelected(config.bannerSoundClip());
+		var sel = BannerSoundService.parseSel(config.bannerSoundClip());
 		if (sel.isEmpty()) sel.addAll(all); // blank = everything on; materialise so we can switch one off
 		sel.remove("-.wav"); // "none ticked", below
 
@@ -3206,7 +3206,7 @@ public class AnvilPlugin extends Plugin {
 		// If every clip ends up selected, store blank ("all") to keep the value tidy and future-proof
 		// against newly-added files (which should default to on). None ticked can't be blank too (it
 		// read back as "all", so muting the last clip unmuted every one): it is stored as "-", which
-		// parseSelected reads as a name no clip has.
+		// parseSel reads as a name no clip has.
 		cfgSet("bannerSoundClip", sel.size() == all.size() && all.size() > 0 ? "" : sel.isEmpty() ? "-" : String.join(", ", sel));
 	}
 
@@ -3217,7 +3217,7 @@ public class AnvilPlugin extends Plugin {
 	 * player pastes the path instead — and is told that's what happened, because a button that
 	 * silently does something other than what it says is worse than one that does less.
 	 */
-	void copySoundsPath() {
+	void soundsPath() {
 		bannerSound.copyFolderPath();
 		tell(msg("soundsPathCopied"));
 	}
@@ -3670,7 +3670,7 @@ public class AnvilPlugin extends Plugin {
 		if (notableId != null) rareNote(itemName, singletonList(new ItemStack(notableId, 1)), "clog");
 		var fakeLoot = new ArrayList<ItemStack>(1);
 		var now = now();
-		for (var id : idsNamed(rules.dropItemIds(), itemName)) {
+		for (var id : idsNamed(rules.dropIds(), itemName)) {
 			// Skip an item a real loot event just credited — the clog-unlock line is the same
 			// acquisition (raid chest, NPC drop) firing later on pickup, so crediting here would
 			// double-count it (e.g. a CoX Twisted buckler counting twice: once at the chest, once
@@ -3705,7 +3705,7 @@ public class AnvilPlugin extends Plugin {
 	/** A stack of {@code qty} for every tracked drop-tile item called {@code name} — names are unique per family, ids aren't. */
 	List<ItemStack> trackedOf(String name, int qty) {
 		var out = new ArrayList<ItemStack>(1);
-		for (var id : idsNamed(rules.dropItemIds(), name)) out.add(new ItemStack(id, qty));
+		for (var id : idsNamed(rules.dropIds(), name)) out.add(new ItemStack(id, qty));
 		return out;
 	}
 
@@ -3813,7 +3813,7 @@ public class AnvilPlugin extends Plugin {
 		dupTick = -1;
 		if (!hasEvent()) return;
 		if (scroll == null) askManual("Duplicate Champion's scroll");
-		else if (gateWhy() == null && rules.dropItemIds().contains(scroll)) creditGuess(singletonList(new ItemStack(scroll, 1)), source, "inferred_duplicate_scroll");
+		else if (gateWhy() == null && rules.dropIds().contains(scroll)) creditGuess(singletonList(new ItemStack(scroll, 1)), source, "inferred_duplicate_scroll");
 	}
 
 	/** The site's config names an event. */
@@ -4092,7 +4092,7 @@ public class AnvilPlugin extends Plugin {
 			var c = el.getAsJsonObject();
 			if (c.has("completed") && c.get("completed").getAsBoolean() && announceDone(c.get("t").getAsInt(), c.get("label").getAsString())) done.add("Tile complete: " + c.get("label").getAsString());
 			// The site turned it down (its reason in "error"): say so, and drop the count this client guessed.
-			var err = jsonString(c, "error");
+			var err = jstr(c, "error");
 			if (c.has("ok") && !c.get("ok").getAsBoolean() && err != null && !"Will retry".equals(err)) {
 				optimistic.clear(c.get("t").getAsInt());
 				no.add("Not counted: " + c.get("label").getAsString() + " — " + err);
@@ -5532,7 +5532,7 @@ public class AnvilPlugin extends Plugin {
 		if (!anyFailed) proofWait.onSuccess();
 		else {
 			proofWait.onFailure(now());
-			log.info("Proof retry failed; next in {}s", proofWait.secsUntilReady(now()));
+			log.info("Proof retry failed; next in {}s", proofWait.secsLeft(now()));
 		}
 		// Refresh config to get updated counts from server
 		refreshConfig();
@@ -5777,7 +5777,7 @@ public class AnvilPlugin extends Plugin {
 		safely("flushClogSync", () -> {
 			// Send any collection-log pages that have changed. Runs on the shared executor's 30s tick --
 			// no thread of our own, and nothing on the client thread.
-			if (syncRsn == null || !profileSyncOk()) return;
+			if (syncRsn == null || !syncOk()) return;
 			var now = now();
 			if (!clogSync.isDue(now) || !clogBackoff.ready(now)) return;
 			var batch = clogSync.nextBatch();
@@ -5880,7 +5880,7 @@ public class AnvilPlugin extends Plugin {
 	 * site (off the client thread), authenticated with the player's account
 	 * token.
 	 */
-	void syncClanRoster(AdminActionCallback cb) {
+	void syncRoster(AdminActionCallback cb) {
 		// Every way out of here says why when somebody pressed the button: after "Syncing the clan
 		// roster..." a silent return reads as a sync that never finished.
 		var automatic = rosterSay;
@@ -5898,7 +5898,7 @@ public class AnvilPlugin extends Plugin {
 		// after one that didn't, so a site that's down isn't asked again every time someone clicks.
 		var gate = now();
 		var backedOff = !rosterBo.ready(gate);
-		var waitMs = backedOff ? rosterBo.secsUntilReady(gate) * 1000L : rosterPushAt - gate;
+		var waitMs = backedOff ? rosterBo.secsLeft(gate) * 1000L : rosterPushAt - gate;
 		if (waitMs > 0) {
 			// This attempt isn't happening, so it doesn't get to speak for the login either.
 			rosterSay = false;
@@ -6582,7 +6582,7 @@ public class AnvilPlugin extends Plugin {
 		// A position alone can't say "already moved": a longer name's plain layout can land exactly on the
 		// spot an earlier, shorter starred name in this slot was moved to, leaving its message overlapping.
 		var c = slots[at];
-		if (!alreadyRoomed(s.getOriginalWidth(), c.room, plain, c.roomFor)) {
+		if (!hasRoom(s.getOriginalWidth(), c.room, plain, c.roomFor)) {
 			s.setOriginalWidth(s.getOriginalWidth() + d).revalidate();
 			c.room = s.getOriginalWidth();
 			c.roomFor = plain;
@@ -6590,7 +6590,7 @@ public class AnvilPlugin extends Plugin {
 		for (int j = 0; j < lines.length; j++) {
 			var o = lines[j];
 			if (j == at || o == null || o.isHidden() || o.getOriginalY() != s.getOriginalY()
-					|| o.getOriginalX() <= s.getOriginalX() || alreadyRoomed(o.getOriginalX(), slots[j].room, plain, slots[j].roomFor)) continue;
+					|| o.getOriginalX() <= s.getOriginalX() || hasRoom(o.getOriginalX(), slots[j].room, plain, slots[j].roomFor)) continue;
 			int by = shift(d, need, o.getOriginalX() - s.getOriginalX());
 			o.setOriginalX(o.getOriginalX() + by);
 			int w = max(1, o.getOriginalWidth() - by);
@@ -7336,7 +7336,7 @@ public class AnvilPlugin extends Plugin {
 		// The chat relay (either half on) listens too, on the world it is on: a hop or another character
 		// re-tickets, since the ticket names both (docs/PLUGIN_WIRE.md chat-relay).
 		int world = relayOn() && loggedIn()
-				&& (cfg != null ? cfg.siteHasFeat("chat-relay") : api.siteAdvertises("chat-relay")) ? client.getWorld() : 0;
+				&& (cfg != null ? cfg.siteHasFeat("chat-relay") : api.advertises("chat-relay")) ? client.getWorld() : 0;
 		api.pushHost = cfg != null && cfg.server != null ? cfg.server.push : null;
 		if (p != null) p.scope(siteOn()
 				? eventId + ":" + (cfg != null && cfg.team != null ? cfg.team.id : 0) + (feed ? ":f" : "") + ":r"
@@ -7705,7 +7705,7 @@ public class AnvilPlugin extends Plugin {
 		if (proofNudged || !proofDue()) return;
 		var sp = site.startProof;
 		proofNudged = true;
-		var left = describeWindow(sp, now());
+		var left = windowText(sp, now());
 		// The last sentence is the consequence, which the nudge never spelled out: a player told only
 		// that something is "needed" has no reason to do it before their next drop.
 		warn(msg("startShotNeeded", !empty(sp.location) ? " — go to " + sp.location : "", msg(sp.spot != null && sp.auto() ? "startShotAutoHow" : "startShotHow"),
@@ -7865,9 +7865,9 @@ public class AnvilPlugin extends Plugin {
 	 * without one (the stats route's account-only path), and it alone decides whether the character
 	 * is theirs — an unclaimed or someone else's character is simply not stored.
 	 */
-	static boolean statOk(PluginConfigResponse cfg, boolean noClanSignedIn) { return cfg != null || noClanSignedIn; }
+	static boolean statOk(PluginConfigResponse cfg, boolean clanlessIn) { return cfg != null || clanlessIn; }
 
-	boolean statOk() { return statOk(site, api != null && api.noClanSignedIn()); }
+	boolean statOk() { return statOk(site, api != null && api.clanlessIn()); }
 
 	void queueStat(CoalescedPush push, String key, int value, boolean now) {
 		if (!statOk()) return;
@@ -8089,7 +8089,7 @@ public class AnvilPlugin extends Plugin {
 	 */
 	void lootMoments(String source, String kind, Collection<ItemStack> items) {
 		if (empty(items) || !momentsOk()) return;
-		var boardItems = rules.dropItemIds();
+		var boardItems = rules.dropIds();
 		var cfg = site;
 		Set<Integer> luckItems = cfg != null && cfg.luckItemIds != null ? new HashSet<>(cfg.luckItemIds) : emptySet();
 		// Merge stacks first — a kill that drops coins twice is one line, not two.
@@ -9839,9 +9839,9 @@ public class AnvilPlugin extends Plugin {
 	 * star moves in step with the name. Cached by colour (rounded a little), shared by every name.
 	 */
 	String tenureIcon(ChatFlair.Entry e, boolean opaque, int glint, double p) {
-		var c = nameCol(readableCol(e, opaque));
+		var c = nameCol(readCol(e, opaque));
 		if (c == null || e.t < 1 || e.t > TENURE_STEPS) return "";
-		var rgb = rgbOf(readableGrad(e, opaque));
+		var rgb = rgbOf(readGrad(e, opaque));
 		int ink = rgb.size() < 2 ? parseInt(c, 16) : sample(rgb, p) & 0xf8f8f8;
 		var key = e.t + ":" + ink + ":" + glint;
 		var shape = e.t + ":" + glint + ":" + opaque;
@@ -10488,7 +10488,7 @@ public class AnvilPlugin extends Plugin {
 		if (!who.isEmpty() && m.has("whoGrad") && m.get("whoGrad").isJsonArray()) {
 			List<String> stops = new ArrayList<>();
 			for (var e : m.getAsJsonArray("whoGrad")) if (e.isJsonPrimitive()) stops.add(e.getAsString());
-			grad = gradientName(w, stops, 0);
+			grad = gradName(w, stops, 0);
 		}
 		// The dataset's look for this surface (own dark/light look, else adapted) wins over the push's
 		// raw colours, so a feed line's name matches the same name in chat.
@@ -10557,7 +10557,7 @@ public class AnvilPlugin extends Plugin {
 		tell(no != null ? no : "Syncing the clan roster...");
 		if (no != null) return;
 		panelRoster = true;
-		syncClanRoster((ok, msg) -> {
+		syncRoster((ok, msg) -> {
 			panelRoster = false;
 			repaint(); // the callback lands on the executor or client thread, never the EDT
 		});
@@ -10566,7 +10566,7 @@ public class AnvilPlugin extends Plugin {
 	/**
 	 * Whether profile data can be synced now — drives the in-tab "Sync profile" row.
 	 */
-	boolean profileSyncOk() { return config.syncClog() && siteOn() && siteKnown(); }
+	boolean syncOk() { return config.syncClog() && siteOn() && siteKnown(); }
 
 	// Whether the collection log is on screen, as last seen on a tick. The panel's "Sync profile" can
 	// only work then (askClogSend reads the log's own widgets); offered anywhere else it
@@ -10601,7 +10601,7 @@ public class AnvilPlugin extends Plugin {
 	 * the item's page. One request per unlock, which is once per slot per account, ever.
 	 */
 	void sendClogUnlock(String item) {
-		if (!profileSyncOk()) return;
+		if (!syncOk()) return;
 		// Read on the client thread, where the kill line was recorded.
 		var recentKill = kcFresh();
 		var kcName = recentKill ? kcLast : null;
@@ -10619,12 +10619,12 @@ public class AnvilPlugin extends Plugin {
 	 * A config answered, or the site said this person is in no clan — the log and bests are the
 	 * person's, so a solo player syncs them like anyone else.
 	 */
-	boolean siteKnown() { return site != null || api.noClanSignedIn(); }
+	boolean siteKnown() { return site != null || api.clanlessIn(); }
 
 
 	boolean siteHas(String capability) {
 		var cfg = site;
-		return cfg != null ? cfg.siteHasFeat(capability) : api != null && api.noClanSignedIn() && api.siteAdvertises(capability);
+		return cfg != null ? cfg.siteHasFeat(capability) : api != null && api.clanlessIn() && api.advertises(capability);
 	}
 
 
@@ -10741,7 +10741,7 @@ public class AnvilPlugin extends Plugin {
 	 * the kill-count lines that only appear on a drawn page.
 	 */
 	void flushFullClogSync() {
-		if (syncRsn == null || !profileSyncOk()) return;
+		if (syncRsn == null || !syncOk()) return;
 		var now = now();
 		// The site's own rate limit, respected before the request rather than discovered by it.
 		if (!fullSync.isDue(now) || !fullBackoff.ready(now) || now < clogAt) return;
@@ -10859,7 +10859,7 @@ public class AnvilPlugin extends Plugin {
 		autoRoster = true;
 		rosterAt = now;
 		rosterSay = true;
-		syncClanRoster((ok, msg) -> {
+		syncRoster((ok, msg) -> {
 			autoRoster = false;
 			if (!ok) rosterAt = 0; // most likely "roster not loaded yet": the next channel change tries again
 		});
