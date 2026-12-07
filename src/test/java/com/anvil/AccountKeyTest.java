@@ -11,8 +11,8 @@ public class AccountKeyTest
 	@Test
 	public void perAccountKeysNeverContainAColon()
 	{
-		assertEquals("pbImported_drenvox", AnvilPlugin.accountKey("pbImported", "drenvox"));
-		assertFalse(AnvilPlugin.accountKey("clogState", "odd:name").contains(":"));
-		assertFalse(AnvilPlugin.accountKey("clogState", null).contains(":"));
+		assertEquals("pbImported_drenvox", AnvilPlugin.acctKey("pbImported", "drenvox"));
+		assertFalse(AnvilPlugin.acctKey("clogState", "odd:name").contains(":"));
+		assertFalse(AnvilPlugin.acctKey("clogState", null).contains(":"));
 	}
 }

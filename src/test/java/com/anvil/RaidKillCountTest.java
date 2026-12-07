@@ -67,7 +67,7 @@ public class RaidKillCountTest
 		p.lastKcValue = kc;
 		p.lastKcAtMs = AnvilPlugin.now() - agoMs;
 		p.raidLineOpen = AnvilPlugin.isRaidLine(name);
-		p.killCounts.put("tombs of amascut", 144);
+		p.kcs.put("tombs of amascut", 144);
 		return p;
 	}
 
@@ -86,7 +86,7 @@ public class RaidKillCountTest
 	public void aRaidCountNeverLeaksOntoAnotherSource()
 	{
 		AnvilPlugin p = sawLine("Tombs of Amascut: Expert Mode", 144, 5 * 60_000L);
-		p.killCounts.put("zulrah", 50);
+		p.kcs.put("zulrah", 50);
 		// Another boss's drop answers with its own count, never the raid's.
 		assertEquals(Integer.valueOf(50), p.kcFor("Zulrah"));
 		assertEquals(null, p.kcFor("Vorkath"));
