@@ -4,6 +4,7 @@ import static javax.swing.BorderFactory.*;
 import static net.runelite.client.ui.ColorScheme.*;
 import java.awt.*;
 import java.awt.event.*;
+import java.awt.image.*;
 import java.time.*;
 import java.time.format.*;
 import java.util.*;
@@ -19,7 +20,10 @@ import javax.swing.text.*;
  */
 class Ui {
 	/** A copy of {@code g} that draws antialiased; the caller disposes it. */
+	static BufferedImage argb(int w, int h) { return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); }
+
 	static Graphics2D smooth(Graphics g) {
+
 		var g2 = (Graphics2D) g.create();
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		return g2;
@@ -188,6 +192,17 @@ class Ui {
 	}
 
 	static Component gap(int h) { return Box.createVerticalStrut(h); }
+	// A vertical-only scroll pane with the slim bar, w x h preferred and capped at h tall.
+	static JScrollPane scroller(Component view, int w, int h) {
+		var sp = new JScrollPane(view, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+		sp.setBorder(createEmptyBorder());
+		sp.getVerticalScrollBar().setUnitIncrement(16);
+		SlimScrollBarUI.applyTo(sp);
+		sp.setPreferredSize(new Dimension(w, h));
+		sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+		return sp;
+	}
+
 
 	/** The search fields' look: white text and caret on the darker surface, an orange selection. */
 	static void styleSearch(JTextField f) {

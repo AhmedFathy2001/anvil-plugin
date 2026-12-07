@@ -3,6 +3,8 @@ package com.anvil;
 import static javax.swing.BorderFactory.*;
 import static java.awt.BorderLayout.*;
 import static java.lang.Math.*;
+import static java.awt.RenderingHints.*;
+
 import static net.runelite.client.ui.ColorScheme.*;
 import lombok.*;
 import com.google.gson.*;
@@ -732,7 +734,7 @@ class UiView extends JPanel {
 					// Cover: scale to fill the strip at its real size, crop the overflow (a GIF scales as it plays).
 					int iw = max(1, pic[0].getIconWidth()), ih = max(1, pic[0].getIconHeight());
 					var k = max((double) getWidth() / iw, (double) getHeight() / ih);
-					g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+					g2.setRenderingHint(KEY_INTERPOLATION, VALUE_INTERPOLATION_BILINEAR);
 					g2.translate((getWidth() - iw * k) / 2, (getHeight() - ih * k) / 2);
 					g2.scale(k, k);
 					pic[0].paintIcon(this, g2, 0, 0);
@@ -826,12 +828,12 @@ class UiView extends JPanel {
 			public void paintIcon(Component c, Graphics g, int x, int y) {
 				int frame = image instanceof GifIcon ? ((GifIcon) image).shown : 0;
 				if (masked == null || frame != maskedFrame || c != maskedFor) {
-					if (masked == null) masked = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+					if (masked == null) masked = argb(w, h);
 					// Clipping a GIF directly leaves a visibly jagged Swing edge. Paint the current frame into
 					// a tiny ARGB buffer, then apply an antialiased alpha mask; ImageIcon still advances normally.
 					// A DstIn fill only touches pixels inside the shape, so it can't cut the corners away: the
 					// frame goes into a buffer and is painted through the shape instead.
-					var raw = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+					var raw = argb(w, h);
 					var rg = raw.createGraphics();
 					image.paintIcon(c, rg, 0, 0); // a GifIcon registers c and repaints it per frame itself
 					rg.dispose();
@@ -839,7 +841,7 @@ class UiView extends JPanel {
 					copy.setComposite(AlphaComposite.Clear);
 					copy.fillRect(0, 0, w, h);
 					copy.setComposite(AlphaComposite.SrcOver);
-					copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+					copy.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_ON);
 					copy.setPaint(new TexturePaint(raw, new Rectangle(0, 0, w, h)));
 					copy.fill(rad > 0 ? new RoundRectangle2D.Float(0, 0, w, h, rad * 2f, rad * 2f) : new Ellipse2D.Float(0, 0, w, h));
 					copy.dispose();
@@ -854,22 +856,17 @@ class UiView extends JPanel {
 	/** Puts {@code spec}'s picture on {@code l}; false when there is none to draw. */
 	boolean draw(JLabel l, JsonObject spec) {
 		int size = num(spec, "w", 12);
-		if ("swatch".equals(str(spec, "glyph"))) {
-			l.setIcon(swatch(color(str(spec, "color"), MUTED), size));
-			return true;
-		}
-		var tenure = tenureStep(str(spec, "glyph"));
-		if (tenure > 0) {
+		var g = str(spec, "glyph");
+		var ink = str(spec, "color");
+		if ("swatch".equals(g)) return set(l, swatch(color(ink, MUTED), size));
+		var tenure = tenureStep(g);
+		if (tenure > 0)
 			// The Supporter tenure badge: the chat's pixel sprite, shaded in the name's colour.
 			// The site picks the size: a whole multiple of the 11px art keeps it crisp.
-			l.setIcon(new ImageIcon(AnvilPlugin.tenureSprite(tenure, color(str(spec, "color"), Color.WHITE).getRGB() & 0xffffff, -1, max(AnvilPlugin.TENURE_PX, min(39, size)))));
-			return true;
-		}
+			return set(l, new ImageIcon(AnvilPlugin.tenureSprite(tenure, color(ink, Color.WHITE).getRGB() & 0xffffff, -1, max(AnvilPlugin.TENURE_PX, min(39, size)))));
 		if (spec.has("glyph")) {
-			var shape = glyph(str(spec, "glyph"));
-			if (shape == null) return false;
-			l.setIcon(new GlyphIcon(shape, size, color(str(spec, "color"), QUILLS.getOrDefault(str(spec, "glyph"), MUTED))));
-			return true;
+			var shape = glyph(g);
+			return shape != null && set(l, new GlyphIcon(shape, size, color(ink, QUILLS.getOrDefault(g, MUTED))));
 		}
 		if (spec.has("item") && items != null) {
 			int qty = num(spec, "qty", 0);
@@ -890,16 +887,19 @@ class UiView extends JPanel {
 			return true;
 		}
 		var skill = spec.has("skill") ? skill(str(spec, "skill")) : null;
-		if (skill != null && skills != null) {
-			l.setIcon(new ImageIcon(skills.getSkillImage(skill, true)));
-			return true;
-		}
+		if (skill != null && skills != null) return set(l, new ImageIcon(skills.getSkillImage(skill, true)));
 		// A boss with no size given sits in a line of text, so the text's height caps it.
 		if (spec.has("boss")) return bossIcon(l, str(spec, "boss"), spec.has("w") ? min(size, num(spec, "h", size)) : min(size, l.getFontMetrics(l.getFont()).getHeight()));
 		return false;
 	}
 
-	/** Shrunk to fit w×h, keeping its shape; a picture already inside is left as it is. */
+	static boolean set(JLabel l, Icon i) {
+		l.setIcon(i);
+		return true;
+	}
+
+	/** Shrunk to fit
+ w×h, keeping its shape; a picture already inside is left as it is. */
 	static BufferedImage fit(BufferedImage img, int w, int h) {
 		if (img.getWidth() <= w && img.getHeight() <= h) return img;
 		var k = min((double) w / img.getWidth(), (double) h / img.getHeight());
@@ -1184,16 +1184,10 @@ class UiView extends JPanel {
 
 	/** {@code view} in a box {@code h} px tall that scrolls inside, with the feed's slim bar. */
 	static JScrollPane scrollBox(JComponent view, int h) {
-		var sp = new JScrollPane(view, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-		sp.setBorder(createEmptyBorder());
-		bare(sp);
+		var sp = bare(left(scroller(view, 0, h)));
 		sp.getViewport().setOpaque(false);
-		sp.getVerticalScrollBar().setUnitIncrement(16);
-		SlimScrollBarUI.applyTo(sp);
-		sp.setPreferredSize(new Dimension(0, h));
-		sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
-		sp.setAlignmentX(0f);
 		return sp;
+
 	}
 
 	/** A row found only by a later "|" part of its key: template "at" filled with that part and the row's "av", else the row. */
@@ -1601,13 +1595,9 @@ class UiView extends JPanel {
 			}));
 			return true;
 		}
-		if (skills != null) {
-			var lower = name.toLowerCase(Locale.ROOT);
-			for (var s : Skill.values()) if (lower.contains(s.getName().toLowerCase(Locale.ROOT))) {
-				l.setIcon(new ImageIcon(skills.getSkillImage(s, true)));
-				return true;
-			}
-		}
+		var lower = name.toLowerCase(Locale.ROOT);
+		if (skills != null) for (var s : Skill.values()) if (lower.contains(s.getName().toLowerCase(Locale.ROOT))) return set(l, new ImageIcon(skills.getSkillImage(s, true)));
 		return false;
+
 	}
 }

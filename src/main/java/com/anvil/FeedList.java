@@ -168,9 +168,7 @@ class FeedList extends JPanel {
 			}
 		});
 
-		scroll = new JScrollPane(list, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-		scroll.setBorder(createEmptyBorder());
-		scroll.getVerticalScrollBar().setUnitIncrement(16);
+		scroll = scroller(list, 100, h);
 		scroll.getViewport().addChangeListener(e -> {
 			var atLatest = atLatest();
 			if (chat) following = atLatest;
@@ -179,9 +177,7 @@ class FeedList extends JPanel {
 				newPill.setVisible(false);
 			}
 		});
-		SlimScrollBarUI.applyTo(scroll);
-		scroll.setPreferredSize(new Dimension(100, h));
-		scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+
 
 		newPill.setFont(SMALL);
 		newPill.setOpaque(true);
@@ -750,7 +746,7 @@ class FeedList extends JPanel {
 	}
 
 	/** A blank icon the size of a row's picture. */
-	static final Icon BLANK = new ImageIcon(new BufferedImage(ICON_W, ICON_H, BufferedImage.TYPE_INT_ARGB));
+	static final Icon BLANK = new ImageIcon(argb(ICON_W, ICON_H));
 
 	ChatCell chatCell = new ChatCell();
 

@@ -153,8 +153,8 @@ class GradientLabel extends JLabel {
 
 	void drawBase(Graphics2D g, int w, int h, int iw, int ih, double sx, double sy) {
 		if (base == null || base.getWidth() != iw || base.getHeight() != ih) {
-			base = new BufferedImage(iw, ih, BufferedImage.TYPE_INT_ARGB);
-			frame = new BufferedImage(iw, ih, BufferedImage.TYPE_INT_ARGB);
+			base = Ui.argb(iw, ih);
+			frame = Ui.argb(iw, ih);
 		}
 		var ig = base.createGraphics();
 		ig.setComposite(AlphaComposite.Clear);

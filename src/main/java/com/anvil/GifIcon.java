@@ -129,7 +129,7 @@ class GifIcon implements Icon {
 				if (n <= 0 || n > 300 /* MAX_FRAMES */ || (long) lw * lh * n > 6_000_000L /* MAX_PIXELS */) return null;
 				var frames = new BufferedImage[n];
 				var ends = new int[n];
-				var canvas = new BufferedImage(lw, lh, BufferedImage.TYPE_INT_ARGB);
+				var canvas = Ui.argb(lw, lh);
 				int at = 0;
 				for (int i = 0; i < n; i++) {
 					int fw = reader.getWidth(i), fh = reader.getHeight(i);
@@ -187,7 +187,7 @@ class GifIcon implements Icon {
 	static String attr(NamedNodeMap a, String k) { return a.getNamedItem(k).getNodeValue(); }
 
 	static BufferedImage copyOf(BufferedImage src) {
-		var out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
+		var out = Ui.argb(src.getWidth(), src.getHeight());
 		var g = out.createGraphics();
 		g.setComposite(AlphaComposite.Src);
 		g.drawImage(src, 0, 0, null);
