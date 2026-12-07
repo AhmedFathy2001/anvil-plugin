@@ -917,8 +917,7 @@ class UiView extends JPanel {
 			bar.setForeground(fg);
 			bg(bar, bg);
 			bar.setPreferredSize(new Dimension(0, h));
-			bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
-			return bar;
+			return capH(bar);
 		}
 		int[] fill = {pct};
 		var bar = new JPanel() {
@@ -954,8 +953,7 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		bare(bar);
-		bar.setPreferredSize(new Dimension(0, h));
+		bare(bar).setPreferredSize(new Dimension(0, h));
 		return capH(bar);
 	}
 
@@ -1003,10 +1001,8 @@ class UiView extends JPanel {
 				g2.dispose();
 			}
 		};
-		bare(gutter);
-		gutter.setPreferredSize(new Dimension(18, 18));
-		var body = Ui.row(0);
-		pad(body, 0, 0, line != null ? 8 : 0, 0);
+		bare(gutter).setPreferredSize(new Dimension(18, 18));
+		var body = pad(Ui.row(0), 0, 0, line != null ? 8 : 0, 0);
 		var c = obj(n, "c");
 		if (c != null) body.add(node(c), CENTER);
 		return capH(put(new Round(new BorderLayout(6, 0), 4, null, null, null), gutter, WEST, body, CENTER));
@@ -1054,8 +1050,7 @@ class UiView extends JPanel {
 
 	/** A segmented switch: a dark rounded track, the picked segment filled orange with dark bold text. */
 	static JComponent segments(List<String> labels, String first, Consumer<String> picked) {
-		var strip = new Round(new GridLayout(1, labels.size(), 2, 0), 4, DARKER_GRAY_COLOR, null, null);
-		pad(strip, 2, 2, 2, 2);
+		var strip = pad(new Round(new GridLayout(1, labels.size(), 2, 0), 4, DARKER_GRAY_COLOR, null, null), 2, 2, 2, 2);
 		var segs = new LinkedHashMap<String, Round>();
 		Consumer<String> paint = name -> segs.forEach((k, seg) -> {
 			var on = k.equals(name);
@@ -1067,9 +1062,7 @@ class UiView extends JPanel {
 		});
 		for (var name : labels) {
 			var seg = new Round(new BorderLayout(), 3, BRAND_ORANGE, null, null);
-			var l = new ClipLabel(plainText(name), JLabel.CENTER);
-			pad(l, 3, 2, 4, 2);
-			seg.add(l, CENTER);
+			seg.add(pad(new ClipLabel(plainText(name), JLabel.CENTER), 3, 2, 4, 2), CENTER);
 			onClick(seg, () -> {
 				paint.accept(name);
 				picked.accept(name);
@@ -1309,15 +1302,17 @@ class UiView extends JPanel {
 		var value = str(n, "value");
 		switch (str(n, "kind")) {
 			case "select":
-				var options = new ArrayList<String[]>();
+				var vs = new ArrayList<String>();
+				var combo = new JComboBox<String>();
 				for (var e : all(n, "options")) {
 					var o = e.getAsJsonObject();
-					options.add(new String[]{str(o, "v"), plainText(str(o, "label"))});
+					vs.add(str(o, "v"));
+					combo.addItem(plainText(str(o, "label")));
 				}
-				var combo = new JComboBox<>(options.stream().map(o -> o[1]).toArray(String[]::new));
 				AnvilSidebarPanel.styleCombo(combo);
-				for (int i = 0; i < options.size(); i++) if (options.get(i)[0].equals(value)) combo.setSelectedIndex(i);
-				inputs.put(name, () -> combo.getSelectedIndex() < 0 ? "" : options.get(combo.getSelectedIndex())[0]);
+				if (vs.contains(value)) combo.setSelectedIndex(vs.lastIndexOf(value));
+				inputs.put(name, () -> combo.getSelectedIndex() < 0 ? "" : vs.get(combo.getSelectedIndex()));
+
 				var on = obj(n, "on");
 				if (on != null) combo.addActionListener(e -> fire(on));
 				// The widest option must not set the panel's width: the combo takes the row it's given.
@@ -1343,9 +1338,8 @@ class UiView extends JPanel {
 				inputs.put(name, box::getText);
 				return capH(box);
 			case "check":
-				var check = new JCheckBox(plainText(str(n, "label")), "1".equals(value));
+				var check = bare(new JCheckBox(plainText(str(n, "label")), "1".equals(value)));
 				check.setFont(SMALL);
-				bare(check);
 				inputs.put(name, () -> check.isSelected() ? "1" : "");
 				return check;
 			default:

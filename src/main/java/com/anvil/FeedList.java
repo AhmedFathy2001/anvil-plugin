@@ -788,10 +788,9 @@ class FeedList extends JPanel {
 			g.setColor(mine ? MINE_BG : DARKER_GRAY_COLOR);
 			g.fillRect(0, 0, getWidth(), getHeight());
 			var fm = g.getFontMetrics(REGULAR);
-			int y = 0;
+			int y = grouped ? 0 : 6 + fm.getHeight();
 			if (!grouped) {
-				y = 6;
-				int x = PAD_X, base = y + fm.getAscent();
+				int x = PAD_X, base = 6 + fm.getAscent();
 				// A name in its team's colour; a Supporter keeps their own colour or gradient (their perk) with
 				// a dot of their team's colour in front. Only a role (HOST / MOD / TEAM-only) is spelled out.
 				var tag = fontSafe(str(r, "tag"));
@@ -800,8 +799,9 @@ class FeedList extends JPanel {
 				var grad = stops(r);
 				var whoColor = str(r, "whoColor");
 				var supporter = grad != null || !whoColor.isEmpty() && !"white".equals(whoColor);
+				var tagInk = color(str(r, "tagColor"), MUTED);
 				if (supporter && team) {
-					g.setColor(color(str(r, "tagColor"), MUTED));
+					g.setColor(tagInk);
 					g.fillOval(x, base - 7, 6, 6);
 					x += 10;
 				}
@@ -827,14 +827,14 @@ class FeedList extends JPanel {
 				x += nameW + 6;
 				g.setFont(SMALL);
 				if (role) {
-					g.setColor(color(str(r, "tagColor"), MUTED));
+					g.setColor(tagInk);
 					g.drawString(tag, x, base);
 				}
 				var when = when(r);
 				g.setColor(MUTED);
 				g.drawString(when, getWidth() - PAD_X - g.getFontMetrics().stringWidth(when), base);
-				y += fm.getHeight();
 			}
+
 			g.setFont(REGULAR);
 			g.setColor(color(str(r, "textColor"), TEXT_COLOR));
 			for (var line : lines) {
