@@ -69,6 +69,7 @@
   ["trackingTip", "Tracking {} for your Anvil account."],
   ["notHere", "Not tracking <b>{}</b> on this computer"],
   ["otherAcct", "<b>{}</b> is linked to another Anvil account"],
+  ["seasonOn", "Sharing season progress"],
   ["seasonOff", "Season progress not shared"],
   ["openSite", "Open Anvil in your browser"],
   ["noClanHere", "Can't show your clan here"],

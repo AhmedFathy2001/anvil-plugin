@@ -116,7 +116,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	// tracking line for that character for good.
 	JLabel clearBtn = new JLabel(new GlyphIcon(CLOSE, 10, MUTED)), signInNote = small("", MUTED), pasteTokenLink = new ClipLabel("Paste a token instead"),
 		menuLink = new JLabel(new GlyphIcon(ELLIPSIS, 14)), acctLabel = small("", MUTED), acctName, acctLink = small("", GOLD),
-		acctStatus = small("", MUTED), seasonLabel = small("Sharing season progress", MUTED), seasonLink = new JLabel("Turn off");
+		acctStatus = small("", MUTED), seasonLabel = small(msg("seasonOn"), MUTED), seasonLink = new JLabel("Turn off");
 	/** Newest first, at most five, this session only. */
 	LinkedList<String> recents = new LinkedList<>();
 
@@ -699,7 +699,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			var sub = msg("siteSub" + path);
 			addAll(settingsBox, linkRow(UiView.RAISED, small(msg("site" + path), WHITE), note(sub, 160), sub, () -> site(path)), gap(4));
 		}
-		addAll(settingsBox, gap(6), linkRow(DARKER, small(isSupporter() ? "★ Your Supporter perks" : "★ Become a Supporter", new Color(0xFF_D3_5C)), null,
+		addAll(settingsBox, gap(6), linkRow(DARKER, small("★ " + perks(), new Color(0xFF_D3_5C)), null,
 			PERKS_TIP, this::openSupporter));
 		redraw(settingsBox);
 	}
@@ -842,6 +842,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		return e != null && e.patron();
 	}
 
+	String perks() { return isSupporter() ? "Your Supporter perks" : "Become a Supporter"; }
+
 	void openSupporter() { site(isSupporter() ? "/settings/supporter" : "/supporter"); }
 
 	void accountMenu(Component anchor) {
@@ -853,7 +855,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			if (tabsOn) invokeLater(() -> selectTab(YOU));
 			else ProfileLookup.open(row.rsn);
 		});
-		item(menu, isSupporter() ? "Your Supporter perks" : "Become a Supporter", PERKS_TIP, this::openSupporter);
+		item(menu, perks(), PERKS_TIP, this::openSupporter);
 		if (tracking && !acctBusy) {
 			item(menu, "Not my account…", msg("notMineTip", row.rsn), this::acctButton);
 			menu.addSeparator();
@@ -1045,7 +1047,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var show = from(AnvilPlugin::seasonalSharingOffered, false);
 		if (show) {
 			var on = from(AnvilPlugin::shareSeasonal, false);
-			seasonLabel.setText(on ? "Sharing season progress" : msg("seasonOff"));
+			seasonLabel.setText(msg(on ? "seasonOn" : "seasonOff"));
 			seasonLink.setText(on ? "Turn off" : "Turn on");
 		}
 		seasonRow.setVisible(show);
@@ -1333,12 +1335,14 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	JPanel buildPanelActions(PanelActions actions) {
 		var panel = column();
 		// Nothing this account can do here: no empty card either.
-		if (!actions.canSyncRoster && !actions.canSyncProfile && actions.rosterNote == null) return panel;
+		boolean roster = actions.canSyncRoster, profile = actions.canSyncProfile;
+		var why = actions.rosterNote;
+		if (!roster && !profile && why == null) return panel;
 		panel.add(cardTitle("Syncing"));
-		if (actions.canSyncProfile) addAll(panel, fullWidthButton("Sync profile", msg("syncProfileTip"), () -> plug(AnvilPlugin::syncProfileNow)), gap(4), note(msg("syncProfileTip"), 165));
-		if (actions.canSyncProfile && (actions.canSyncRoster || actions.rosterNote != null)) panel.add(gap(8));
-		if (actions.canSyncRoster) addAll(panel, fullWidthButton("Sync clan roster", msg("syncRosterTip"), () -> plug(AnvilPlugin::syncClanRosterFromPanel)), gap(4), note(msg("syncRosterNote"), 165));
-		else if (actions.rosterNote != null) panel.add(note(actions.rosterNote, 165));
+		if (profile) addAll(panel, fullWidthButton("Sync profile", msg("syncProfileTip"), () -> plug(AnvilPlugin::syncProfileNow)), gap(4), note(msg("syncProfileTip"), 165));
+		if (profile && (roster || why != null)) panel.add(gap(8));
+		if (roster) addAll(panel, fullWidthButton("Sync clan roster", msg("syncRosterTip"), () -> plug(AnvilPlugin::syncClanRosterFromPanel)), gap(4), note(msg("syncRosterNote"), 165));
+		else if (why != null) panel.add(note(why, 165));
 		return panel;
 	}
 
