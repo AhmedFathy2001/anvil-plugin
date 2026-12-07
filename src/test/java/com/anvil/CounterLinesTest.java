@@ -17,7 +17,7 @@ public class CounterLinesTest
 		Pattern p = TestPatterns.get("counter.gotr_energy");
 		// As shown in game (numbers coloured), stripped the way the plugin strips.
 		String raw = "Elemental energy attuned: <col=ff0000>1</col>. Catalytic energy attuned: <col=ff0000>2</col>.";
-		Matcher m = p.matcher(AnvilPlugin.stripChatTags(raw));
+		Matcher m = p.matcher(AnvilPlugin.untag(raw));
 		assertTrue(m.find());
 		assertEquals("1", m.group("elemental"));
 		assertEquals("2", m.group("catalytic"));

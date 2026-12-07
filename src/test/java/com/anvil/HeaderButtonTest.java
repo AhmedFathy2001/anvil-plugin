@@ -154,7 +154,7 @@ public class HeaderButtonTest {
 		assertFalse("an empty list has nothing to paint", p.nameListsRebuilt());
 		list.w.createChild(-1, WidgetType.TEXT);
 		assertTrue(p.nameListsRebuilt());
-		for (int i = 0; i < AnvilPlugin.FLAIR_LISTS.length; i++) p.listSeen[i] = p.firstRow(i); // as flairNameLists does
+		for (int i = 0; i < AnvilPlugin.FLAIR_LISTS.length; i++) p.listSeen[i] = p.firstRow(i); // as flairLists does
 		assertFalse("painted: nothing to do until the game makes new rows", p.nameListsRebuilt());
 		list.kids.clear();
 		list.w.createChild(-1, WidgetType.TEXT);

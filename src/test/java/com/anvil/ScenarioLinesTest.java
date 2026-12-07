@@ -47,9 +47,9 @@ public class ScenarioLinesTest
 				String line = step.getAsJsonObject("chat").get("message").getAsString();
 				boolean read = catalogReads(line)
 					// The clan's pet broadcast is read by a pattern in AnvilPlugin, not the catalog.
-					|| AnvilPlugin.PET_BROADCAST.matcher(AnvilPlugin.stripChatTags(line)).matches()
-					|| TimedClearParser.parseDurationSeconds(AnvilPlugin.stripChatTags(line).toLowerCase()) != null
-					|| siteWatchReads(AnvilPlugin.stripChatTags(line));
+					|| AnvilPlugin.PET_BROADCAST.matcher(AnvilPlugin.untag(line)).matches()
+					|| TimedClearParser.parseDurationSeconds(AnvilPlugin.untag(line).toLowerCase()) != null
+					|| siteWatchReads(AnvilPlugin.untag(line));
 				assertTrue(s.name + ": no plugin parser reads \"" + line + "\"", read);
 			}
 		}
@@ -79,7 +79,7 @@ public class ScenarioLinesTest
 	/** Whether any catalog key matches this line, prepared the way that key's parser prepares it. */
 	private static boolean catalogReads(String line)
 	{
-		String plain = AnvilPlugin.stripChatTags(line);
+		String plain = AnvilPlugin.untag(line);
 		for (ChatPatterns.Entry e : ChatPatterns.entries.values())
 		{
 			String text = "raw".equals(e.input) ? line : "lowercase".equals(e.input) ? plain.toLowerCase() : plain;
@@ -104,7 +104,7 @@ public class ScenarioLinesTest
 	@Test
 	public void spillDropNamesTheLocalPlayer() throws Exception
 	{
-		Matcher m = ChatPatterns.full("drop.personal", AnvilPlugin.stripChatTags(firstChat("spill-drop", Map.of())));
+		Matcher m = ChatPatterns.full("drop.personal", AnvilPlugin.untag(firstChat("spill-drop", Map.of())));
 		assertNotNull(m);
 		assertEquals("Tester", m.group("rsn"));
 		assertEquals("Elder venator fang", m.group("item"));

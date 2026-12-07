@@ -357,7 +357,7 @@ public class DiskFilesTest
 			assertTrue(!id.equals(idOf(p.factQueue.get(1))));
 
 			// The site is down: the send fails and the facts come back to the queue as they were.
-			p.flushFactQueue();
+			p.flushFacts();
 			p.executor.submit(() -> { }).get();
 			assertEquals(1, bodies.size());
 			assertTrue(bodies.get(0), bodies.get(0).contains("\"id\":\"" + id + "\""));
@@ -388,7 +388,7 @@ public class DiskFilesTest
 		sending.addProperty("id", "wire-fact-0001");
 		p.factQueue.add(sending);
 		// Handed to a send that never answers: there is no executor, as after the plugin stopped.
-		p.flushFactQueue();
+		p.flushFacts();
 		assertEquals(0, p.factQueue.size());
 		assertEquals(1, p.factsSending.size());
 
@@ -403,7 +403,7 @@ public class DiskFilesTest
 		{
 			p.restorePushes("Zezima", null);
 			assertEquals(1, p.factQueue.size());
-			p.flushFactQueue();
+			p.flushFacts();
 			p.executor.submit(() -> { }).get();
 			assertEquals(1, bodies.size());
 			assertTrue(bodies.get(0), bodies.get(0).contains("\"id\":\"wire-fact-0001\""));
