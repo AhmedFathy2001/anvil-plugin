@@ -194,7 +194,7 @@ class ChatFlair {
 
 	// Compiled once: normalize runs for every chat sender and every friends / channel list row.
 	static final Pattern SPACES = Pattern.compile("[\\s_]+"), TAGS = Pattern.compile("<[^>]*>");
-	static final int MAX_NAME_LENGTH = 24;
+	static final int MAX_NAME = 24;
 
 	/** A sender column's text ("[02:25] <img=1>Name:" with any colouring): the name inside, or null. */
 	static final Pattern SENDER_COLUMN = Pattern.compile("^(?:\\[[^\\]]*\\]\\s*)*(?:(?:From|To)\\s+)?(.+?):$");
@@ -234,7 +234,7 @@ class ChatFlair {
 			if (from > 0 && isLetterOrDigit(text.charAt(from - 1)) || !isLetterOrDigit(text.charAt(from))) continue;
 			var before = raw.substring(0, at[from]);
 			if (!paintedJustBefore(before)) continue;
-			for (int to = min(text.length(), from + MAX_NAME_LENGTH); to > from; to--) {
+			for (int to = min(text.length(), from + MAX_NAME); to > from; to--) {
 				if (to < text.length() && isLetterOrDigit(text.charAt(to))) continue;
 				var e = entry(text.substring(from, to));
 				if (e == null) continue;
@@ -414,7 +414,7 @@ class ChatFlair {
 		int from = m.start(3), to = m.end(3);
 		while (from < to && s.text.charAt(from) == ' ') from++;
 		while (to > from && s.text.charAt(to - 1) == ' ') to--;
-		return from < to && to - from <= MAX_NAME_LENGTH ? paintAt(raw, s, from, to, star, opaque, shift) : null;
+		return from < to && to - from <= MAX_NAME ? paintAt(raw, s, from, to, star, opaque, shift) : null;
 	}
 
 	/** Whether a validated sender column belongs to a Patron with a movable gradient. */
@@ -423,7 +423,7 @@ class ChatFlair {
 		var m = SENDER_SHOWN.matcher(shown(raw).text);
 		if (!m.matches()) return false;
 		var name = m.group(3).trim();
-		return name.length() <= MAX_NAME_LENGTH && movingName(name);
+		return name.length() <= MAX_NAME && movingName(name);
 	}
 
 	/** Whether this name belongs to a Patron with a movable gradient. */
@@ -650,7 +650,7 @@ class ChatFlair {
 		var changed = false;
 		for (int from = t.length() - 1; from >= 0; from--) {
 			if (from > 0 && nameChar(t.charAt(from - 1))) continue;
-			for (int to = min(t.length(), from + MAX_NAME_LENGTH); to > from; to--) {
+			for (int to = min(t.length(), from + MAX_NAME); to > from; to--) {
 				if (to < t.length() && nameChar(t.charAt(to)) || entry(t.substring(from, to)) == null) continue;
 				var painted = paintAt(out, shown, from, to, null, opaque, shift);
 				if (painted != null) {
@@ -669,21 +669,21 @@ class ChatFlair {
 		var text = shown(raw).text;
 		for (int from = 0; from < text.length(); from++) {
 			if (from > 0 && nameChar(text.charAt(from - 1))) continue;
-			for (int to = min(text.length(), from + MAX_NAME_LENGTH); to > from; to--) if ((to == text.length() || !nameChar(text.charAt(to))) && movingName(text.substring(from, to))) return true;
+			for (int to = min(text.length(), from + MAX_NAME); to > from; to--) if ((to == text.length() || !nameChar(text.charAt(to))) && movingName(text.substring(from, to))) return true;
 		}
 		return false;
 	}
 
 	/**
 	 * Where the Supporter's name the text starts with ends (exclusive), or -1: the longest prefix of at
-	 * most {@link #MAX_NAME_LENGTH} characters that ends on a word ("Bob" is not the start of "Bobby has…")
+	 * most {@link #MAX_NAME} characters that ends on a word ("Bob" is not the start of "Bobby has…")
 	 * and is on the list.
 	 */
 	int leadName(Shown s) {
 		var t = s.text;
 		int from = leadEnd(t);
 		for (int to
- = min(t.length(), from + MAX_NAME_LENGTH); to > from; to--) {
+ = min(t.length(), from + MAX_NAME); to > from; to--) {
 			if (!isLetterOrDigit(t.charAt(to - 1)) || to < t.length() && nameChar(t.charAt(to))) continue;
 			if (entry(t.substring(from, to)) != null) return to;
 		}
