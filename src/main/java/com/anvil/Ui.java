@@ -251,6 +251,7 @@ class Ui {
 	/** "1 player", "1,204 players". */
 	static String plural(long n, String one) { return plural(n, one, one + "s"); }
 
+
 	static String plural(long n, String one, String many) { return String.format(Locale.ROOT, "%,d %s", n, n == 1 ? one : many); }
 
 	/** A team's colour; the server stores "#rrggbb", and anything else reads as {@code fallback}. */
@@ -265,14 +266,9 @@ class Ui {
 		if (at == null || at.isEmpty()) return "";
 		try {
 			var minutes = Math.max(0, Duration.between(instant(at), now).toMinutes());
-			if (minutes < 60) return minutes <= 1 ? "just now" : minutes + "m ago";
-			var hours = minutes / 60;
-			if (hours < 24) return hours + "h ago";
-			var days = hours / 24;
-			if (days < 14) return days + "d ago";
-			if (days < 60) return days / 7 + "w ago";
-			if (days < 730) return days / 30 + "mo ago";
-			return days / 365 + "y ago";
+			var days = minutes / 1440;
+			return minutes <= 1 ? "just now" : minutes < 60 ? minutes + "m ago" : days < 1 ? minutes / 60 + "h ago" : days < 14 ? days + "d ago"
+				: days < 60 ? days / 7 + "w ago" : days < 730 ? days / 30 + "mo ago" : days / 365 + "y ago";
 		} catch (DateTimeParseException e) {
 			return "";
 		}

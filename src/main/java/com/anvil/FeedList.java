@@ -132,13 +132,12 @@ class FeedList extends JPanel {
 		// Over a pill you can press: a hand cursor and the pill lights, so reactions read as buttons.
 		var hover = new MouseAdapter() {
 			public void mouseMoved(MouseEvent e) {
-				int i = rowAt(e), chip = -1;
-				if (i >= 0) {
-					var c = chipsOf(model.getElementAt(i));
-					int at = c == null ? -1 : reactAt(c, list.getFontMetrics(SMALL), fromRight(i, e));
-					if (at >= 0 && c.get(at).getAsJsonObject().has("on")) chip = at;
-				}
+				int i = rowAt(e);
+				var c = i < 0 ? null : chipsOf(model.getElementAt(i));
+				int at = c == null ? -1 : reactAt(c, list.getFontMetrics(SMALL), fromRight(i, e)), chip = at >= 0 && c.get(at).getAsJsonObject().has("on") ? at : -1;
+
 				setHover(chip >= 0 ? i : -1, chip);
+
 			}
 
 			public void mouseExited(MouseEvent e) { setHover(-1, -1); }
@@ -171,9 +170,8 @@ class FeedList extends JPanel {
 
 
 		newPill.setFont(SMALL);
-		newPill.setOpaque(true);
 		newPill.setForeground(Color.BLACK);
-		pad(bg(newPill, BRAND_ORANGE), 2, 6, 2, 6);
+		pad(bg(newPill, BRAND_ORANGE), 2, 6, 2, 6).setOpaque(true);
 		newPill.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		newPill.setVisible(false);
 		newPill.addMouseListener(new MouseAdapter() {
@@ -181,9 +179,7 @@ class FeedList extends JPanel {
 		});
 
 		// Wrapped, not cut: the empty line is the only thing in the list.
-		empty = new ClipLabel(wrapHtml(esc(fontSafe(str(n, "empty"))), 170));
-		empty.setFont(SMALL);
-		empty.setForeground(MUTED);
+		(empty = small("", MUTED)).setText(wrapHtml(esc(fontSafe(str(n, "empty"))), 170));
 
 		var top = clear(4);
 		if (!chat) top.add(newPill, NORTH);
@@ -1000,7 +996,7 @@ class FeedList extends JPanel {
 	}
 
 	class RowRenderer extends JPanel implements ListCellRenderer<JsonObject> {
-		JLabel icon = new ClipLabel(), line1 = new ClipLabel(), value = new ClipLabel(), gz = new ClipLabel();
+		JLabel icon = new ClipLabel(), line1 = new ClipLabel(), value = small("", MUTED), gz = small("", MUTED);
 		WhoLine line2 = new WhoLine();
 		Chips chips = new Chips();
 
@@ -1010,10 +1006,7 @@ class FeedList extends JPanel {
 			icon.setVerticalAlignment(JLabel.TOP);
 			icon.setPreferredSize(new Dimension(ICON_W, ICON_H));
 			line1.setFont(REGULAR);
-			value.setFont(SMALL);
 			value.setHorizontalAlignment(JLabel.RIGHT);
-			gz.setFont(SMALL);
-			gz.setForeground(MUTED);
 			gz.setHorizontalAlignment(JLabel.RIGHT);
 			var middle = put(row(0), line1, NORTH, line2, SOUTH);
 			// The second line: reaction pills when the row has them, else the plain gz/time text.
@@ -1038,20 +1031,15 @@ class FeedList extends JPanel {
 
 			var when = when(r);
 			var title = str(r, "title");
-			if (!title.isEmpty()) {
-				// A moment: the item on top, who got it (and their team) under it.
-				line1.setText(plainText(title));
-				line1.setForeground(color(str(r, "textColor"), Color.WHITE));
-				// Who got it, in the colours the site picked (a Supporter's own, else their team's), then
-				// "· Team" in the team's colour on a board.
-				line2.r = r;
-				line2.setVisible(true);
-			} else {
-				// A roll-up line ("+214 smaller drops…"): one plain line.
-				line1.setText(plainText(str(r, "text")));
-				line1.setForeground(color(str(r, "textColor"), MUTED));
-				line2.setVisible(false);
-			}
+			var moment = !title.isEmpty();
+			// A moment: the item on top, who got it (and their team) under it.
+			// A roll-up line ("+214 smaller drops…"): one plain line.
+			line1.setText(plainText(moment ? title : str(r, "text")));
+			line1.setForeground(color(str(r, "textColor"), moment ? Color.WHITE : MUTED));
+			// Who got it, in the colours the site picked (a Supporter's own, else their team's), then
+			// "· Team" in the team's colour on a board.
+			if (moment) line2.r = r;
+			line2.setVisible(moment);
 			var has = r.has("value");
 			value.setText(plainText(has ? str(r, "value") : when));
 			value.setForeground(has ? GOLD : MUTED);

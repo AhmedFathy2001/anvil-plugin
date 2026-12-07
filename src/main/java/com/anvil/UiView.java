@@ -209,14 +209,10 @@ class UiView extends JPanel {
 	/** Draw a view already in hand. */
 	void render(JsonObject view) {
 		feeds.forEach(FeedList::stop);
-		feeds.clear();
-		slots.clear();
-		toggles.clear();
-		inputs.clear();
-		tickers.clear();
 		stopShots();
-		lives.clear();
-		autoLoads.clear();
+		for (var c : List.of(feeds, tickers, lives, autoLoads)) c.clear();
+		for (var m : List.of(slots, toggles, inputs)) m.clear();
+
 		// The slots are gone, so whatever they were waiting for is too.
 		for (var m : List.of(drawn, seq, lastLoads)) m.keySet().removeIf(k -> !"null".equals(k));
 		var ui = obj(view, "ui");
