@@ -37,10 +37,7 @@ class GradientLabel extends JLabel {
 	static final WindowAdapter FRONT = new WindowAdapter() {
 		public void windowActivated(WindowEvent e) { active = true; }
 
-		public void windowDeactivated(WindowEvent e) {
-
-			active = false;
-		}
+		public void windowDeactivated(WindowEvent e) { active = false; }
 	};
 
 	/** Watch this window (the client's); null stops watching. On the EDT. */
@@ -126,7 +123,27 @@ class GradientLabel extends JLabel {
 		var key = w + "x" + h + "@" + sx + "," + sy + "|" + getText() + "|" + getFont() + "|" + getForeground()
 			+ "|" + System.identityHashCode(getIcon()) + "|" + getInsets();
 		if (base == null || !key.equals(baseKey)) {
-			drawBase(g2d, w, h, iw, ih, sx, sy);
+			if (base == null || base.getWidth() != iw || base.getHeight() != ih) {
+				base = Ui.argb(iw, ih);
+				frame = Ui.argb(iw, ih);
+			}
+			var ig = base.createGraphics();
+			ig.setComposite(AlphaComposite.Clear);
+			ig.fillRect(0, 0, iw, ih);
+			ig.setComposite(AlphaComposite.SrcOver);
+			// Swing hands paintComponent a graphics already set to the label's font, colour and hints.
+			ig.setRenderingHints(g2d.getRenderingHints());
+			ig.scale(sx, sy);
+			ig.setFont(getFont());
+			ig.setColor(getForeground());
+			super.paintComponent(ig);
+			ig.dispose();
+			var in = getInsets();
+			var view = new Rectangle(in.left, in.top, w - in.left - in.right, h - in.top - in.bottom);
+			Rectangle textR = new Rectangle(), iconR = new Rectangle();
+			SwingUtilities.layoutCompoundLabel(this, getFontMetrics(getFont()), getText(), getIcon(),
+				getVerticalAlignment(), getHorizontalAlignment(), getVerticalTextPosition(), getHorizontalTextPosition(), view, iconR, textR, getIconTextGap());
+			fillR.setBounds(tintIcon && getIcon() != null && !iconR.isEmpty() ? textR.union(iconR) : textR);
 			baseKey = key;
 		}
 
@@ -137,8 +154,7 @@ class GradientLabel extends JLabel {
 			fg.scale(sx, sy);
 			fg.setComposite(AlphaComposite.SrcIn);
 			// REFLECT repeats every two widths, so a shift over that whole period wraps seamlessly.
-			var period = 2f * fillR.width;
-			var shift = moving && animate ? (animationTimeMillis() % PANEL_CYCLE_MS) / (float) PANEL_CYCLE_MS * period : 0;
+			var shift = moving && animate ? (animationTimeMillis() % PANEL_CYCLE_MS) / (float) PANEL_CYCLE_MS * (2f * fillR.width) : 0;
 			fg.setPaint(new LinearGradientPaint(fillR.x - shift, 0, fillR.x - shift + fillR.width, 0, fractions, stops,
 				MultipleGradientPaint.CycleMethod.REFLECT));
 			fg.fillRect(fillR.x, fillR.y, fillR.width, fillR.height);
@@ -149,30 +165,5 @@ class GradientLabel extends JLabel {
 		g2.scale(1 / sx, 1 / sy);
 		g2.drawImage(frame, 0, 0, null);
 		g2.dispose();
-	}
-
-	void drawBase(Graphics2D g, int w, int h, int iw, int ih, double sx, double sy) {
-		if (base == null || base.getWidth() != iw || base.getHeight() != ih) {
-			base = Ui.argb(iw, ih);
-			frame = Ui.argb(iw, ih);
-		}
-		var ig = base.createGraphics();
-		ig.setComposite(AlphaComposite.Clear);
-		ig.fillRect(0, 0, iw, ih);
-		ig.setComposite(AlphaComposite.SrcOver);
-		// Swing hands paintComponent a graphics already set to the label's font, colour and hints.
-		ig.setRenderingHints(g.getRenderingHints());
-		ig.scale(sx, sy);
-		ig.setFont(getFont());
-		ig.setColor(getForeground());
-		super.paintComponent(ig);
-		ig.dispose();
-		var in = getInsets();
-		var view = new Rectangle(in.left, in.top, w - in.left - in.right, h - in.top - in.bottom);
-		var textR = new Rectangle();
-		var iconR = new Rectangle();
-		SwingUtilities.layoutCompoundLabel(this, getFontMetrics(getFont()), getText(), getIcon(),
-			getVerticalAlignment(), getHorizontalAlignment(), getVerticalTextPosition(), getHorizontalTextPosition(), view, iconR, textR, getIconTextGap());
-		fillR.setBounds(tintIcon && getIcon() != null && !iconR.isEmpty() ? textR.union(iconR) : textR);
 	}
 }
