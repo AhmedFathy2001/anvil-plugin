@@ -362,7 +362,7 @@ public class DiskFilesTest
 			assertEquals(1, bodies.size());
 			assertTrue(bodies.get(0), bodies.get(0).contains("\"id\":\"" + id + "\""));
 			assertEquals(2, p.factQueue.size());
-			assertEquals(0, p.factsSending.size());
+			assertEquals(0, p.factsOut.size());
 			assertEquals(id, idOf(p.factQueue.get(0)));
 
 			// Client closed and started again: the same ids come off the disk.
@@ -390,10 +390,10 @@ public class DiskFilesTest
 		// Handed to a send that never answers: there is no executor, as after the plugin stopped.
 		p.flushFacts();
 		assertEquals(0, p.factQueue.size());
-		assertEquals(1, p.factsSending.size());
+		assertEquals(1, p.factsOut.size());
 
 		p.stashPushes().run();
-		assertEquals("nothing left in memory to go out a second time", 0, p.factsSending.size());
+		assertEquals("nothing left in memory to go out a second time", 0, p.factsOut.size());
 		String key = PushStash.keyFor("Zezima", null);
 		PushStash.Data onDisk = DiskFiles.readJson(new Gson(), root.joinSegment("outbox").joinSegment("pushes-" + key + ".json"), PushStash.Data.class);
 		assertEquals("wire-fact-0001", idOf(onDisk.facts.get(0)));
@@ -409,7 +409,7 @@ public class DiskFilesTest
 			assertTrue(bodies.get(0), bodies.get(0).contains("\"id\":\"wire-fact-0001\""));
 			// Answered: gone from the queue, the in-flight list and the disk.
 			assertEquals(0, p.factQueue.size());
-			assertEquals(0, p.factsSending.size());
+			assertEquals(0, p.factsOut.size());
 			assertNull(stash().take(key, System.currentTimeMillis()));
 		}
 		finally

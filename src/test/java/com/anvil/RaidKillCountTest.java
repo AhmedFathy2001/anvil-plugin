@@ -106,7 +106,7 @@ public class RaidKillCountTest
 		p.raidOpen = false;
 		p.kcLastN = 51;
 		p.kcLastAt = AnvilPlugin.now() - 2 * 60_000L;
-		assertFalse(p.kcLineFresh());
+		assertFalse(p.kcFresh());
 		assertEquals(Integer.valueOf(144), p.kcFor("Tombs of Amascut")); // the stored count, not the line's 11
 	}
 
@@ -124,8 +124,8 @@ public class RaidKillCountTest
 	@Test
 	public void aBossLineStillGoesStaleAfterAMinute()
 	{
-		assertTrue(sawLine("Zulrah", 50, 30_000L).kcLineFresh());
-		assertFalse(sawLine("Zulrah", 50, 3 * 60_000L).kcLineFresh());
+		assertTrue(sawLine("Zulrah", 50, 30_000L).kcFresh());
+		assertFalse(sawLine("Zulrah", 50, 3 * 60_000L).kcFresh());
 	}
 
 	@Test
