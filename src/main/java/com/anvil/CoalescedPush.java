@@ -4,6 +4,7 @@ import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.*;
+import lombok.*;
 import lombok.extern.slf4j.*;
 
 /**
@@ -18,6 +19,7 @@ import lombok.extern.slf4j.*;
  * send runs on the plugin's executor; nothing here touches the client thread.
  */
 @Slf4j
+@RequiredArgsConstructor
 class CoalescedPush {
 	interface Sender {
 		void send(Map<String, Integer> batch) throws IOException;
@@ -25,12 +27,14 @@ class CoalescedPush {
 
 	final String what;
 	final long delayMs;
+	/** When only a RISE is worth sending: {@link #sent} keeps what the site last accepted. */
+	final boolean onlyRises;
 	final Supplier<ScheduledExecutorService> executor;
 	final BooleanSupplier allowed;
 	final Sender sender;
 	final Runnable afterSend;
-	/** What the site last accepted, when only a RISE is worth sending; null to send every value. */
-	Map<String, Integer> sent, pending = new HashMap<>();
+	/** What the site last accepted, when only a RISE is worth sending; unused (empty) otherwise. */
+	Map<String, Integer> sent = new HashMap<>(), pending = new HashMap<>();
 	ScheduledFuture<?> task;
 	/** Failed sends since the last success; 0 = healthy. Drives the retry wait. */
 	int failures;
@@ -44,16 +48,6 @@ class CoalescedPush {
 	/** Longest wait between retries while the site keeps failing. */
 	static final long RETRY_CAP_MS = 300_000L;
 
-	CoalescedPush(String what, long delayMs, boolean onlyRises, Supplier<ScheduledExecutorService> executor,
-		BooleanSupplier allowed, Sender sender, Runnable afterSend) {
-		this.what = what;
-		this.delayMs = delayMs;
-		sent = onlyRises ? new HashMap<>() : null;
-		this.executor = executor;
-		this.allowed = allowed;
-		this.sender = sender;
-		this.afterSend = afterSend;
-	}
 
 	void queue(String key, int value) { queue(Collections.singletonMap(key, value)); }
 
@@ -62,7 +56,7 @@ class CoalescedPush {
 		if (live() == null) return;
 		var queued = false;
 		for (var e : values.entrySet()) {
-			var last = sent == null ? null : sent.get(e.getKey());
+			var last = onlyRises ? sent.get(e.getKey()) : null;
 			if (last == null || last < e.getValue()) {
 				pending.put(e.getKey(), e.getValue());
 				queued = true;
@@ -104,7 +98,7 @@ class CoalescedPush {
 		pending.clear();
 		holdingSince = 0;
 		failures = 0;
-		if (sent != null) sent.clear();
+		sent.clear();
 		if (task != null) {
 			task.cancel(false);
 			task = null;
@@ -166,7 +160,8 @@ class CoalescedPush {
 		}
 		synchronized (this) {
 			failures = 0;
-			if (sent != null) batch.forEach((k, v) -> sent.merge(k, v, Integer::max));
+			if (onlyRises) batch.forEach((k, v) -> sent.merge(k, v, Integer::max));
+
 		}
 		afterSend.run(); // pull back the updated progress / any completion the push triggered
 	}
