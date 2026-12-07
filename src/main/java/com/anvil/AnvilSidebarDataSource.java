@@ -47,7 +47,8 @@ public class AnvilSidebarDataSource {
 		// answer: this runs while the panel paints, on the EDT, where asking the client directly is a
 		// thread violation.
 		var scrape = p.isClanRosterReadable();
-		return new PanelActions(scrape, profile, scrape ? null : "Join your clan channel to sync the roster");
+		return new PanelActions(scrape, profile, scrape ? null : AnvilPlugin.msg("rosterJoin")
+);
 	}
 
 	/** A character's Supporter look from the plugin's own list (ChatFlair), or null. */

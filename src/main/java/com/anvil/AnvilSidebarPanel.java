@@ -177,7 +177,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// light-grey clear button with a red cross, neither of which can be restyled from outside.
 		styleSearch(searchBox);
 		searchBox.setBorder(createEmptyBorder());
-		searchBox.setToolTipText("A player's name — press Enter");
+		searchBox.setToolTipText(msg("searchTip"));
 		searchBox.addActionListener(e -> {
 			if (lookupClans) findView.show("clans", singletonMap("q", searchBox.getText().trim()), "Searching…");
 			else showLookup(searchBox.getText());
@@ -335,7 +335,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var name = space ? "Space" : "Clan";
 		if (!name.equals(label.getText())) {
 			label.setText(name);
-			label.setToolTipText(space ? "This creator's space and events" : null);
+			label.setToolTipText(space ? msg("spaceTip") : null);
 		}
 		styleModes();
 		var on = playerCardsAvailable();
@@ -542,7 +542,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 */
 	void renderFeed() {
 		if (!data.uiReady()) { // the Feed tab's live lists: same condition as the tabs
-			feedView.say("Sign in to see the live feed.");
+			feedView.say(msg("feedSignIn"));
 			return;
 		}
 		feedView.show("feed", feedArgs, "Loading the feed…");
@@ -676,7 +676,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		if (clips.isEmpty()) bannerCard.add(note(msg("noBannerClips"), 165));
 		else {
 			for (var clip : clips.subList(0, Math.min(clips.size(), CLIPS_SHOWN))) addAll(bannerCard, clipRow(clip, data.bannerSoundOn(clip)), gap(2));
-			if (clips.size() > CLIPS_SHOWN) bannerCard.add(pad(small("+" + (clips.size() - CLIPS_SHOWN) + " more in the folder", MUTED), 2, CLIP_INSET, 0, 0));
+			if (clips.size() > CLIPS_SHOWN) bannerCard.add(pad(small(msg("moreClips", clips.size() - CLIPS_SHOWN), MUTED), 2, CLIP_INSET, 0, 0));
 		}
 		bannerCard.add(gap(4));
 
@@ -688,7 +688,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// being finished, and what it sounds like is decided by whether this folder has anything in
 		// it — so the panel says which of the two is happening, and the button is how you change it.
 		var missions = data.sounds(MISSION).size();
-		addAll(bannerCard, gap(8), small(missions == 0 ? "Missions: a game sound (no clip added)"
+		addAll(bannerCard, gap(8), small(missions == 0 ? msg("missionsNone")
 			: "Missions: " + missions + (missions == 1 ? " clip" : " clips"), MUTED), gap(4), fullWidth(flatButton(missions == 0 ? "Add mission clip" : "Add mission clips",
 			msg("addMissionClipTip"), WHITE, () -> data.importSounds(MISSION))));
 		addCard(bannerCard);
@@ -906,10 +906,10 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var paused = row.state == AccountRow.State.PAUSED;
 		var link = paused ? "Track again" : row.state == AccountRow.State.OTHER ? "It's mine?" : null;
 		if (link == null) {
-			acctText("Tracking&nbsp;", "Tracking " + row.rsn + " for your Anvil account.", false);
+			acctText("Tracking&nbsp;", msg("trackingTip", row.rsn), false);
 			showName(row.rsn);
 		} else {
-			acctText(paused ? "Not tracking <b>" + name + "</b> on this computer" : "<b>" + name + "</b> is linked to another Anvil account", msg(paused ? "pausedTip" : "otherTip", row.rsn), true);
+			acctText(msg(paused ? "notHere" : "otherAcct", name), msg(paused ? "pausedTip" : "otherTip", row.rsn), true);
 			acctLink.setText(link);
 		}
 		acctLink.setVisible(link != null);
@@ -1044,7 +1044,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		var show = from(AnvilPlugin::seasonalSharingOffered, false);
 		if (show) {
 			var on = from(AnvilPlugin::shareSeasonal, false);
-			seasonLabel.setText(on ? "Sharing season progress" : "Season progress not shared");
+			seasonLabel.setText(on ? "Sharing season progress" : msg("seasonOff"));
 			seasonLink.setText(on ? "Turn off" : "Turn on");
 		}
 		seasonRow.setVisible(show);
@@ -1291,7 +1291,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			// pressing Sign in would write.
 			// A column that opens with a small gold section label (the panel's header style) and the gap under it.
 			var card = pad(column(), 8, 0, 0, 0);
-			var site = styleLink(new ClipLabel(BingoApiClient.site().replaceFirst("^https?://", "")), "Open Anvil in your browser",
+			var site = styleLink(new ClipLabel(BingoApiClient.site().replaceFirst("^https?://", "")), msg("openSite"),
 				() -> LinkBrowser.browse(BingoApiClient.site()));
 			site.setIcon(new GlyphIcon(EXTERNAL, 11));
 			site.setHorizontalTextPosition(JLabel.LEADING);
@@ -1302,7 +1302,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// Signed in, but no config answered: the site can't be reached yet. Say that rather than
 		// "no clans", and keep the roster button and the sound lists, since the tab strip is hidden here.
 		var empty = new PluginErrorPanel();
-		empty.setContent("Can't show your clan here", msg("panelUnreachable"));
+		empty.setContent(msg("noClanHere"), msg("panelUnreachable"));
 		drawSettings();
 		// One alignment for both: the error panel centres itself (0.5) and the cards sit left (0), and a
 		// column of mixed alignments pushed the cards half off the right edge.
@@ -1440,7 +1440,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 		var left = StartProofRules.describeWindow(proof, now());
 		if (left != null) {
-			var expires = small("Asked for another " + left + ", then it lapses", WHITE);
+			var expires = small(msg("lapsesIn", left), WHITE)
+;
 			expires.setToolTipText(msg("startShotLapseTip"));
 			addAll(card, gap(2), expires);
 		}
