@@ -6,6 +6,7 @@ import static java.util.Collections.*;
 import static javax.swing.SwingUtilities.invokeLater;
 import static net.runelite.client.ui.ColorScheme.*;
 import com.anvil.AnvilSidebarDataSource.*;
+import com.anvil.PluginConfigResponse.*;
 import lombok.*;
 import com.google.gson.*;
 import java.awt.*;
@@ -52,7 +53,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	// Anvil theme for the interactive widgets: flat dark surfaces with the gold/orange accent the
 	// rest of the sidebar (title, bars, links) already uses — default Swing chrome sticks out badly.
-	static final Color DARK = DARK_GRAY_COLOR, DARKER = DARKER_GRAY_COLOR, WIDGET_BG = DARKER, EDGE_C = new Color(0x47_47_47),
+	static final Color DARK = DARK_GRAY_COLOR, DARKER = DARKER_GRAY_COLOR, MID = MEDIUM_GRAY_COLOR, DONE = PROGRESS_COMPLETE_COLOR, ERR = PROGRESS_ERROR_COLOR, WIDGET_BG = DARKER, EDGE_C = new Color(0x47_47_47),
 	// Buttons sit a step above the panel, not sunk below it, so they read as something to press.
 	BUTTON_BG = new Color(0x3a_3a_3a);
 
@@ -193,7 +194,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			searchBox.requestFocusInWindow();
 			sayHint();
 		});
-		setBoxLine(MEDIUM_GRAY_COLOR);
+		setBoxLine(MID);
 		capH(left(put(bg(lookupBox, DARKER), small("Name", MUTED), WEST, searchBox, CENTER, clearBtn, EAST)));
 		// Focus shows as the underline turning orange.
 		searchBox.addFocusListener(new FocusAdapter() {
@@ -202,7 +203,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 				completer.refresh();
 			}
 
-			public void focusLost(FocusEvent e) { setBoxLine(MEDIUM_GRAY_COLOR); }
+			public void focusLost(FocusEvent e) { setBoxLine(MID); }
 		});
 
 		styleModes();
@@ -313,8 +314,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	void styleTabs() {
 		for (var e : tabLabels.entrySet()) {
 			var on = tabsOn && e.getKey() == tab;
-			e.getValue().setForeground(on ? WHITE : tabsOn ? MUTED : MEDIUM_GRAY_COLOR);
-			e.getValue().setBorder(createCompoundBorder(createMatteBorder(0, 0, on ? 2 : 1, 0, on ? BRAND_ORANGE : MEDIUM_GRAY_COLOR),
+			e.getValue().setForeground(on ? WHITE : tabsOn ? MUTED : MID);
+			e.getValue().setBorder(createCompoundBorder(createMatteBorder(0, 0, on ? 2 : 1, 0, on ? BRAND_ORANGE : MID),
 				createEmptyBorder(4, 0, on ? 3 : 4, 0)));
 		}
 	}
@@ -524,7 +525,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			// Recent names as chips: a grey outline, one click looks them up again.
 			var wrap = bg(left(new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4))), DARK);
 			for (var n : recents.subList(1, recents.size())) {
-				var chip = pad(new Round(new BorderLayout(), 3, null, MEDIUM_GRAY_COLOR, null), 2, 6, 2, 6);
+				var chip = pad(new Round(new BorderLayout(), 3, null, MID, null), 2, 6, 2, 6);
 				chip.add(small(plainText(n), LIGHT_GRAY_COLOR));
 				chip.setToolTipText(plainText("Look up " + n));
 				wrap.add(addAll(pad(row(0), 0, 0, 0, 4), onClick(chip, () -> showLookup(n))));
@@ -696,7 +697,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		// Each page of the site as a raised row: its name, ↗, and what's there under it.
 		for (var path : List.of("/settings/announcements", "/settings", "/guide", "/whats-new")) {
 			var sub = msg("siteSub" + path);
-			addAll(settingsPanel, linkRow(UiView.RAISED, small(msg("site" + path), WHITE), note(sub, 160), sub, () -> LinkBrowser.browse(api.siteLink(path))), gap(4));
+			addAll(settingsPanel, linkRow(UiView.RAISED, small(msg("site" + path), WHITE), note(sub, 160), sub, () -> site(path)), gap(4));
 		}
 		addAll(settingsPanel, gap(6), linkRow(DARKER, small(isSupporter() ? "★ Your Supporter perks" : "★ Become a Supporter", new Color(0xFF_D3_5C)), null,
 			PERKS_TIP, this::openSupporter));
@@ -841,7 +842,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		return e != null && e.patron();
 	}
 
-	void openSupporter() { LinkBrowser.browse(api.siteLink(isSupporter() ? "/settings/supporter" : "/supporter")); }
+	void openSupporter() { site(isSupporter() ? "/settings/supporter" : "/supporter"); }
 
 	void accountMenu(Component anchor) {
 		var menu = new JPopupMenu();
@@ -1233,7 +1234,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		String slug, label, detail;
 
 		/** Auto first, then the clans in the order the site sent them (newest seat first). */
-		static List<ClanChoice> of(List<PluginConfigResponse.ClanRef> clans) {
+		static List<ClanChoice> of(List<ClanRef> clans) {
 			var out = new ArrayList<ClanChoice>();
 			if (empty(clans)) return out;
 			boolean anySpace = false, anyClan = false;
@@ -1249,7 +1250,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		}
 
 		/** What is happening in this clan, in one short line — the reason to pick it or not. */
-		static String detailOf(PluginConfigResponse.ClanRef c) {
+		static String detailOf(ClanRef c) {
 			// A space says so up front: in a list of clans and spaces, the name alone doesn't tell them apart.
 			var tag = c.space ? "Space · " : "guest".equals(c.kind) ? "Guest · " : "";
 			if (c.live == null || empty(c.live.eventName)) return tag + (tag.isEmpty() ? "Nothing live" : "nothing live");
@@ -1375,8 +1376,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 		var swatch = new JPanel();
 		sizeTo(swatch, new Dimension(8, 8));
-		bg(swatch, on ? PROGRESS_COMPLETE_COLOR : DARK);
-		swatch.setBorder(createLineBorder(on ? PROGRESS_COMPLETE_COLOR : EDGE_C));
+		bg(swatch, on ? DONE : DARK);
+		swatch.setBorder(createLineBorder(on ? DONE : EDGE_C));
 		// Centre the 8px square against the text line rather than stretching it down the row.
 		var swatchBox = bare(new JPanel(new GridBagLayout()));
 		swatchBox.setPreferredSize(new Dimension(CLIP_INSET - 6, 12));
@@ -1406,7 +1407,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * captures the frame, burns the proof banner onto it and files it. Rendered only while a shot is
 	 * actually owed — {@link AnvilSidebarDataSource#startProof()} returns null the moment one is filed.
 	 */
-	JPanel proofCard(PluginConfigResponse.StartProof proof) {
+	JPanel proofCard(StartProof proof) {
 		var card = block();
 		card.setBorder(createCompoundBorder(createLineBorder(BRAND_ORANGE), createEmptyBorder(6, 8, 8, 8)));
 		card.add(small("Starting shot needed", BRAND_ORANGE));
@@ -1432,11 +1433,11 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			};
 		}
 
-		if ("rejected".equals(proof.status)) addAll(card, gap(2), small(msg("startShotRejected"), PROGRESS_ERROR_COLOR));
+		if ("rejected".equals(proof.status)) addAll(card, gap(2), small(msg("startShotRejected"), ERR));
 
 		// WHY it matters, which the card never said. A player who reads "starting shot needed" and
 		// carries on has no way to know their drops are landing in a review queue meanwhile.
-		addAll(card, gap(4), small(msg("startShotHeld"), PROGRESS_ERROR_COLOR));
+		addAll(card, gap(4), small(msg("startShotHeld"), ERR));
 
 		var left = StartProofRules.describeWindow(proof, now());
 		if (left != null) {
@@ -1471,7 +1472,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		return card;
 	}
 
-	void drawChecks(JPanel into, PluginConfigResponse.StartProof proof) {
+	void drawChecks(JPanel into, StartProof proof) {
 		List<StartProofRules.Check> list = from(p -> p.startProofChecks(proof), emptyList());
 		// Ticked every second, but the checks only move when you log in or walk to the spot: rebuild
 		// only when what they say changes.
@@ -1483,7 +1484,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		into.removeAll();
 		for (var c : list) {
 			var ok = c.state == StartProofRules.Check.State.OK;
-			var color = ok ? PROGRESS_COMPLETE_COLOR : c.state == StartProofRules.Check.State.BAD ? PROGRESS_ERROR_COLOR : LIGHT_GRAY_COLOR;
+			var color = ok ? DONE : c.state == StartProofRules.Check.State.BAD ? ERR : LIGHT_GRAY_COLOR;
 			var row = small(c.text, color);
 			row.setIcon(new GlyphIcon(ok ? CHECK : CLOSE, 9, color));
 			row.setIconTextGap(4);
