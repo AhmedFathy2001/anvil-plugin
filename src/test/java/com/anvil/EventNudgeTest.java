@@ -56,22 +56,22 @@ public class EventNudgeTest
 	@Test
 	public void aBoardWithDropTilesNeedsTheInGameDropLine()
 	{
-		assertTrue(AnvilPlugin.eventNeedsDropLines(live(), rules(true, false)));
+		assertTrue(AnvilPlugin.needsDropLines(live(), rules(true, false)));
 	}
 
 	@Test
 	public void soDoesOneWithValueTiles()
 	{
 		// Same signal, same reason: a haul from a corpse boss reaches neither tile kind without it.
-		assertTrue(AnvilPlugin.eventNeedsDropLines(live(), rules(false, true)));
+		assertTrue(AnvilPlugin.needsDropLines(live(), rules(false, true)));
 	}
 
 	@Test
 	public void aBoardWithNeitherIsLeftAlone()
 	{
-		assertFalse("a KC-only board never reads that line", AnvilPlugin.eventNeedsDropLines(live(), rules(false, false)));
-		assertFalse(AnvilPlugin.eventNeedsDropLines(null, rules(true, true)));
-		assertFalse("no table yet", AnvilPlugin.eventNeedsDropLines(live(), new RuleEngine()));
-		assertFalse("not until it starts", AnvilPlugin.eventNeedsDropLines(notStarted(), rules(true, false)));
+		assertFalse("a KC-only board never reads that line", AnvilPlugin.needsDropLines(live(), rules(false, false)));
+		assertFalse(AnvilPlugin.needsDropLines(null, rules(true, true)));
+		assertFalse("no table yet", AnvilPlugin.needsDropLines(live(), new RuleEngine()));
+		assertFalse("not until it starts", AnvilPlugin.needsDropLines(notStarted(), rules(true, false)));
 	}
 }

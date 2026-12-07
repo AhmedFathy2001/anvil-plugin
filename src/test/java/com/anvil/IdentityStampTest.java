@@ -11,12 +11,12 @@ public class IdentityStampTest
 	@Test
 	public void waitsForBothRsnAndAccountHash()
 	{
-		assertFalse(AnvilPlugin.identityReady(null, 42L));
-		assertFalse(AnvilPlugin.identityReady("", 42L));
-		assertFalse(AnvilPlugin.identityReady("Hells Taco", -1L));
+		assertFalse(AnvilPlugin.identityOk(null, 42L));
+		assertFalse(AnvilPlugin.identityOk("", 42L));
+		assertFalse(AnvilPlugin.identityOk("Hells Taco", -1L));
 		// The client's placeholder before the real name arrives.
-		assertFalse(AnvilPlugin.identityReady("#Player1281", 42L));
-		assertTrue(AnvilPlugin.identityReady("Hells Taco", 42L));
+		assertFalse(AnvilPlugin.identityOk("#Player1281", 42L));
+		assertTrue(AnvilPlugin.identityOk("Hells Taco", 42L));
 	}
 
 	@Test

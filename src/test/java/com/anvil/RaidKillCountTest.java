@@ -21,19 +21,19 @@ public class RaidKillCountTest
 	@Test
 	public void aModeCreditsItsBaseRaid()
 	{
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Tombs of Amascut", "Tombs of Amascut: Expert Mode"));
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Tombs of Amascut", "Tombs of Amascut: Entry Mode"));
+		assertTrue(AnvilPlugin.kcLineOf("Tombs of Amascut", "Tombs of Amascut: Expert Mode"));
+		assertTrue(AnvilPlugin.kcLineOf("Tombs of Amascut", "Tombs of Amascut: Entry Mode"));
 		// CoX Challenge Mode carries no colon in the game's line — punctuation is normalised away, so
 		// the two spellings behave the same.
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Chambers of Xeric", "Chambers of Xeric Challenge Mode"));
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Theatre of Blood", "Theatre of Blood: Hard Mode"));
+		assertTrue(AnvilPlugin.kcLineOf("Chambers of Xeric", "Chambers of Xeric Challenge Mode"));
+		assertTrue(AnvilPlugin.kcLineOf("Theatre of Blood", "Theatre of Blood: Hard Mode"));
 	}
 
 	@Test
 	public void theSameActivityStillMatchesItself()
 	{
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Zulrah", "Zulrah"));
-		assertTrue(AnvilPlugin.kcLineBelongsTo("Tombs of Amascut", "Tombs of Amascut"));
+		assertTrue(AnvilPlugin.kcLineOf("Zulrah", "Zulrah"));
+		assertTrue(AnvilPlugin.kcLineOf("Tombs of Amascut", "Tombs of Amascut"));
 	}
 
 	@Test
@@ -41,15 +41,15 @@ public class RaidKillCountTest
 	{
 		// The boundary is what stops a short name swallowing a longer one once punctuation is gone.
 		// A mode adds WORDS; it never merely extends one.
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Kree", "Kree'Arra"));
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Cerb", "Cerberus"));
+		assertFalse(AnvilPlugin.kcLineOf("Kree", "Kree'Arra"));
+		assertFalse(AnvilPlugin.kcLineOf("Cerb", "Cerberus"));
 	}
 
 	@Test
 	public void adifferentActivityNeverMatches()
 	{
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Tombs of Amascut", "Chambers of Xeric"));
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Zulrah", "Vorkath"));
+		assertFalse(AnvilPlugin.kcLineOf("Tombs of Amascut", "Chambers of Xeric"));
+		assertFalse(AnvilPlugin.kcLineOf("Zulrah", "Vorkath"));
 	}
 
 	@Test
@@ -57,7 +57,7 @@ public class RaidKillCountTest
 	{
 		// Direction matters. A drop from the mode should not be answered by the base raid's line —
 		// only the other way round, which is the direction RuneLite's naming actually produces.
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Tombs of Amascut: Expert Mode", "Tombs of Amascut"));
+		assertFalse(AnvilPlugin.kcLineOf("Tombs of Amascut: Expert Mode", "Tombs of Amascut"));
 	}
 
 	private static AnvilPlugin sawLine(String name, int kc, long agoMs)
@@ -131,8 +131,8 @@ public class RaidKillCountTest
 	@Test
 	public void nothingMatchesNothing()
 	{
-		assertFalse(AnvilPlugin.kcLineBelongsTo(null, "Zulrah"));
-		assertFalse(AnvilPlugin.kcLineBelongsTo("Zulrah", null));
-		assertFalse(AnvilPlugin.kcLineBelongsTo("", "Zulrah"));
+		assertFalse(AnvilPlugin.kcLineOf(null, "Zulrah"));
+		assertFalse(AnvilPlugin.kcLineOf("Zulrah", null));
+		assertFalse(AnvilPlugin.kcLineOf("", "Zulrah"));
 	}
 }
