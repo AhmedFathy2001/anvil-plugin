@@ -62,7 +62,7 @@ class FeedList extends JPanel {
 			if (i < 0) return null;
 			var r = model.getElementAt(i);
 			// Over a reaction chip: who gave it, as the site put it ("GZ \u00b7 Mossy and 3 others").
-			var chip = chipAt(r, getFontMetrics(SMALL), fromRight(i, e));
+			var chip = chipAt(r, getFontMetrics(SMALL), fromR(i, e));
 			var who = chip == null ? "" : str(chip, "who");
 			if (!who.isEmpty()) return wrapHtml(esc(fontSafe(who)), 200);
 			var title = str(r, "title");
@@ -94,8 +94,8 @@ class FeedList extends JPanel {
 	/** Rows whose reaction chip this viewer just pressed: their pushes wait (see {@link #reaction}). */
 	Map<String, Held> held = new HashMap<>();
 	/** slide: repaints only the visible rows with a sliding name, ~25 times a second, and only while there are any. */
-	Timer flush = new Timer(FLUSH_MS, e -> flush()), slide = new Timer(40, e -> slideVisible());
-	Map<Integer, Icon> icons = new HashMap<>(), spriteIcons = new HashMap<>();
+	Timer flush = new Timer(FLUSH_MS, e -> flush()), slide = new Timer(40, e -> slideOn());
+	Map<Integer, Icon> icons = new HashMap<>(), sprites2 = new HashMap<>();
 	Map<String, Icon> skillIcons = new HashMap<>();
 
 	FeedList(JsonObject n, UiView ui) {
@@ -134,7 +134,7 @@ class FeedList extends JPanel {
 			public void mouseMoved(MouseEvent e) {
 				int i = rowAt(e);
 				var c = i < 0 ? null : chipsOf(model.getElementAt(i));
-				int at = c == null ? -1 : reactAt(c, list.getFontMetrics(SMALL), fromRight(i, e)), chip = at >= 0 && c.get(at).getAsJsonObject().has("on") ? at : -1;
+				int at = c == null ? -1 : reactAt(c, list.getFontMetrics(SMALL), fromR(i, e)), chip = at >= 0 && c.get(at).getAsJsonObject().has("on") ? at : -1;
 
 				setHover(chip >= 0 ? i : -1, chip);
 
@@ -378,7 +378,7 @@ class FeedList extends JPanel {
 
 	public void addNotify() {
 		super.addNotify();
-		// Chat lines and Feed rows both slide a Patron's gradient; slideVisible repaints only the
+		// Chat lines and Feed rows both slide a Patron's gradient; slideOn repaints only the
 		// visible rows that move, and nothing while the list is hidden or "Animated names" is off.
 		slide.start();
 	}
@@ -388,7 +388,7 @@ class FeedList extends JPanel {
 		slide.stop();
 	}
 
-	void slideVisible() {
+	void slideOn() {
 		if (!list.isShowing() || !GradientLabel.animate || !GradientLabel.active) return;
 		for (int i = max(0, list.getFirstVisibleIndex()), last = list.getLastVisibleIndex(); i >= 0 && i <= last && i < model.getSize(); i++) if (moves(model.getElementAt(i))) repaintRow(i);
 	}
@@ -564,7 +564,7 @@ class FeedList extends JPanel {
 			int i = rowAt(e);
 			if (i < 0) return;
 			var r = model.getElementAt(i);
-			var chip = chipAt(r, list.getFontMetrics(SMALL), fromRight(i, e));
+			var chip = chipAt(r, list.getFontMetrics(SMALL), fromR(i, e));
 			if (chip != null) press(i, chip);
 			else if (obj(r, "on") != null) ui.act(obj(r, "on"));
 		}
@@ -676,7 +676,7 @@ class FeedList extends JPanel {
 		}
 		if (r.has("sprite") && ui.sprites != null) {
 			int sprite = SPRITES.getOrDefault(str(r, "sprite"), -1);
-			return sprite < 0 ? null : load(spriteIcons, sprite, f -> ui.sprites.getSpriteAsync(sprite, 0, f));
+			return sprite < 0 ? null : load(sprites2, sprite, f -> ui.sprites.getSpriteAsync(sprite, 0, f));
 		}
 		if (r.has("skill") && ui.skills != null) {
 			try {
@@ -959,7 +959,7 @@ class FeedList extends JPanel {
 	}
 
 	/** How far the mouse is left of row {@code i}'s right edge, inside its 6px inset. */
-	int fromRight(int i, MouseEvent e) {
+	int fromR(int i, MouseEvent e) {
 		var b = list.getCellBounds(i, i);
 		return b.x + b.width - 6 - e.getX();
 	}
@@ -1050,7 +1050,7 @@ class FeedList extends JPanel {
 			// The renderer is shared: a death's two pills after a GZ row's one need the space re-laid out,
 			// or "Sad" draws off the left edge until a hover repaints the row.
 			chips.invalidate();
-			chips.hover = index == hoverRow ? hoverChip : -1;
+			chips.hover = index == hoverRow ? hovChip : -1;
 			chips.setVisible(rowChips != null);
 			gz.setText(has ? plainTxt(when) : "");
 			gz.setVisible(rowChips == null && has);
@@ -1059,13 +1059,13 @@ class FeedList extends JPanel {
 	}
 
 	/** The row and pill under the mouse, lit by the renderer (-1: none). EDT. */
-	int hoverRow = -1, hoverChip = -1;
+	int hoverRow = -1, hovChip = -1;
 
 	void setHover(int row, int chip) {
-		if (row == hoverRow && chip == hoverChip) return;
+		if (row == hoverRow && chip == hovChip) return;
 		int was = hoverRow;
 		hoverRow = row;
-		hoverChip = chip;
+		hovChip = chip;
 		list.setCursor(Cursor.getPredefinedCursor(row >= 0 ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
 		for (int i : new int[]{was, row}) if (i >= 0 && i < model.getSize()) repaintRow(i);
 	}
@@ -1095,22 +1095,22 @@ class FeedList extends JPanel {
 	static int chipWidth(FontMetrics fm, JsonObject c) { return fm.stringWidth(chipText(c)) + 2 * CHIP_PAD; }
 
 	/**
-	 * The reaction chip {@code fromRight} px left of the row's right edge (inside its 6px inset), or
+	 * The reaction chip {@code fromR} px left of the row's right edge (inside its 6px inset), or
 	 * null. The pills' own geometry ({@link Chips}), so a click or hover lands on exactly what is drawn.
 	 */
-	static JsonObject chipAt(JsonObject r, FontMetrics fm, int fromRight) {
+	static JsonObject chipAt(JsonObject r, FontMetrics fm, int fromR) {
 		var c = chipsOf(r);
-		int at = c == null ? -1 : reactAt(c, fm, fromRight);
+		int at = c == null ? -1 : reactAt(c, fm, fromR);
 		return at < 0 ? null : c.get(at).getAsJsonObject();
 	}
 
-	/** Which pill {@code fromRight} px left of the row's right edge falls on (2px of slack), or -1. */
-	static int reactAt(JsonArray reacts, FontMetrics fm, int fromRight) {
+	/** Which pill {@code fromR} px left of the row's right edge falls on (2px of slack), or -1. */
+	static int reactAt(JsonArray reacts, FontMetrics fm, int fromR) {
 		int edge = 0;
 		for (int k = reacts.size() - 1; k >= 0; k--) {
 			int w = chipWidth(fm, reacts.get(k).getAsJsonObject());
 			// The rightmost pill also takes the row's 6px inset beside it, as the plain chips did.
-			if (fromRight >= (edge == 0 ? -6 : edge - 2) && fromRight <= edge + w + 2) return k;
+			if (fromR >= (edge == 0 ? -6 : edge - 2) && fromR <= edge + w + 2) return k;
 			edge += w + CHIP_SPACE;
 		}
 		return -1;
