@@ -3731,9 +3731,10 @@ public class AnvilPlugin extends Plugin {
 			synchronized (lootIdsAt) {
 				claim.removeIf(st -> { var at = lootIdsAt.get(st.getId()); return at != null && t - at <= CLOG_LOOT_DEDUP_MS; });
 			}
-			// Only those: the loot event's own credit of an item is that drop, not a second one.
-			processLoot(source, claim, "npc");
-			chatCredits.note(claim, t);
+			// Only those, and not what a collection-log line for this drop already counted (a new slot's cape counted twice).
+			var fresh = chatCredits.unclaimed(claim, t);
+			processLoot(source, fresh, "npc");
+			chatCredits.note(fresh, t);
 		}
 
 		// Clan rare-drop post — also for items no tile tracks (kill may pre-date any event).
