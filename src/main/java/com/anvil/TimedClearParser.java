@@ -135,7 +135,7 @@ class TimedClearParser {
 	// → chat-patterns.json "timed.trial_completion" (ChatPatterns).
 
 	/** {course, rank} from a Barracuda Trials completion line, or null if this line isn't one. */
-	static String[] parseTrialCompletion(String message) {
+	static String[] parseTrial(String message) {
 		if (message == null) return null;
 		var m = ChatPatterns.find("timed.trial_completion", message.toLowerCase());
 		if (m == null) return null;

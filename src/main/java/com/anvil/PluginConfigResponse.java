@@ -98,7 +98,7 @@ class PluginConfigResponse {
 	 * A single clan is not a choice, so it is not a dropdown — the panel hides the control entirely
 	 * rather than showing one option that does nothing.
 	 */
-	List<ClanRef> switchableClans() { return clans == null ? Collections.emptyList() : clans; }
+	List<ClanRef> switchClans() { return clans == null ? Collections.emptyList() : clans; }
 
 	/** The slug this response was resolved for, or null on a site that does not say. */
 	String activeClanSlug() { return activeClan == null || activeClan.slug == null || activeClan.slug.isEmpty() ? null : activeClan.slug; }

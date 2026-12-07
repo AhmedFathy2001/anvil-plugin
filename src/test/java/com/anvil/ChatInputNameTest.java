@@ -11,7 +11,7 @@ public class ChatInputNameTest
 {
 	private static Matcher match(String text)
 	{
-		Matcher m = AnvilPlugin.inputNamePattern("dead person").matcher(text);
+		Matcher m = AnvilPlugin.inputNameRe("dead person").matcher(text);
 		assertTrue(text, m.find());
 		return m;
 	}
@@ -35,7 +35,7 @@ public class ChatInputNameTest
 	@Test
 	public void anotherNameIsNotOurs()
 	{
-		assertFalse(AnvilPlugin.inputNamePattern("dead person").matcher("dead personal: hi").find());
-		assertFalse(AnvilPlugin.inputNamePattern("dead person").matcher("dead person2 (clan): hi").find());
+		assertFalse(AnvilPlugin.inputNameRe("dead person").matcher("dead personal: hi").find());
+		assertFalse(AnvilPlugin.inputNameRe("dead person").matcher("dead person2 (clan): hi").find());
 	}
 }

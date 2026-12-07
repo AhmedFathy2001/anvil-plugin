@@ -127,9 +127,9 @@ public class AnvilSidebarDataSource {
 			p.sidebarRefresh(force);
 			if (force) {
 				// Each on its own: one failing must not skip the rest (or the panel redraw after them).
-				p.safely("admin probe", p::reprobeAdminNow);
+				p.safely("admin probe", p::reprobeNow);
 				p.safely("look", p::refreshLook);
-				p.safely("chat flair", p::refreshChatFlairNow);
+				p.safely("chat flair", p::flairNow);
 			}
 		});
 	}
@@ -138,7 +138,7 @@ public class AnvilSidebarDataSource {
 	/** Every clan the signed-in person holds a seat in. Empty on an older site, or before the first poll. */
 	List<PluginConfigResponse.ClanRef> clans() {
 		var cfg = config.get();
-		return cfg == null ? List.of() : cfg.switchableClans();
+		return cfg == null ? List.of() : cfg.switchClans();
 	}
 
 	/** The member's explicit pick, or "" when they are on Auto and the site is deciding. */

@@ -148,17 +148,17 @@ public class HeaderButtonTest {
 	public void aRebuiltNameListIsNoticedByItsFirstRow() {
 		var p = new AnvilPlugin();
 		p.client = client;
-		assertFalse("no list open", p.nameListsRebuilt());
+		assertFalse("no list open", p.listsRebuilt());
 		var list = new Fake();
 		open.put(InterfaceID.Friends.LIST, list.w);
-		assertFalse("an empty list has nothing to paint", p.nameListsRebuilt());
+		assertFalse("an empty list has nothing to paint", p.listsRebuilt());
 		list.w.createChild(-1, WidgetType.TEXT);
-		assertTrue(p.nameListsRebuilt());
+		assertTrue(p.listsRebuilt());
 		for (int i = 0; i < AnvilPlugin.FLAIR_LISTS.length; i++) p.listSeen[i] = p.firstRow(i); // as flairLists does
-		assertFalse("painted: nothing to do until the game makes new rows", p.nameListsRebuilt());
+		assertFalse("painted: nothing to do until the game makes new rows", p.listsRebuilt());
 		list.kids.clear();
 		list.w.createChild(-1, WidgetType.TEXT);
-		assertTrue(p.nameListsRebuilt());
+		assertTrue(p.listsRebuilt());
 	}
 
 	@Test

@@ -425,7 +425,7 @@ class ChatFlair {
 	}
 
 	/** Whether an icon-prefixed plain sender/name belongs to a Patron with a movable gradient. */
-	boolean movingDecoratedName(String sender) {
+	boolean movingDecor(String sender) {
 		var m = sender == null ? null : SENDER.matcher(sender);
 		return m != null && m.matches() && movingName(m.group(2));
 	}

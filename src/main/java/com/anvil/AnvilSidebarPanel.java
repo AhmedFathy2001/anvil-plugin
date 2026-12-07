@@ -505,7 +505,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		out.put("chosen", data.chosenClan().isEmpty() ? "" : "1");
 		// Pinnable: a live board you're playing, or one still waiting to start ("pre"), while in game.
 		var cfg = data.config.get();
-		if (event > 0 && ("1".equals(args.get("pre")) || cfg != null && cfg.live(event)) && from(p -> p.supportsTileTracker() && p.inGame(), false)) {
+		if (event > 0 && ("1".equals(args.get("pre")) || cfg != null && cfg.live(event)) && from(p -> p.tilesTrackable() && p.inGame(), false)) {
 			out.put("track", "1");
 			var pins = new StringJoiner(",");
 			for (var id : from(p -> p.tileTracker().pinned(event), List.<Integer>of())) pins.add("" + id);
@@ -663,7 +663,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		if (key.equals(shownKey)) return;
 		shownKey = key;
 		settingsBox.removeAll();
-		var sync = buildPanelActions(actions);
+		var sync = panelActions(actions);
 		if (sync.getComponentCount() > 0) addCard(sync);
 		// Banner clips, which are files in a folder on THIS machine.
 		// Nothing here is per account or per clan — swapping character or clan doesn't change which
@@ -1044,7 +1044,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	/** EDT: show or update the seasonal-sharing switch (seasonal world, setting changed, config polled). */
 	void seasonalMoved() {
-		var show = from(AnvilPlugin::seasonalOffered, false);
+		var show = from(AnvilPlugin::seasonOffered, false);
 		if (show) {
 			var on = from(AnvilPlugin::shareSeasonal, false);
 			seasonLabel.setText(msg(on ? "seasonOn" : "seasonOff"));
@@ -1108,7 +1108,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	void showClan(boolean manual) {
 		if (api.signInDue() || !data.uiReady()) {
 			clanShown = false;
-			if (from(AnvilPlugin::awaitingFirstConfig, false)) showLoading();
+			if (from(AnvilPlugin::awaitingCfg, false)) showLoading();
 			else renderEmpty();
 			return;
 		}
@@ -1332,7 +1332,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * says why rather than vanishing without explanation. Both buttons carry the same limits as
 	 * their in-game counterparts, which live in the plugin, not here.
 	 */
-	JPanel buildPanelActions(PanelActions actions) {
+	JPanel panelActions(PanelActions actions) {
 		var panel = column();
 		// Nothing this account can do here: no empty card either.
 		boolean roster = actions.canSyncRoster, profile = actions.canSyncProfile;
@@ -1471,7 +1471,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		});
 		addAll(card, gap(6), take);
 
-		if (proof.spot != null) addAll(card, gap(4), fullWidthButton("Route me there", msg("routeTip"), () -> plug(AnvilPlugin::routeToStartSpot)));
+		if (proof.spot != null) addAll(card, gap(4), fullWidthButton("Route me there", msg("routeTip"), () -> plug(AnvilPlugin::routeToSpot)));
 
 		return card;
 	}

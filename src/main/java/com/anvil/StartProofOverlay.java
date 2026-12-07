@@ -33,7 +33,7 @@ class StartProofOverlay extends OverlayPanel {
 			if (proof.location != null) line("Go to", proof.location, WHITE);
 			for (var c : plugin.proofChecks(proof)) panelComponent.getChildren().add(LineComponent.builder().left(c.text)
 				.leftColor(c.state == StartProofRules.Check.State.OK ? GREEN : c.state == StartProofRules.Check.State.BAD ? RED : LIGHT_GRAY).build());
-			if (plugin.startProofSending()) line("Checking tracking", "sending…", YELLOW);
+			if (plugin.proofSending()) line("Checking tracking", "sending…", YELLOW);
 			else line(proof.auto() ? "Taken automatically once all green" : "Press Take starting shot in the Anvil panel", "", LIGHT_GRAY);
 			return super.render(graphics);
 		}

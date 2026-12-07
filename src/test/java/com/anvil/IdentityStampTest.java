@@ -22,9 +22,9 @@ public class IdentityStampTest
 	@Test
 	public void spotsAnInGameRenameButNotAMissingName()
 	{
-		assertTrue(AnvilPlugin.renamedMidSession("1BM", "LEARNING TOB"));
-		assertFalse(AnvilPlugin.renamedMidSession("Hells Taco", "hells_taco"));
-		assertFalse(AnvilPlugin.renamedMidSession(null, "Hells Taco"));
-		assertFalse(AnvilPlugin.renamedMidSession("Hells Taco", null));
+		assertTrue(AnvilPlugin.renamedLive("1BM", "LEARNING TOB"));
+		assertFalse(AnvilPlugin.renamedLive("Hells Taco", "hells_taco"));
+		assertFalse(AnvilPlugin.renamedLive(null, "Hells Taco"));
+		assertFalse(AnvilPlugin.renamedLive("Hells Taco", null));
 	}
 }

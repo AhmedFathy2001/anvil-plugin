@@ -29,10 +29,10 @@ public class RaidGatesTest
 	public void wholePartyMustBeOnTheTeamAndAllBeSeen()
 	{
 		Set<String> team = new HashSet<>(Arrays.asList("drenvox", "fried silver", "minjoll"));
-		assertNull(RaidGates.wholePartyFromTeam(Arrays.asList("Drenvox", "Fried Silver", "Minjoll"), team, 3));
-		assertNotNull(RaidGates.wholePartyFromTeam(Arrays.asList("Drenvox", "Fried Silver", "Zezima"), team, 3));
+		assertNull(RaidGates.partyFromTeam(Arrays.asList("Drenvox", "Fried Silver", "Minjoll"), team, 3));
+		assertNotNull(RaidGates.partyFromTeam(Arrays.asList("Drenvox", "Fried Silver", "Zezima"), team, 3));
 		// Party of 3 but only two ever rendered: can't vouch for the third.
-		assertNotNull(RaidGates.wholePartyFromTeam(Arrays.asList("Drenvox", "Fried Silver"), team, 3));
-		assertNotNull(RaidGates.wholePartyFromTeam(Arrays.asList("Drenvox"), Collections.emptySet(), 1));
+		assertNotNull(RaidGates.partyFromTeam(Arrays.asList("Drenvox", "Fried Silver"), team, 3));
+		assertNotNull(RaidGates.partyFromTeam(Arrays.asList("Drenvox"), Collections.emptySet(), 1));
 	}
 }

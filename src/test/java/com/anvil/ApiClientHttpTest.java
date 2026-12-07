@@ -184,7 +184,7 @@ public class ApiClientHttpTest
 		reply = "";
 		try
 		{
-			c.submitStatActivities(Collections.singletonMap("cluesElite", 3));
+			c.sendActivities(Collections.singletonMap("cluesElite", 3));
 			fail();
 		}
 		catch (BingoApiClient.PermanentSubmissionException e)
@@ -383,7 +383,7 @@ public class ApiClientHttpTest
 		code = 503;
 		try
 		{
-			c.submitEventCounters(1, 2, 3, 4, 5, 6);
+			c.sendCounters(1, 2, 3, 4, 5, 6);
 			fail();
 		}
 		catch (IOException e)

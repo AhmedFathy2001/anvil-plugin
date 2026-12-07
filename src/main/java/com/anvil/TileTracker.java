@@ -244,7 +244,7 @@ class TileTracker {
 	/** What a fetch means for the pin: nothing, "Done" just went up (ask again after the linger), or take it down. */
 	static int afterFetch(Widget w, Progress p, long now) {
 		var was = w.doneSinceMs;
-		if (finishedAndShown(w, p, now)) return UNPIN;
+		if (doneShown(w, p, now)) return UNPIN;
 		return was == 0 && w.doneSinceMs != 0 ? DONE_SHOWN : KEEP;
 	}
 
@@ -253,7 +253,7 @@ class TileTracker {
 	 * finished the tile, the pin isn't one made on an already-done tile, and "Done" has been up for
 	 * {@link #DONE_LINGER_MS}.
 	 */
-	static boolean finishedAndShown(Widget w, Progress p, long now) {
+	static boolean doneShown(Widget w, Progress p, long now) {
 		var done = false;
 		if (p.teams != null && !"upcoming".equals(p.phase)) for (var t : p.teams) if (t.mine) {
 			done = t.complete;

@@ -13,7 +13,7 @@ public class OffThreadTest
 	@After
 	public void unbind()
 	{
-		OffThread.bindClientThread(null);
+		OffThread.bindThread(null);
 	}
 
 	@Test
@@ -33,9 +33,9 @@ public class OffThreadTest
 	@Test
 	public void theClientThreadMayNot()
 	{
-		OffThread.bindClientThread(() -> true);
+		OffThread.bindThread(() -> true);
 		assertEquals("client thread (game)", OffThread.where());
-		OffThread.bindClientThread(() ->
+		OffThread.bindThread(() ->
 		{
 			throw new IllegalStateException("client gone");
 		});
