@@ -4,7 +4,6 @@ import static net.runelite.api.gameval.ItemID.*;
 import java.util.*;
 import java.util.function.*;
 import com.anvil.PluginConfigResponse.DropFacts;
-import net.runelite.api.gameval.*;
 
 /**
  * Which item a "funny feeling" line was about.

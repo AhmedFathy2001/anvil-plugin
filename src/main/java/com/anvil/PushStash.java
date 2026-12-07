@@ -4,7 +4,6 @@ import static com.anvil.DiskFiles.*;
 import static com.anvil.AnvilPlugin.empty;
 import lombok.*;
 import com.google.gson.*;
-import java.io.*;
 import java.util.*;
 import lombok.extern.slf4j.*;
 import net.runelite.client.util.*;
