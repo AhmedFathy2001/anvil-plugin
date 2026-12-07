@@ -86,7 +86,7 @@ class ChatPalette {
 	 */
 	static List<int[]> rgbOf(List<String> stops) {
 		var rgb = new ArrayList<int[]>();
-		for (var s : stops == null ? new ArrayList<String>() : stops) {
+		for (var s : stops == null ? List.<String>of() : stops) {
 			var hex = nameColor(s);
 			if (hex != null && rgb.size() < 4) {
 				int v = Integer.parseInt(hex, 16);
@@ -150,11 +150,7 @@ class ChatPalette {
 	 * and Supporter names and every letter of a gradient, whoever chose the colour.
 	 */
 	static String readable(String line, boolean opaque) {
-		var m = COL.matcher(line);
-		var out = new StringBuffer();
-		while (m.find()) m.appendReplacement(out, "<col=" + readableHex(m.group(1), opaque) + ">");
-		m.appendTail(out);
-		return out.toString();
+		return COL.matcher(line).replaceAll(m -> "<col=" + readableHex(m.group(1), opaque) + ">");
 	}
 
 	/**

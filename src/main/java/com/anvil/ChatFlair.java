@@ -1,6 +1,7 @@
 package com.anvil;
 
 import static java.lang.Math.*;
+import static java.util.regex.Pattern.*;
 import static java.lang.Character.*;
 import static com.anvil.AnvilPlugin.empty;
 import static com.anvil.ChatPalette.*;
@@ -76,7 +77,7 @@ class ChatFlair {
 	}
 
 	/** A sender as the game writes it: rank/account-type icons, then the plain name. */
-	static final Pattern SENDER = Pattern.compile("^((?:<img=\\d+>)*)([^<>]+)$");
+	static final Pattern SENDER = compile("^((?:<img=\\d+>)*)([^<>]+)$");
 
 	static final Held NO_FLAIR = new Held(0, new String[0], new char[0], new Entry[0]);
 	volatile Held held = NO_FLAIR;
@@ -183,11 +184,11 @@ class ChatFlair {
 	static String normalize(String name) { return SPACES.matcher(name.replace(' ', ' ').trim().toLowerCase(Locale.ROOT)).replaceAll(" "); }
 
 	// Compiled once: normalize runs for every chat sender and every friends / channel list row.
-	static final Pattern SPACES = Pattern.compile("[\\s_]+"), TAGS = Pattern.compile("<[^>]*>");
+	static final Pattern SPACES = compile("[\\s_]+"), TAGS = compile("<[^>]*>");
 	static final int MAX_NAME = 24;
 
 	/** A sender column's text ("[02:25] <img=1>Name:" with any colouring): the name inside, or null. */
-	static final Pattern SENDER_COLUMN = Pattern.compile("^(?:\\[[^\\]]*\\]\\s*)*(?:(?:From|To)\\s+)?(.+?):$");
+	static final Pattern SENDER_COLUMN = compile("^(?:\\[[^\\]]*\\]\\s*)*(?:(?:From|To)\\s+)?(.+?):$");
 
 	/**
 	 * What to say on hover over a chat line's SENDER: "Anvil Patron" / "Anvil Champion" / "Anvil
@@ -339,7 +340,7 @@ class ChatFlair {
 	 * on a private message, then the name and a colon. Group 2 is From/To, group 3 the name, group 4
 	 * whatever follows the colon (empty in the chatbox's sender column; the message on a split-PM line).
 	 */
-	static final Pattern SENDER_SHOWN = Pattern.compile("^\\s*((?:\\[[^\\]]*\\]\\s*)*)(?:(From|To)\\s+)?([^:\\[\\]]{1,24}):(.*)$", Pattern.DOTALL);
+	static final Pattern SENDER_SHOWN = compile("^\\s*((?:\\[[^\\]]*\\]\\s*)*)(?:(From|To)\\s+)?([^:\\[\\]]{1,24}):(.*)$", DOTALL);
 	/** Chat kinds a screenshot can leave out (PluginConfigResponse.Me.Hide), as bits; 0 = keep. */
 	static final int PM = 1, PUBLIC = 2, CLAN_OTHERS = 4, CLAN_SELF = 8, CHANNEL = 16, GROUP = 32;
 	static final String[] HIDE_KEYS = {"pm", "public", "clanOthers", "clanSelf", "channel", "group"};
@@ -352,7 +353,7 @@ class ChatFlair {
 		return mask;
 	}
 
-	static final Pattern BRACKET = Pattern.compile("\\[([^\\]]*)\\]");
+	static final Pattern BRACKET = compile("\\[([^\\]]*)\\]");
 
 	/**
 	 * Which kind of chat a chatbox SENDER COLUMN's text is ("From Bob:", "[Clan] Bob:", "Bob:"), given
@@ -378,7 +379,7 @@ class ChatFlair {
 	}
 
 	/** Leading "[channel]" / "[timestamp]" groups and spaces before a broadcast's text. */
-	static final Pattern LEAD = Pattern.compile("^(?:\\s*\\[[^\\]]*\\])*\\s*");
+	static final Pattern LEAD = compile("^(?:\\s*\\[[^\\]]*\\])*\\s*");
 
 	/**
 	 * A chatbox SENDER COLUMN's text ("Name:", "[Clan] <icons>Name:", "From Name:", "To Name:") with the
