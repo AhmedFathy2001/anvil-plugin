@@ -27,13 +27,13 @@ public class SidebarRefreshTest
 			p[0] = new AnvilSidebarPanel(ds, api, null, null, null, null, null);
 			p[0].onScreen = true;
 			p[0].refresh(true);
-			assertEquals("Refreshing…", p[0].refreshButton.getText());
+			assertEquals("Refreshing…", p[0].refreshBtn.getText());
 		});
 		boolean[] back = new boolean[1];
 		while (!back[0]) {
-			SwingUtilities.invokeAndWait(() -> back[0] = p[0].refreshButton.isEnabled());
+			SwingUtilities.invokeAndWait(() -> back[0] = p[0].refreshBtn.isEnabled());
 		}
-		SwingUtilities.invokeAndWait(() -> assertEquals("Refresh", p[0].refreshButton.getText()));
+		SwingUtilities.invokeAndWait(() -> assertEquals("Refresh", p[0].refreshBtn.getText()));
 		assertTrue(back[0]);
 	}
 }
