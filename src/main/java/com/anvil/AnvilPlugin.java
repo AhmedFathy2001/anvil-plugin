@@ -3315,6 +3315,11 @@ public class AnvilPlugin extends Plugin {
 				foundItem = found.group("item").toLowerCase(ROOT);
 				foundTick = tick();
 			}
+			// Pyramid Plunder's sceptre on the floor (a full pack): the line is the drop. One stack: every form is named alike.
+			if (full("loot.plunder_floor", stripped) != null) {
+				var st = trackedStacks("Pharaoh's sceptre", 1);
+				if (!st.isEmpty()) processLoot("Pyramid Plunder", st.subList(0, 1), "event");
+			}
 			// LMS win: the line arrives as the game ends, with BR_INGAME up or just cleared.
 			if (full("lms.victory", stripped.trim()) != null && !lmsPlaced && (lmsInGame || tick() - lmsEndedTick <= 5)) recordLmsPlacement(1);
 			var larran = full("chest.larran", stripped);
