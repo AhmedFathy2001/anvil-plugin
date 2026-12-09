@@ -3896,7 +3896,7 @@ public class AnvilPlugin extends Plugin {
 			// Opted out of popups for their own drops: the drop still counts, only the banner and its
 			// sound are skipped.
 			// Only a finished tile pops up; progress is the chat line and the panel.
-			if (r.have >= r.of && config.selfTileBanner() && bannerOv.show(r.label, (int) r.have, (int) r.of)) bannerSnd();
+			if (r.have >= r.of && config.selfTileBanner() && bannerOv.show(words(r.t), r.label, (int) r.have, (int) r.of)) bannerSnd();
 			// Marked even when the popup is off — otherwise the TEAM banner would announce the same
 			// tile a poll later, which is the popup they just turned off arriving by another door.
 			// This drop completed the tile locally — suppress the duplicate team-completion banner.
@@ -6041,6 +6041,15 @@ public class AnvilPlugin extends Plugin {
 		return fresh;
 	}
 
+	static final String[] BINGO_WORDS = {"Anvil Bingo", "Tile complete!", "Progress:"};
+
+	/** A tile's banner words: its board's own (config tileWords), else a bingo's. */
+	String[] words(int tile) {
+		var c = site;
+		if (c != null && c.tileWords != null) for (var g : c.tileWords) if (g.t != null && g.t.contains(tile) && g.w != null && g.w.size() == 3) return g.w.toArray(new String[0]);
+		return BINGO_WORDS;
+	}
+
 	/** The board a completion is on: its tag, else the addressed board's. */
 	static int boardOf(PluginConfigResponse cfg, CompletedTile t) { return t.board != null ? t.board.eventId : cfg.event != null ? cfg.event.id : 0; }
 
@@ -6061,7 +6070,8 @@ public class AnvilPlugin extends Plugin {
 		if (panel != null) invokeLater(panel::tileCompleted);
 		if (!config.teamCompletionBanner()) return false;
 		// A drop's own popup already showed it complete: no second popup, but the chat line still says so.
-		if (!shownT.contains(tileId) && bannerOv.show("Anvil Bingo", "Tile complete!", label)) bannerSnd();
+		var w = words(tileId);
+		if (!shownT.contains(tileId) && bannerOv.show(w[0], w[1], label)) bannerSnd();
 		return true;
 	}
 
@@ -6120,7 +6130,7 @@ public class AnvilPlugin extends Plugin {
 		var shown = new HashSet<Integer>();
 		for (var t : cfg.completedTiles) if (t.partOf != null && shownT.contains(t.tileId)) shown.add(t.partOf);
 		newlyDone.stream().filter(t -> !shown.contains(t.tileId)).max(Comparator.comparingInt(t -> t.points))
-			.ifPresent(t -> { if (bannerOv.show("Anvil Bingo", "Tile complete!", t.label)) bannerSnd(); });
+			.ifPresent(t -> { var w = words(t.tileId); if (bannerOv.show(w[0], w[1], t.label)) bannerSnd(); });
 		// A persistent chat line for EVERY newly-completed tile (including the bannered one) — the
 		// banner is easy to miss, so leave a record naming who finished it. Stat/manual completions
 		// carry no crediting player, so those just say "Tile complete: <label>!".
