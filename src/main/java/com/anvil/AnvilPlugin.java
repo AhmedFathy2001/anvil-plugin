@@ -3473,6 +3473,9 @@ public class AnvilPlugin extends Plugin {
 			int elemental = parseCount(energy.group("elemental")), catalytic = parseCount(energy.group("catalytic"));
 			if (!noTrack()) emit(rules.kill(Map.of(GOTR_ELEMENTAL, elemental, GOTR_CATALYTIC, catalytic, GOTR_ENERGY_TOTAL, elemental + catalytic), null, null));
 		}
+		// The lifetime rifts total the hiscores count, live at each game's end instead of after logout.
+		var rifts = find("activity.rifts_closed", plain);
+		if (rifts != null && statOk() && execLive()) actPush.queue(Map.of("riftsClosed", parseCount(rifts.group("count"))));
 		// (PvP-kill tiles are credited off the victim's death in onActorDeath — damage-attributed,
 		// so it works for loot-key kills where no reliable "you defeated X" chat line exists.)
 		var clogLine = find("clog.unlock", plain);
