@@ -77,6 +77,16 @@ public class TimedClearParserTest
 		// 25-minute tile. Reject the per-room, per-challenge, and rooms-only aggregate lines.
 		assertNull(TimedClearParser.durationSecs("Challenge complete: The Wardens. Duration: 7:05"));
 		assertNull(TimedClearParser.durationSecs("Challenge time: 10:23"));
+		// CoX rooms and ToB waves print their own durations too: room times, never the clear.
+		assertNull(TimedClearParser.durationSecs("Combat room `Shamans` complete! Duration: 2:43 Total: 9:31"));
+		assertNull(TimedClearParser.durationSecs("Wave 'Xarpus' (Hard Mode) complete!Duration: 2:43 Total: 13:11"));
+		assertNull(TimedClearParser.durationSecs("Puzzle `Crabs` complete! Duration: 1:06 Total: 2:14"));
+		assertNull(TimedClearParser.durationSecs("Upper level complete! Duration: 9:51"));
+		// ToB's last wave line carries Verzik's 5:01 and the raid's 18:11: the clear is the 18:11.
+		assertEquals(Integer.valueOf(1091), TimedClearParser.durationSecs(
+			"Wave 'The Final Challenge' (Hard Mode) complete!Duration: 5:01Theatre of Blood completion time: 18:11. Personal best: 17:11"));
+		// The Colosseum's own wave line is a run step, not a ToB wave: it still parses.
+		assertEquals(Integer.valueOf(2012), TimedClearParser.durationSecs("Wave 12 completed! Wave duration: 33:32.40"));
 		assertNull(TimedClearParser.durationSecs(
 			"Tombs of Amascut: Expert Mode challenge completion time: 30:16. Personal best: 16:08"));
 		// But "Challenge duration:" (Gauntlet / Corrupted Gauntlet / TzHaar-Ket-Rak) is a real

@@ -78,6 +78,9 @@ class TimedClearParser {
 	static Integer durationSecs(String message) {
 		if (message == null) return null;
 		var lower = message.toLowerCase();
+		// ToB's last wave line also carries the raid's time: read the clear from there (timed.raid_total).
+		var total = ChatPatterns.find("timed.raid_total", lower);
+		if (total != null) lower = lower.substring(total.start());
 		// A ToA per-room / per-challenge sub-time — never the raid clear time. Ignore it so a
 		// slow raid can't pass a timed tile off a fast final room (see RAID_SUBTIME).
 		if (ChatPatterns.find("timed.raid_subtime", lower) != null) return null;

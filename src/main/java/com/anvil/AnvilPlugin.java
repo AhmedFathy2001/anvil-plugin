@@ -3224,6 +3224,11 @@ public class AnvilPlugin extends Plugin {
 		// movement with it once a coffer reading shows the money.
 		if (ct == CLAN_MESSAGE) cofferSay(msg);
 		if (ct == GAMEMESSAGE && plain.startsWith("The raid has begun")) coxBegun = true;
+		// A raid room's time line, kept as printed for the clear (the site reads the room and time).
+		if ((ct == GAMEMESSAGE || ct == FRIENDSCHATNOTIFICATION) && find("raid.room", plain) != null) {
+			raidRooms.add(plain);
+			if (raidRooms.size() > 30) raidRooms.remove(0);
+		}
 		// On a game-mode world the site turns the game's announcements into relic/area/task posts.
 		if (ct == GAMEMESSAGE && config.shareSeasonal() && ownSave(client.getWorldType())) modeLines.offer(msg, now());
 		if (ct == GAMEMESSAGE || ct == SPAM || ct == TRADE) watchLine(plain);
@@ -4642,7 +4647,7 @@ public class AnvilPlugin extends Plugin {
 	boolean encDirty;
 	WorldPoint encAt;
 	NPC encFoe;
-	JsonArray coxRooms;
+	JsonArray coxRooms, raidRooms = new JsonArray();
 
 	@Subscribe
 	void onRaidScouted(RaidScouted e) {
@@ -5171,10 +5176,14 @@ public class AnvilPlugin extends Plugin {
 		var scale = cox ? varbit(RAIDS_CLIENT_PARTYSIZE_SCALED) : 0;
 		Object[] kv = {"key", key, "sec", seconds, "party", party, "scale", scale > 0 ? scale : null, "deaths", instDied,
 				"mates", team.isEmpty() ? null : mates, "all", !team.isEmpty() && mates == seen.size() && party <= seen.size() ? true : null, "kc", countLine(key), "lvl", null};
+		var rm = raidRooms;
+		raidRooms = new JsonArray();
 		IntConsumer send = level -> {
 			var a = kv.clone();
 			a[a.length - 1] = level > 0 ? level : null;
-			emit(raid(a));
+			var o = raid(a);
+			if (rm.size() > 0) o.facts.get(0).add("rm", rm);
+			emit(o);
 		};
 		if (!isToa(key)) send.accept(0);
 		else {
