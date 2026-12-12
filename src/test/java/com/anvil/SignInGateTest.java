@@ -87,5 +87,10 @@ public class SignInGateTest
 		assertEquals("push.anvilosrs.com", c.openPushDirect(false, 0, "", quiet).request().url().host());
 		c.pushHost = "evil.example";
 		assertEquals("not a subdomain: the site's own", "anvilosrs.com", c.openPushDirect(false, 0, "", quiet).request().url().host());
+		c.pushHost = "other.anvilosrs.com";
+		assertEquals("only the one pinned host, not any subdomain", "anvilosrs.com", c.openPushDirect(false, 0, "", quiet).request().url().host());
+		// The reachability check never dials a host the site named unless it is the pinned one.
+		c.pushHost = "evil.example";
+		assertFalse(c.pushReachable());
 	}
 }
