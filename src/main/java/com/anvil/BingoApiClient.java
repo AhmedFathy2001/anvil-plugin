@@ -67,7 +67,9 @@ public class BingoApiClient {
 	// a Deadman or Leagues drop from a main-game one wherever it lands, and copied into each
 	// notification so one resent later still says where it really happened. Null off a world.
 	volatile String worldTypes, worldActivity;
-	/** The site's push socket host (config server.push), when not its own: honoured only as a subdomain of it. */
+	/** The only push socket host the plugin connects to; the site's config (server.push) can only turn it on. */
+	static final String PUSH_HOST = "push.anvilosrs.com";
+	/** The site's push socket host (config server.push): honoured only when it is {@link #PUSH_HOST}. */
 	volatile String pushHost;
 	/** The push host would not connect (an ISP blocking it): the socket uses the site's own address until {@link #pushReachable}. */
 	volatile boolean pushViaSite;
@@ -330,16 +332,14 @@ public class BingoApiClient {
 		if (!isConfigured() || ask == null) return null;
 		var path = ask.encodedPath() + (ask.encodedQuery() == null ? "" : "?" + ask.encodedQuery());
 		var url = ask.newBuilder().encodedPath("/api/plugin/push/ws").query(null).build();
-		var h = pushHost;
-		if (!pushViaSite && h != null && h.endsWith("." + url.host())) url = url.newBuilder().host(h).build();
+		if (!pushViaSite && PUSH_HOST.equals(pushHost)) url = url.newBuilder().host(PUSH_HOST).build();
 		return pushClient.newWebSocket(authReq(url.toString()).header("X-Anvil-Ticket-Path", path).build(), listener);
 	}
 
 	/** The push host answers plain HTTP again (its /api/version), so the socket can move back to it. */
 	boolean pushReachable() {
-		var h = pushHost;
-		if (h == null) return false;
-		try (var r = readClient.newCall(plain("https://" + h + "/api/version").build()).execute()) {
+		if (!PUSH_HOST.equals(pushHost)) return false;
+		try (var r = readClient.newCall(plain("https://" + PUSH_HOST + "/api/version").build()).execute()) {
 			return r.isSuccessful();
 		} catch (IOException | RuntimeException e) {
 			return false;
