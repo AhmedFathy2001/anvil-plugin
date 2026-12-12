@@ -154,6 +154,14 @@ class PluginConfigResponse {
 	BoardTally board;
 
 	/** Earned/total for the board as a whole — points on a points board, tiles otherwise. */
+	/** A board's own banner words (a goals board: "Anvil Goals", "Goal reached!") for the tiles listed. Null on older sites. */
+	List<TileWords> tileWords;
+
+	static class TileWords {
+		List<String> w; // top, done, progress
+		List<Integer> t;
+	}
+
 	static class BoardTally {
 		int tilesComplete, tilesTotal;
 	}

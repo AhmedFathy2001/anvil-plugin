@@ -65,8 +65,8 @@ public class BingoClogBannerOverlay extends Overlay {
 		bodyFont = FontManager.getRunescapeSmallFont();
 	}
 
-	/** Backwards-compatible entry point used by the existing drop call site. */
-	boolean show(String label, int current, int required) { return show("Anvil Bingo", current >= required ? "Tile complete!" : "Progress:", required > 1 ? label + " (" + current + "/" + required + ")" : label); }
+	/** A tile's banner in its board's words ({@code w}: top, done, progress; AnvilPlugin.words). */
+	boolean show(String[] w, String label, int current, int required) { return show(w[0], current >= required ? w[1] : w[2], required > 1 ? label + " (" + current + "/" + required + ")" : label); }
 
 	/** Full three-line control. False when it folded into the "+N more" banner (play no sound). */
 	boolean show(String top, String middle, String bottom) {
