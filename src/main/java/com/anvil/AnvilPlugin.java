@@ -75,7 +75,6 @@ import net.runelite.client.util.*;
 
 import javax.imageio.*;
 import javax.inject.*;
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
 import java.awt.*;
@@ -93,7 +92,7 @@ import java.util.concurrent.locks.*;
 @Slf4j
 @PluginDescriptor(
 		name = "Anvil",
-		description = "Companion plugin for the Anvil clan-events platform — codeword overlay, auto-submits tracked bingo drops, clan Discord notifications",
+		description = "Companion plugin for Anvil, for players, streamers and clans: tile auto-credit, tracking, profile sync and Discord posts",
 		tags = {"anvil", "bingo", "overlay", "drops", "loot", "clan", "event"},
 		// Required by getPluginDirectory(), which throws without it — the directory is named after it.
 		internalName = "anvil",
@@ -372,11 +371,6 @@ public class AnvilPlugin extends Plugin {
 	DeathAttribution killers = new DeathAttribution();
 
 	ScheduledExecutorService executor;
-	ObsClips obs;
-	/** The clip hotkey's last press, until the moments reply says whether it made a clip. */
-	volatile String clipPress;
-	/** Where per-client clips go (Source Record is pointed here): inside the plugin's own folder, on each machine. */
-	Filepath clipsDir;
 	// The startup retries and the 30s loop, cancelled explicitly on shutdown.
 	List<ScheduledFuture<?>> loopFuts = new ArrayList<>();
 
@@ -1152,7 +1146,6 @@ public class AnvilPlugin extends Plugin {
 			var rc = new ResponseDiskCache(gson);
 			rc.setDir(pDir.join("cache"));
 			respCache = rc;
-			clipsDir = pDir.join("clips");
 			api.setDiskCache(rc);
 		} catch (Exception e) {
 			log.warn("No plugin directory", e);
@@ -1229,52 +1222,12 @@ public class AnvilPlugin extends Plugin {
 		navButton = NavigationButton.builder().tooltip("Anvil progress").icon(ImageUtil.loadImageResource(getClass(), "/com/anvil/sidebar_icon.png")).priority(7).panel(panel).build();
 		clientToolbar.addNavigation(navButton);
 		keyManager.registerKeyListener(eventChatKey);
-		keyManager.registerKeyListener(clipKey);
 		// Registered now: a chat icon's index only exists once it has loaded, and the first line drawn
 		// before that went without it.
 		relayIcon();
 
 		resetDoneBase();
 		executor = Executors.newSingleThreadScheduledExecutor();
-		obs = new ObsClips(api.pushClient, (p, t) -> {
-			if (t != null) http(() -> postClip(p, t));
-		});
-		obs.say = this::warn;
-		// Main-buffer clips: asked once, at the login screen, whether OBS may record into our folder while RuneLite runs.
-		// Internal keys never start with "obs": a change to one of those reconnects OBS (mid-switch, that dropped the restart).
-		obs.handle = config.obsFolder();
-		obs.theirs = cfgGet("clipFolderTheirs");
-		obs.keep = v -> {
-			obs.theirs = v;
-			cfgSet("clipFolderTheirs", v);
-		};
-		obs.offer = () -> {
-			obsAsk = cfgGet("clipFolderAsked") == null;
-			if (client.getGameState() == LOGIN_SCREEN) askObs();
-		};
-		var cd = clipsDir;
-		// Our clips folder (one per character inside) exists, OBS is told its path for this machine, clips over 7 days old go.
-		if (cd != null) executor.execute(() -> {
-			try {
-				cd.createDirectories();
-				obs.mk = n -> {
-					try {
-						cd.join(n).createDirectories();
-					} catch (Exception e) {
-					}
-				};
-				obs.dir = cd.toString();
-				obs.root = cd;
-				// clips/obs: OBS's main buffer, with the player's own recordings while RuneLite runs. Never swept.
-				var keepers = cd.join("obs");
-				keepers.createDirectories();
-				try (var s = cd.walk(2)) {
-					for (var f : (Iterable<Filepath>) s::iterator)
-						if (f.isFile() && !f.startsWith(keepers) && now() - f.getLastModifiedTime().toMillis() > 7 * 86_400_000L) f.deleteIfExists();
-				}
-			} catch (Exception e) {
-			}
-		});
 		api.tunnel = sock = new PushSocket(api, executor, gson, m -> {
 			// A view from the live push (docs/PLUGIN_WIRE.md), applied off the socket's thread.
 			// A relayed line goes straight to the client thread: queued behind the executor's other work (a
@@ -1356,8 +1309,6 @@ public class AnvilPlugin extends Plugin {
 		// Refresh config every 30 seconds + retry pending submissions + refresh schedule.
 		// Wrap in try/catch — an uncaught throw inside a scheduleAtFixedRate task silently
 		// cancels the task forever, so a single hiccup would stop all future refreshes.
-		// OBS on its own 5s beat, so one opened after RuneLite is found within seconds.
-		loopFuts.add(executor.scheduleWithFixedDelay(() -> safely("obs", () -> obs.tick(me() != null && me().clips, me() != null && me().clipsPerWindow, curRsn(), config.obsHost(), config.obsPort(), config.obsPassword())), 5, 5, SECONDS));
 		loopFuts.add(executor.scheduleAtFixedRate(() -> {
 			// With the live push up, the site says when something moved; these are only its backstop.
 			// Logged out (login refreshes at once) or the site not answering: every 2 minutes, not every tick.
@@ -1569,7 +1520,6 @@ public class AnvilPlugin extends Plugin {
 
 	protected void shutDown() {
 		keyManager.unregisterKeyListener(eventChatKey);
-		keyManager.unregisterKeyListener(clipKey);
 		onClientLater(this::unflairAll);
 		invokeLater(() -> {
 			watch(null);
@@ -1631,10 +1581,6 @@ public class AnvilPlugin extends Plugin {
 		var save = stashPushes();
 		if (save != null) sharedExec.submit(save);
 		if (sock != null) sock.scope(null);
-		if (obs != null) {
-			obs.restore();
-			obs.close();
-		}
 		if (executor != null) {
 			executor.shutdownNow();
 			executor = null;
@@ -1845,14 +1791,6 @@ public class AnvilPlugin extends Plugin {
 			forgetItems();
 			cfgSet("itemsWiped", config.shareItems() ? "" : "|");
 			if (config.shareItems()) onClient(() -> SHARED.keySet().forEach(id -> seeItems(id, client.getItemContainer(id))));
-		}
-		if (key.startsWith("obs") && obs != null) {
-			// Turned off: their folder back now. Either way the reconnect applies it.
-			if ("obsFolder".equals(key)) {
-				if (!config.obsFolder()) obs.giveBack();
-				obs.handle = config.obsFolder();
-			}
-			obs.close();
 		}
 		if (isInternalStateKey(key)) return;
 		configureApiClient();
@@ -2509,7 +2447,6 @@ public class AnvilPlugin extends Plugin {
 		// session forgets the baselines — the next account's balances are not this one's.
 		var gs = e.getGameState();
 		boolean on = gs == LOGGED_IN, off = gs == LOGIN_SCREEN, hop = gs == HOPPING;
-		if (off) askObs();
 		if (on || off) markSeasonal();
 		// The relay's public room is the world: a hop (or a log in) re-tickets it.
 		if (on) pushSoon();
@@ -3473,6 +3410,9 @@ public class AnvilPlugin extends Plugin {
 			int elemental = parseCount(energy.group("elemental")), catalytic = parseCount(energy.group("catalytic"));
 			if (!noTrack()) emit(rules.kill(Map.of(GOTR_ELEMENTAL, elemental, GOTR_CATALYTIC, catalytic, GOTR_ENERGY_TOTAL, elemental + catalytic), null, null));
 		}
+		// The lifetime rifts total the hiscores count, live at each game's end instead of after logout.
+		var rifts = find("activity.rifts_closed", plain);
+		if (rifts != null && statOk() && execLive()) actPush.queue(Map.of("riftsClosed", parseCount(rifts.group("count"))));
 		// (PvP-kill tiles are credited off the victim's death in onActorDeath — damage-attributed,
 		// so it works for loot-key kills where no reliable "you defeated X" chat line exists.)
 		var clogLine = find("clog.unlock", plain);
@@ -5762,20 +5702,6 @@ public class AnvilPlugin extends Plugin {
 	void onClientShutdown(ClientShutdown e) {
 		var save = stashPushes();
 		if (save != null) e.waitFor(sharedExec.submit(save));
-		// OBS: the player's folder back and the buffers we started stopped (a plugin's shutDown doesn't run when
-		// the client closes). The client waits until those went out, 1.5s at most.
-		var ws = obs == null ? null : obs.ws;
-		if (ws == null) return;
-		obs.restore();
-		var sent = new CompletableFuture<Void>();
-		long end = now() + 1_500;
-		Runnable[] check = {null};
-		check[0] = () -> {
-			if (ws.queueSize() == 0 || now() > end) sent.complete(null);
-			else sharedExec.schedule(check[0], 50, MILLISECONDS);
-		};
-		sharedExec.execute(check[0]);
-		e.waitFor(sent);
 	}
 
 	void flushSyncs() {
@@ -8283,37 +8209,6 @@ public class AnvilPlugin extends Plugin {
 			var o = reply == null ? new JsonObject() : gson.fromJson(reply, JsonObject.class);
 			if (o.has("huntProofs")) for (var el : o.getAsJsonArray("huntProofs")) huntReady(el.getAsJsonObject().get("itemId").getAsInt(), el.getAsJsonObject().get("key").getAsString(), null);
 			if (o.has("deathProofs")) for (var el : o.getAsJsonArray("deathProofs")) huntReady(DEATH_SHOT, el.getAsString(), null);
-			// Clips to save: the site's token for posting each (null: kept in the OBS folder), at saveAt.
-			var k = clipPress;
-			var mine = false;
-			if (o.has("clips")) for (var el : o.getAsJsonArray("clips")) {
-				var c = el.getAsJsonObject();
-				var tk = c.get("token");
-				var t = tk == null || tk.isJsonNull() ? null : tk.getAsString();
-				if (t == null) warn(msg("clipNowhere"));
-				var me = k != null && k.equals(str(c, "key"));
-				// An automatic clip says what it's clipping (the hotkey already said "clipping...").
-				var what = str(c, "label");
-				// A chat line only: a popup here read as a tile.
-				if (!me && t != null && what != null) tell("Clipping: " + what);
-				mine |= me;
-				// RuneLite's shared scheduler, not ours: the save is one socket message and must land on time,
-				// never queued behind a slow upload (the buffer only holds the last 20 seconds).
-				sharedExec.schedule(() -> { if (execLive()) obs.save(t); }, max(0, c.get("saveAt").getAsLong() - now()), MILLISECONDS);
-			}
-			// The hotkey's press went up in this batch and made no clip of its own: the site says why.
-			if (k != null && batch.stream().anyMatch(m -> k.equals(m.key))) {
-				clipPress = null;
-				String why = null;
-				int wait = 0;
-				if (o.has("clipSkips")) for (var el : o.getAsJsonArray("clipSkips")) {
-					var c = el.getAsJsonObject();
-					if (!k.equals(str(c, "key"))) continue;
-					why = str(c, "why");
-					wait = c.has("retryIn") ? c.get("retryIn").getAsInt() : 0;
-				}
-				if (!mine) warn(msg("joined".equals(why) || "limit".equals(why) ? "clip." + why : "clip.none", max(1, (wait + 59) / 60)));
-			}
 		} catch (RuntimeException e) {
 		}
 		// A death can take points off (Boss Rush), a hunt drop adds them: show the new score and the
@@ -8321,54 +8216,6 @@ public class AnvilPlugin extends Plugin {
 		if (batch.stream().anyMatch(m -> "death".equals(m.kind)) || (reply != null && reply.contains("\"huntProofs\""))) boardMoved();
 		// More than one batch's worth waiting (a long offline stretch) — keep going.
 		if (!moments.isEmpty()) momSoon();
-	}
-
-	/** Off the client thread: post a saved clip under its token; one retry on a network failure, else it stays in the OBS folder. */
-	void postClip(String path, String token) { postClip(path, token, true); }
-
-	/** The file always stays on disk; too big is just not sent, and busy is tried once more a minute later. */
-	void postClip(String path, String token, boolean retry) {
-		var f = obs.clip(config.obsHost(), path);
-		long size;
-		try {
-			size = f == null ? -1 : f.size();
-		} catch (IOException e) {
-			size = -1;
-		}
-		// Too big is checked before reading: nothing over 30 MB is ever loaded.
-		if (size > 30 << 20) { warn(msg("clip.413")); return; }
-		var bytes = size < 0 ? null : DiskFiles.read(f);
-		if (bytes == null) { warn(msg("clip.unreadable")); return; }
-		for (int i = 0; i < 2; i++) try {
-			var code = api.postClip(f.getFileName(), bytes, token);
-			if (code == 503 && retry) {
-				warn(msg("clip.retry"));
-				sharedExec.schedule(() -> http(() -> postClip(path, token, false)), 60, SECONDS);
-				return;
-			}
-			tell(code == 200 ? DONE : WARN, msg(Set.of(200, 204, 413, 503).contains(code) ? "clip." + code : "clip.other", code));
-			return;
-		} catch (IOException e) {
-			if (i == 1) warn(msg("clip.offline"));
-		}
-	}
-
-	/** OBS saves the main buffer outside our folder and the player hasn't been asked: ask at the next login screen. */
-	volatile boolean obsAsk;
-
-	/**
-	 * At the login screen, never mid-game: may OBS record into Anvil's clips folder while RuneLite runs?
-	 * Asked once; yes points it there now and on every start, and puts the player's own folder back on close.
-	 */
-	void askObs() {
-		if (!obsAsk) return;
-		obsAsk = false;
-		invokeLater(() -> {
-			var yes = JOptionPane.showConfirmDialog(panel, msg("obsAsk"), "Anvil clips", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
-			cfgSet("clipFolderAsked", "1");
-			// The setting holds the answer (it reconnects OBS, which points the folder on connect).
-			configManager.setConfiguration("osrsbingo", "obsFolder", yes);
-		});
 	}
 
 	/** Item hunt drops: item id → {screenshot, the site's key for it, when}. Whichever lands second sends it. */
@@ -10023,25 +9870,6 @@ public class AnvilPlugin extends Plugin {
 	int evChatAt;
 	net.runelite.client.game.chatbox.ChatboxTextInput evInput;
 	int relayIcon = -1;
-
-	/** Clip now: a 'clip' moment the site always clips while Clips is on, with the raid (placed) and the foe as its caption. */
-	final HotkeyListener clipKey = new HotkeyListener(() -> config.clipKey()) {
-		public void hotkeyPressed() {
-			onClient(() -> {
-				var me = me();
-				var now = now();
-				if (me == null || !me.clips || !momOk()) {
-					warn(msg("clip.off"));
-					return;
-				}
-				var foe = lastTarget != null && now - targetAt <= 30_000 ? lastTarget : null;
-				clipPress = "clip|" + now;
-				moments.record(placed(new Moment("clip", null, null, 1, null, foe, null, null, now, clipPress)));
-				momSoon(500);
-				tell("Clipping...");
-			});
-		}
-	};
 
 	final HotkeyListener eventChatKey = new HotkeyListener(() -> config.eventChatKey()) {
 		public void hotkeyPressed() {

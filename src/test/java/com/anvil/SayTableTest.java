@@ -15,6 +15,6 @@ public class SayTableTest
 		assertTrue("say.json didn't parse", rows.size() > 100);
 		var keys = new HashSet<String>();
 		for (var r : rows) assertTrue("duplicate key " + r.get(0), keys.add(r.get(0)));
-		assertTrue(keys.contains("obsAsk") && keys.contains("obsOutside") && keys.contains("obsNotShown"));
+		assertTrue(keys.contains("copied") && keys.contains("bannerSoundsAdded") && keys.contains("addClipTip"));
 	}
 }

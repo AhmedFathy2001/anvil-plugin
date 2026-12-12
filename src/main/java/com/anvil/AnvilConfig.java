@@ -29,9 +29,6 @@ public interface AnvilConfig extends Config {
 	@ConfigSection(name = "Event chat", description = "Your boards' event chat in the chatbox. Which boards: Anvil website, Settings > In-game chat.", position = 8, closedByDefault = true)
 	String eventSection = "eventSection";
 
-	@ConfigSection(name = "Clips (OBS)", description = "Where OBS is, for clips (turned on on the Anvil website). OBS needs its WebSocket server and Replay Buffer on.", position = 10, closedByDefault = true)
-	String obsSection = "obsSection";
-
 	@ConfigItem(keyName = "chatFeed", name = "Anvil messages in chat", description = "Print the feed in your chatbox as it happens: big drops, pets and achievements, your teammates' tile progress, other teams' finished tiles. The panel's Feed tab works either way.", position = 1, section = chatSection)
 	default boolean chatFeed() { return true; }
 
@@ -157,19 +154,4 @@ public interface AnvilConfig extends Config {
 
 	@ConfigItem(keyName = "tripAutoOpen", name = "Open the pre-trip check in the panel", description = "Closing the bank before a boss or raid opens the check in the panel. Off, it's in Lookup > Guides and the You tab.", position = 9, section = profileSection)
 	default boolean tripAutoOpen() { return true; }
-
-	@ConfigItem(keyName = "obsHost", name = "OBS host", description = "Clips are only read from OBS on this computer.", position = 0, section = obsSection)
-	default String obsHost() { return "localhost"; }
-
-	@ConfigItem(keyName = "obsPort", name = "OBS port", description = "OBS WebSocket server port.", position = 1, section = obsSection)
-	default int obsPort() { return 4455; }
-
-	@ConfigItem(keyName = "obsPassword", name = "OBS password", description = "OBS WebSocket server password, if set.", position = 2, section = obsSection, secret = true)
-	default String obsPassword() { return ""; }
-
-	@ConfigItem(keyName = "clipKey", name = "Clip hotkey", description = "Clip the last moments now (Clips on in your Anvil settings).", position = 3, section = obsSection)
-	default Keybind clipKey() { return Keybind.NOT_SET; }
-
-	@ConfigItem(keyName = "obsFolder", name = "OBS saves into Anvil's folder", description = "While RuneLite is open, OBS's recording folder points at Anvil's clips folder, so OBS's main replay buffer can be posted. Your own folder comes back when RuneLite closes or this is turned off.", position = 4, section = obsSection)
-	default boolean obsFolder() { return false; }
 }
