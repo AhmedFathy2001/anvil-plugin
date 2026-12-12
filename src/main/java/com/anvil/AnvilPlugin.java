@@ -3225,7 +3225,7 @@ public class AnvilPlugin extends Plugin {
 		if (ct == CLAN_MESSAGE) cofferSay(msg);
 		if (ct == GAMEMESSAGE && plain.startsWith("The raid has begun")) coxBegun = true;
 		// A raid room's time line, kept as printed for the clear (the site reads the room and time).
-		if (ct == GAMEMESSAGE && find("raid.room", plain) != null) {
+		if ((ct == GAMEMESSAGE || ct == FRIENDSCHATNOTIFICATION) && find("raid.room", plain) != null) {
 			raidRooms.add(plain);
 			if (raidRooms.size() > 30) raidRooms.remove(0);
 		}
