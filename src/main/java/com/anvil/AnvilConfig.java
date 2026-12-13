@@ -103,6 +103,10 @@ public interface AnvilConfig extends Config {
 	@ConfigItem(keyName = "selfTileBanner", name = "My tile popups", description = "Show a popup when your own drop progresses or completes a tile; off still tracks quietly.", position = 4, section = bingoSection)
 	default boolean selfTileBanner() { return true; }
 
+	// TEMP (dev test, remove before the hub): tick to play a sample tile popup; it unticks itself.
+	@ConfigItem(keyName = "testPopup", name = "Test tile popup", description = "Plays a sample tile popup.", position = 5, section = bingoSection)
+	default boolean testPopup() { return false; }
+
 	// No longer names a folder to drop files into. The clips live in the plugin's own directory
 	// now, which is not somewhere to send people rummaging — "Add sounds" copies them in, and
 	// "Copy folder path" in the same panel hands over the location for anyone who wants it.

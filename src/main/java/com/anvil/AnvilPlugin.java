@@ -1776,6 +1776,15 @@ public class AnvilPlugin extends Plugin {
 	@Subscribe void onConfigChanged(ConfigChanged e) {
 		if (!"osrsbingo".equals(e.getGroup())) return;
 		var key = e.getKey();
+		// TEMP (dev test, remove before the hub): one click plays a progress popup then a finished one.
+		if ("testPopup".equals(key) && "true".equals(e.getNewValue())) {
+			configManager.setConfiguration("osrsbingo", "testPopup", false);
+			clientThread.invokeLater(() -> {
+				popup("Anvil Bingo", "Progress:", "2x malicious ashes (1/2)");
+				if (popup("Anvil Bingo", "Tile complete!", "2x malicious ashes (2/2)")) bannerSnd();
+			});
+			return;
+		}
 		// The plugin's own bookkeeping (recap counters, sync state, nudges) is persisted from the
 		// client thread, often several keys at once — none of it changes what the site sends back.
 		// Colours off (or the plugin about to stop): show the game's own plain text at once, rather
@@ -3845,14 +3854,18 @@ public class AnvilPlugin extends Plugin {
 			// sound are skipped.
 			// Progress pops up too ("Progress: label (2/3)"), so a drop that counts is plain to see; only a
 			// finished tile plays the sound.
-			if (config.selfTileBanner() && bannerOv.show(words(r.t), r.label, (int) r.have, (int) r.of) && r.have >= r.of) bannerSnd();
+			if (config.selfTileBanner()) {
+				var w = words(r.t);
+				var done = r.have >= r.of;
+				if (popup(w[0], done ? w[1] : w[2], r.of > 1 ? r.label + " (" + r.have + "/" + r.of + ")" : r.label) && done) bannerSnd();
+			}
 			// Marked even when the popup is off — otherwise the TEAM banner would announce the same
 			// tile a poll later, which is the popup they just turned off arriving by another door.
 			// This drop completed the tile locally — suppress the duplicate team-completion banner.
 			if (r.have >= r.of) shownT.add(r.t);
 		});
 		// The same "My tile popups" switch covers an item hunt's drops.
-		o.banners.forEach(b -> { if (config.selfTileBanner() && bannerOv.show(b[0], b[1], b[2])) bannerSnd(); });
+		o.banners.forEach(b -> { if (config.selfTileBanner() && popup(b[0], b[1], b[2])) bannerSnd(); });
 		// Client thread: an item hunt target just dropped. The at-drop frame now and the settled one a moment
 		// later, stacked like a bingo proof, held until the moments reply names its key. A bonus picture for
 		// the clan's Discord post: nothing waits for it, and a drop never needs it to count.
@@ -5995,6 +6008,50 @@ public class AnvilPlugin extends Plugin {
 	static final String[] BINGO_WORDS = {"Anvil Bingo", "Tile complete!", "Progress:"};
 
 	/** A tile's banner words: its board's own (config tileWords), else a bingo's. */
+	/**
+	 * A popup in the game's own notification box (the collection log's: its art, font and animation),
+	 * opened on the top level's notification layer and closed once it has played out; the next waits its
+	 * turn (three at most, the rest in chat). Our drawn banner (BingoClogBannerOverlay) off the client
+	 * thread or on an unknown top level. False when it was not shown (no sound).
+	 */
+	boolean popup(String top, String middle, String bottom) {
+		if (!client.isClientThread()) return bannerOv.show(top, middle, bottom);
+		if (popupOpen || popupBusy()) return popups.size() < 3 && popups.add(new String[]{top, middle, bottom});
+		return openPopup(top, middle, bottom);
+	}
+
+	final java.util.ArrayDeque<String[]> popups = new java.util.ArrayDeque<>();
+	boolean popupOpen;
+
+	boolean popupBusy() {
+		var w = client.getWidget(InterfaceID.NotificationDisplay.CONTENT);
+		return w != null && !w.isHidden();
+	}
+
+	boolean openPopup(String top, String middle, String bottom) {
+		int id = client.getTopLevelInterfaceId(), at = id == InterfaceID.TOPLEVEL_OSRS_STRETCH ? InterfaceID.ToplevelOsrsStretch.NOTIFICATIONS
+				: id == InterfaceID.TOPLEVEL_PRE_EOC ? InterfaceID.ToplevelPreEoc.NOTIFICATIONS : id == InterfaceID.TOPLEVEL ? InterfaceID.Toplevel.NOTIFICATIONS : -1;
+		if (at < 0) return bannerOv.show(top, middle, bottom);
+		popupOpen = true;
+		var node = client.openInterface(at, InterfaceID.NOTIFICATION_DISPLAY, WidgetModalMode.MODAL_CLICKTHROUGH);
+		client.runScript(3343 /* notification_display_init */, top, middle + "<br><br><col=ffffff>" + bottom + "</col>", -1);
+		// Open until its box has shrunk back to nothing.
+		clientThread.invokeLater(() -> {
+			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
+			if (w != null && w.getWidth() > 0) return false;
+			client.closeInterface(node, true);
+			popupOpen = false;
+			var next = popups.poll();
+			if (next != null) clientThread.invokeLater(() -> {
+				if (popupBusy()) return false;
+				openPopup(next[0], next[1], next[2]);
+				return true;
+			});
+			return true;
+		});
+		return true;
+	}
+
 	String[] words(int tile) {
 		var c = site;
 		if (c != null && c.tileWords != null) for (var g : c.tileWords) if (g.t != null && g.t.contains(tile) && g.w != null && g.w.size() == 3) return g.w.toArray(new String[0]);
