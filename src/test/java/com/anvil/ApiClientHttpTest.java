@@ -100,11 +100,14 @@ public class ApiClientHttpTest
 	public void clogUnlockSendsTheItemWithItsKillOnlyWhenThereIsOne() throws IOException
 	{
 		BingoApiClient c = client();
-		c.submitClogUnlock("Primordial crystal", "Cerberus", 118);
-		c.submitClogUnlock("Pet chaos elemental", null, null);
+		c.submitClogUnlock("Primordial crystal", null, "Cerberus", 118);
+		c.submitClogUnlock("Pet chaos elemental", null, null, null);
+		c.submitClogUnlock("Decorative sword", 4068, null, null);
 		assertTrue(seen.get(0).url().encodedPath().endsWith("/api/plugin/clog"));
 		assertEquals("{\"unlocks\":[{\"name\":\"Primordial crystal\",\"kcName\":\"Cerberus\",\"kc\":118}]}", bodies.get(0));
 		assertEquals("{\"unlocks\":[{\"name\":\"Pet chaos elemental\"}]}", bodies.get(1));
+		// The exact slot, when the plugin saw which colour came in.
+		assertEquals("{\"unlocks\":[{\"name\":\"Decorative sword\",\"id\":4068}]}", bodies.get(2));
 	}
 
 	@Test

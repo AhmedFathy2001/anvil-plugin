@@ -396,6 +396,8 @@ class RuleEngine {
 		}
 		o.shot = true;
 		o.coop |= r.coop;
+		// A popup like a drop's (a log slot, a diary, a task): never a gain's, which ticks too often.
+		if (!gain) o.toasts.add(snap(r));
 		o.facts.add(tile(r.t, n, kv));
 		return o;
 	}

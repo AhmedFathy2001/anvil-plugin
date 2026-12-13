@@ -151,7 +151,6 @@ public class AnvilPlugin extends Plugin {
 
 	@Inject AnvilOverlay overlay;
 
-	@Inject BingoClogBannerOverlay bannerOv;
 	@Inject TileTracker tileTracker;
 	/** The site's live channel; while it's up, the timed polls only back it up (PUSH_FALLBACK_MS). */
 	PushSocket sock;
@@ -187,6 +186,7 @@ public class AnvilPlugin extends Plugin {
 	@Inject StartSpotMarker spotMarker;
 	@Inject StartProofOverlay proofOverlay;
 	@Inject TripWarnOverlay tripOverlay;
+	@Inject DropMarkOverlay dropMark;
 
 	@Inject BannerSoundService bannerSound;
 
@@ -1182,7 +1182,7 @@ public class AnvilPlugin extends Plugin {
 		// goes out unaddressed and the sidebar shows whichever clan the token happens to resolve to,
 		// then jumps to theirs a few seconds later.
 		api.setChosenClan(cfgGet(CFG_ACTIVE_CLAN));
-		List.of(overlay, bannerOv, proofOverlay, tripOverlay).forEach(overlayManager::add);
+		List.of(overlay, proofOverlay, tripOverlay, dropMark).forEach(overlayManager::add);
 		invokeLater(() -> watch(client.getCanvas() == null ? null : SwingUtilities.getWindowAncestor(client.getCanvas())));
 		// A count the site lowered (a deleted submission): the panel asks for its views again now,
 		// not at the 15s catch-up, so the old number doesn't sit on screen.
@@ -1525,7 +1525,8 @@ public class AnvilPlugin extends Plugin {
 			watch(null);
 			GifIcon.stopAll();
 		});
-		List.of(overlay, bannerOv, proofOverlay, tripOverlay).forEach(overlayManager::remove);
+		List.of(overlay, proofOverlay, tripOverlay, dropMark).forEach(overlayManager::remove);
+		clientThread.invoke(dropMark::clear);
 		if (toaBox != null) infoBoxes.removeInfoBox(toaBox);
 		toaBox = null;
 		if (flairTip != null) {
@@ -2161,6 +2162,8 @@ public class AnvilPlugin extends Plugin {
 
 	@Subscribe void onGameTick(GameTick ev) {
 		streakTick();
+		clogSettle();
+		dropMark.tick(tick());
 		// Joined, left or changed friends chat: the relay's friends chat room follows (a new ticket).
 		if (!fcSeen.equals(fcOwner())) {
 			fcSeen = fcOwner();
@@ -3216,6 +3219,8 @@ public class AnvilPlugin extends Plugin {
 			if (k != null) flairCasts.add(k);
 		}
 		relayHeard(e);
+		// The game's own popup follows these lines a moment later: ours waits for it (popupBusy).
+		if (e.getType() == ChatMessageType.GAMEMESSAGE && (msg.contains("collection log:") || msg.contains("combat task:"))) gamePopupTick = tick();
 		var ct = e.getType();
 		var plain = untag(msg);
 
@@ -3558,7 +3563,8 @@ public class AnvilPlugin extends Plugin {
 		// Once per unlock, which is once per account per item, ever.
 		// The most recent kill line, while fresh, is the kill that produced this unlock.
 		if (statOk() && kcFresh()) kcPush.queue(kcLast, kcLastN);
-		sendClogUnlock(item);
+		// The unlock push and the tile credit wait a tick for the item to land (clogSettle), so they can name it.
+		clogWait.add(new Object[]{item, tick()});
 		var claimedPet = claimPet(item);
 		// Not a pet, so this is the ungated route to the clan's feed for an unlock that the
 		// loot path can't see: an untradeable with no GE price to clear a floor, or anything
@@ -3577,8 +3583,52 @@ public class AnvilPlugin extends Plugin {
 		// minigame rewards (Barbarian Assault torso/hats), gamble pets (Penance Queen), and any
 		// other collection-log-only unlock. Loot-fired items are deduped by takeLoot.
 		creditClog(item);
-		// Collection-log tiles: the line is a new slot (once per account per item); the site checks it.
-		if (!noTrack()) emit(rules.event("clog", named(key(item)), 0, null, null, "what", item));
+	}
+
+	/** Unlock lines waiting a tick: {item name, tick seen}. Client thread. */
+	final List<Object[]> clogWait = new ArrayList<>();
+	/** Item id → the tick its count last rose in the inventory or worn gear. Client thread. */
+	final Map<Integer, Integer> gainedAt = new HashMap<>();
+	final Map<Integer, Map<Integer, Integer>> lastCounts = new HashMap<>();
+
+	/** Notes which items just came into {@code c} (the inventory or worn gear), for clogItemId. */
+	void noteGains(int container, ItemContainer c) {
+		var now = new HashMap<Integer, Integer>();
+		if (c != null) for (var it : c.getItems()) if (it.getId() > 0 && it.getQuantity() > 0) now.merge(it.getId(), it.getQuantity(), Integer::sum);
+		var before = lastCounts.put(container, now);
+		if (before != null) now.forEach((id, n) -> { if (n > before.getOrDefault(id, 0)) gainedAt.put(id, tick()); });
+	}
+
+	/**
+	 * The exact item an unlock line names ("Decorative sword" is red, white or gold): the one of that name
+	 * that came into the inventory or worn gear in the last few ticks, when exactly one did; else null
+	 * (the site then goes by the name).
+	 */
+	Integer clogItemId(String name) {
+		var t = tick();
+		gainedAt.values().removeIf(at -> t - at > 5);
+		Integer found = null;
+		for (var id : gainedAt.keySet()) {
+			int base = itemMgr.canonicalize(id);
+			if (!name.equalsIgnoreCase(itemMgr.getItemComposition(base).getName())) continue;
+			if (found != null && found != base) return null;
+			found = base;
+		}
+		return found;
+	}
+
+	/** Each tick: unlock lines from a tick ago, sent with the item that came in (clogWait). */
+	void clogSettle() {
+		for (var it = clogWait.iterator(); it.hasNext(); ) {
+			var w = it.next();
+			var item = (String) w[0];
+			if (tick() - (int) w[1] < 1) continue;
+			it.remove();
+			var id = clogItemId(item);
+			sendClogUnlock(item, id);
+			// Collection-log tiles: the line is a new slot (once per account per item); the site checks it.
+			if (!noTrack()) emit(rules.event("clog", named(key(item)), 0, null, null, "what", item, "item", id));
+		}
 	}
 
 
@@ -3840,15 +3890,21 @@ public class AnvilPlugin extends Plugin {
 		o.toasts.forEach(r -> {
 			// Opted out of popups for their own drops: the drop still counts, only the banner and its
 			// sound are skipped.
-			// Only a finished tile pops up; progress is the chat line and the panel.
-			if (r.have >= r.of && config.selfTileBanner() && bannerOv.show(words(r.t), r.label, (int) r.have, (int) r.of)) bannerSnd();
+			// Progress pops up too ("Progress: label (2/3)"), so a drop that counts is plain to see; only a
+			// finished tile plays the sound.
+			if (config.selfTileBanner()) {
+				var w = words(r.t);
+				// of 0: a tile the site counts (a whole log page): never "complete" from here.
+				var done = r.of > 0 && r.have >= r.of;
+				if (popup(w[0], done ? w[1] : w[2], r.of > 1 ? r.label + " (" + r.have + "/" + r.of + ")" : r.label) && done) bannerSnd();
+			}
 			// Marked even when the popup is off — otherwise the TEAM banner would announce the same
 			// tile a poll later, which is the popup they just turned off arriving by another door.
 			// This drop completed the tile locally — suppress the duplicate team-completion banner.
-			if (r.have >= r.of) shownT.add(r.t);
+			if (r.of > 0 && r.have >= r.of) shownT.add(r.t);
 		});
 		// The same "My tile popups" switch covers an item hunt's drops.
-		o.banners.forEach(b -> { if (config.selfTileBanner() && bannerOv.show(b[0], b[1], b[2])) bannerSnd(); });
+		o.banners.forEach(b -> { if (config.selfTileBanner() && popup(b[0], b[1], b[2])) bannerSnd(); });
 		// Client thread: an item hunt target just dropped. The at-drop frame now and the settled one a moment
 		// later, stacked like a bingo proof, held until the moments reply names its key. A bonus picture for
 		// the clan's Discord post: nothing waits for it, and a drop never needs it to count.
@@ -4025,7 +4081,7 @@ public class AnvilPlugin extends Plugin {
 		// The site's popups (tile progress, a lead taken, Boss Rush kills), on the "My tile popups" switch.
 		if (reply.has("pops") && config.selfTileBanner()) for (var el : reply.getAsJsonArray("pops")) {
 			var p = el.getAsJsonArray();
-			if (bannerOv.show(p.get(0).getAsString(), p.get(1).getAsString(), p.get(2).getAsString())) bannerSnd();
+			if (popup(p.get(0).getAsString(), p.get(1).getAsString(), p.get(2).getAsString())) bannerSnd();
 		}
 		// A Boss Rush kill the hiscores cannot vouch for (the 1st at a target, every 25th after) asks for
 		// a picture: taken now, while the kill is still on screen, and sent under the reply's key.
@@ -4066,8 +4122,20 @@ public class AnvilPlugin extends Plugin {
 			pairs.add(new int[]{item.getId(), max(1, item.getQuantity())});
 		}
 		var raid = wasIn && raidParty > 0;
-		emit(rules.loot(source, kind, pairs, wasIn ? partySize() : null, inferFlag, now(),
-				"lvl", raid && raidLvl() > 0 ? raidLvl() : null, "deaths", raid ? instDied : null));
+		var out = rules.loot(source, kind, pairs, wasIn ? partySize() : null, inferFlag, now(),
+				"lvl", raid && raidLvl() > 0 ? raidLvl() : null, "deaths", raid ? instDied : null);
+		dropMark.loot(out, tick());
+		emit(out);
+	}
+
+	@Subscribe void onItemSpawned(ItemSpawned e) { dropMark.spawned(e.getItem(), e.getTile(), tick()); }
+
+	@Subscribe void onItemDespawned(ItemDespawned e) { dropMark.despawned(e.getItem()); }
+
+	/** The floor marker for tracked drops (DropMarkOverlay): the site's /settings switch, on unless it says off. */
+	boolean markDrops() {
+		var c = site;
+		return c == null || c.me == null || c.me.markDrops == null || c.me.markDrops;
 	}
 
 
@@ -4182,7 +4250,10 @@ public class AnvilPlugin extends Plugin {
 		// both containers have settled. Equipping/unequipping touches both in the same tick, so
 		// diffing here per-container would read the unequip's inventory bump as a phantom gain.
 		int id = e.getContainerId();
-		if (id == INV || id == WORN) heldDirty = encDirty = true;
+		if (id == INV || id == WORN) {
+			heldDirty = encDirty = true;
+			noteGains(id, e.getItemContainer());
+		}
 		if (id == BANK && rules.banks()) bankWorth(e.getItemContainer());
 		if (id == LOOTING_BAG) {
 			var bag = e.getItemContainer();
@@ -5979,6 +6050,165 @@ public class AnvilPlugin extends Plugin {
 	static final String[] BINGO_WORDS = {"Anvil Bingo", "Tile complete!", "Progress:"};
 
 	/** A tile's banner words: its board's own (config tileWords), else a bingo's. */
+	/**
+	 * A popup in the game's own notification box (the collection log's: its art, font and animation),
+	 * opened on the top level's notification layer and closed once it has played out; the next waits its
+	 * turn (three at most). Past that, or with no game screen to show it on, it is a chat line instead.
+	 * False when it went to chat (no sound).
+	 */
+	boolean popup(String top, String middle, String bottom) {
+		if (!client.isClientThread()) {
+			clientThread.invokeLater(() -> { popup(top, middle, bottom); });
+			return true;
+		}
+		// Queued, and played once the box has been free a moment (nextPopup); ours, when it closes, plays the next.
+		if (popups.size() >= 3) return popupChat(top, middle, bottom);
+		popups.add(new String[]{top, middle, bottom});
+		if (!popupOpen && popups.size() == 1) nextPopup();
+		return true;
+	}
+
+	boolean popupChat(String top, String middle, String bottom) {
+		tell(top + ": " + middle + " " + bottom);
+		return false;
+	}
+
+	final java.util.ArrayDeque<String[]> popups = new java.util.ArrayDeque<>();
+	boolean popupOpen;
+
+	/**
+	 * The game's popup box is showing something: it has size. Done, it shrinks to nothing but may stay open,
+	 * and a restyle plugin hides its widgets while the box still plays (hidden widgets keep their size).
+	 */
+	boolean popupBusy() {
+		// A line the game pops up for (a log slot, a combat task) just came: its popup is a few ticks out.
+		int since = tick() - gamePopupTick; // the tick count restarts on login: a negative gap is long past
+		if (since >= 0 && since <= 3) return true;
+		var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
+		return w != null && w.getWidth() > 0;
+	}
+
+	/** The tick of the last chat line the game shows its own popup for. */
+	int gamePopupTick = -100;
+
+	/**
+	 * Ours is in the box: its parts shown. A popup restyle plugin hides them for the game's collection log
+	 * popup (drawing its own instead) and never shows them again; the game keeps the box, so ours played
+	 * unseen. Its "Collection log" title is the trigger, and ours never carries it.
+	 */
+	void popupShown() {
+		for (int c = 3; c <= 8; c++) {
+			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, c);
+			if (w == null) continue;
+			w.setHidden(false);
+			var kids = w.getDynamicChildren();
+			if (kids != null) for (var k : kids) if (k != null) k.setHidden(false);
+		}
+	}
+
+	/** When ours opened: one still "open" past POPUP_WAIT_MS is let go, so the queue can never stick. */
+	long popupOpenedAt;
+
+	/** When the queue's head started waiting: past POPUP_WAIT_MS the queue goes to chat instead. */
+	long popupWaitFrom;
+	static final long POPUP_WAIT_MS = 20_000;
+
+	/** {@code p}: top, middle, bottom, and a 4th entry once it has been retried. */
+	boolean openPopup(String[] p) {
+		String top = p[0], middle = p[1], bottom = p[2];
+		int id = client.getTopLevelInterfaceId(), at = id == InterfaceID.TOPLEVEL_OSRS_STRETCH ? InterfaceID.ToplevelOsrsStretch.NOTIFICATIONS
+				: id == InterfaceID.TOPLEVEL_PRE_EOC ? InterfaceID.ToplevelPreEoc.NOTIFICATIONS : id == InterfaceID.TOPLEVEL ? InterfaceID.Toplevel.NOTIFICATIONS : -1;
+		if (at < 0) return popupChat(top, middle, bottom);
+		popupOpen = true;
+		popupOpenedAt = now();
+		var node = client.openInterface(at, InterfaceID.NOTIFICATION_DISPLAY, WidgetModalMode.MODAL_CLICKTHROUGH);
+		// The words are the site's (tile labels): escaped, so only our own <br>/<col> are markup.
+		var title = Text.escapeJagex(top);
+		// Before the game's script runs: from then on its own animation decides what shows.
+		popupShown();
+		client.runScript(3343 /* notification_display_init */, title, Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
+		// Our title once the box has shown it: only a change AFTER that is the game's popup taking over (the
+		// script may set it a tick late, and the previous popup's title reads as a change otherwise: ours replayed).
+		var ours = new boolean[2]; // [0] our title seen, [1] the box has grown
+		// Open until its box has shrunk back to nothing. The game's own popup (a log slot) takes the same
+		// box (a restyle plugin may then draw it its own way, never ours: it matches the "Collection log"
+		// title): then ours goes back to the front of the queue and plays once the game's is done.
+		clientThread.invokeLater(() -> {
+			// The box's title as the game holds it (popup restyle plugins hide the widget but read this too).
+			var t = client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE);
+			// A takeover: the game's own popup (a log slot right after its line) put its title in the box.
+			if (Objects.equals(t, title)) ours[0] = true;
+			// (Not the box's node: the game's table answers with another node for the same box while ours plays.)
+			if (ours[0] && !Objects.equals(t, title)) {
+				popups.addFirst(new String[]{top, middle, bottom});
+				popupOpen = false;
+				nextPopup();
+				return true;
+			}
+			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
+			// The box closed under ours early (the game tidying away its own popup): once more, from the front.
+			if (w == null && p.length == 3 && now() - popupOpenedAt < 4_000) {
+				popups.addFirst(new String[]{top, middle, bottom, "retried"});
+				popupOpen = false;
+				nextPopup();
+				return true;
+			}
+			// Done once the box has grown and shrunk back: it starts at nothing too, so before it has grown
+			// a narrow box is one still opening (closed then, only its first strip ever showed).
+			if (w != null && w.getWidth() > 0) ours[1] = true;
+			if ((!ours[1] || w != null && w.getWidth() > 0) && now() - popupOpenedAt < POPUP_WAIT_MS) return false;
+			try {
+				client.closeInterface(node, true);
+			} catch (IllegalArgumentException gone) {
+				// Already closed by someone else: nothing to close.
+			}
+			popupOpen = false;
+			nextPopup();
+			return true;
+		});
+		return true;
+	}
+
+	/** The next waiting popup, once the box is free. */
+	void nextPopup() {
+		if (popups.isEmpty()) return;
+		popupWaitFrom = now();
+		int[] free = {-1, 0}; // [0] tick the box was first seen free, [1] a game popup was in the way
+		clientThread.invokeLater(() -> {
+			if (popupOpen && now() - popupOpenedAt < POPUP_WAIT_MS * 2) return true;
+			popupOpen = false;
+			// Never stuck: a box that stays busy this long sends what's waiting to chat.
+			if (now() - popupWaitFrom > POPUP_WAIT_MS) {
+				for (String[] p; (p = popups.poll()) != null; ) popupChat(p[0], p[1], p[2]);
+				return true;
+			}
+			// Free means the game has CLOSED its popup's box, not just shrunk it: it closes it a moment after,
+			// and ours, opened in that gap, went with it (played twice). A shrunk box left open: 5 ticks, then ours.
+			if (popupBusy()) {
+				free[0] = -1;
+				free[1] = 1;
+				return false;
+			}
+			// No game popup in the way at all (no box, none just shown): ours at once.
+			if (free[1] == 0 && client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1) == null) {
+				var next = popups.poll();
+				if (next != null) openPopup(next);
+				return true;
+			}
+			// Then held 2 ticks more (4 for a shrunk box still open): the game closes the box again a couple of
+			// ticks after its popup (a closed one too), and ours, opened sooner, was closed and replayed.
+			int since = tick() - free[0];
+			if (free[0] < 0 || since < 0) {
+				free[0] = tick();
+				return false;
+			}
+			if (since < (client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1) != null ? 4 : 2)) return false;
+			var next = popups.poll();
+			if (next != null) openPopup(next);
+			return true;
+		});
+	}
+
 	String[] words(int tile) {
 		var c = site;
 		if (c != null && c.tileWords != null) for (var g : c.tileWords) if (g.t != null && g.t.contains(tile) && g.w != null && g.w.size() == 3) return g.w.toArray(new String[0]);
@@ -6006,7 +6236,7 @@ public class AnvilPlugin extends Plugin {
 		if (!config.teamCompletionBanner()) return false;
 		// A drop's own popup already showed it complete: no second popup, but the chat line still says so.
 		var w = words(tileId);
-		if (!shownT.contains(tileId) && bannerOv.show(w[0], w[1], label)) bannerSnd();
+		if (!shownT.contains(tileId) && popup(w[0], w[1], label)) bannerSnd();
 		return true;
 	}
 
@@ -6040,6 +6270,9 @@ public class AnvilPlugin extends Plugin {
 			if (doneNow.contains(was) || at != null && cfg.asOf <= at) return false;
 			shownT.remove(was);
 			okAt.remove(was);
+			// Its count went with it: our own unconfirmed count (the floor the rules build on) said it was
+			// done, and the next credit would be skipped for minutes as already counted.
+			optimistic.clear(was);
 			return true;
 		})) refreshSoon();
 		for (var t : cfg.completedTiles) {
@@ -6065,7 +6298,7 @@ public class AnvilPlugin extends Plugin {
 		var shown = new HashSet<Integer>();
 		for (var t : cfg.completedTiles) if (t.partOf != null && shownT.contains(t.tileId)) shown.add(t.partOf);
 		newlyDone.stream().filter(t -> !shown.contains(t.tileId)).max(Comparator.comparingInt(t -> t.points))
-			.ifPresent(t -> { var w = words(t.tileId); if (bannerOv.show(w[0], w[1], t.label)) bannerSnd(); });
+			.ifPresent(t -> { var w = words(t.tileId); if (popup(w[0], w[1], t.label)) bannerSnd(); });
 		// A persistent chat line for EVERY newly-completed tile (including the bannered one) — the
 		// banner is easy to miss, so leave a record naming who finished it. Stat/manual completions
 		// carry no crediting player, so those just say "Tile complete: <label>!".
@@ -6085,7 +6318,9 @@ public class AnvilPlugin extends Plugin {
 		boolean first;
 		synchronized (doneSoon) {
 			first = doneSoon.isEmpty();
-			doneSoon.computeIfAbsent(Objects.toString(who, ""), k -> new ArrayList<>()).addAll(lines);
+			// One tile once: the submit's answer and a push can both report the same completion in the wait.
+			var held = doneSoon.computeIfAbsent(Objects.toString(who, ""), k -> new ArrayList<>());
+			for (var l : lines) if (!held.contains(l)) held.add(l);
 		}
 		var ex = executor;
 		if (ex == null || ex.isShutdown()) flushDone();
@@ -6143,7 +6378,7 @@ public class AnvilPlugin extends Plugin {
 		if (cfg.event.missions != null) for (var m : cfg.event.missions) if (m != null && missionsSaid.add(m.tileId) && !seeding) fresh.add(m);
 		if (!fresh.isEmpty()) {
 			var top = max(fresh, Comparator.comparingInt(m -> m.points));
-			if (bannerOv.show(tag, "New mission!", top.label)) playMission(false);
+			if (popup(tag, "New mission!", top.label)) playMission(false);
 			for (var m : fresh) tell(NEAR, "New mission: " + m.label + " - " + m.points + " pts!");
 		}
 
@@ -6153,7 +6388,7 @@ public class AnvilPlugin extends Plugin {
 		if (cfg.event.recentClaims != null) for (var c : cfg.event.recentClaims) {
 			if (c == null || !claimsSaid.add(c.tileId) || seeding || c.rsn != null && !me.isEmpty() && me.equals(Rsn.normalize(c.rsn))) continue;
 			var by = c.rsn != null && !c.rsn.trim().isEmpty() ? c.rsn.trim() : "Someone";
-			if (first && bannerOv.show(tag, "Mission claimed", by + ": " + c.label)) playMission(true);
+			if (first && popup(tag, "Mission claimed", by + ": " + c.label)) playMission(true);
 			first = false;
 			tell(DONE, by + " claimed " + c.label + " - " + c.points + " pts!");
 		}
@@ -7428,6 +7663,10 @@ public class AnvilPlugin extends Plugin {
 			refreshConfig();
 		}
 		if (ours && m.has("config")) {
+			// The site's fingerprint of our rule table: changed (a tile added, edited, reopened), fetch it now.
+			var rv = m.has("rv") ? m.get("rv").getAsString() : null;
+			if (rv != null && pushRv != null && !rv.equals(pushRv)) refreshSoon();
+			if (rv != null) pushRv = rv;
 			var members = m.has("members") ? m.getAsJsonObject("members") : new JsonObject();
 			var mine = members.has(meKey) ? members.getAsJsonObject(meKey) : null;
 			adoptPushed(cfg, m.getAsJsonObject("config"), mine);
@@ -7437,6 +7676,9 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** A config built from a push (laid over the held one, PushMerge), taken up like a fetched one — unless a fetch landed meanwhile. */
+	/** The last pushed rule fingerprint (the team view's rv). */
+	volatile String pushRv;
+
 	void adoptPushed(PluginConfigResponse held, JsonObject view, JsonObject mine) {
 		var fresh = gson.fromJson(PushMerge.merge(gson.toJsonTree(held).getAsJsonObject(), view, mine), PluginConfigResponse.class);
 		// Built on the held config: its completions are as old as that fetch, whatever the push changed.
@@ -7454,6 +7696,10 @@ public class AnvilPlugin extends Plugin {
 				// A count went down (a proof deleted): the rule table can only rise, and a finished tile
 				// left it, so fetch it again or the next drop for that tile is never seen.
 				if (held.tiles != null && held.tiles.stream().anyMatch(r -> have.getOrDefault(r.t, r.have) < r.have))
+					refreshSoon();
+				// A tile added (or reopened) since the fetch: the panel shows it at once, but the rule table
+				// that counts it only comes with a fetch, so fetch now rather than at the slow while-live poll.
+				else if (fresh.tiles != null && fresh.tiles.stream().anyMatch(r -> held.tiles == null || held.tiles.stream().noneMatch(h -> h.t == r.t)))
 					refreshSoon();
 				if (curRsn() != null) {
 					tilesDone(fresh);
@@ -10452,7 +10698,7 @@ public class AnvilPlugin extends Plugin {
 	 * log was next opened. The kill line is sent as-is and the site keeps it only when it belongs to
 	 * the item's page. One request per unlock, which is once per slot per account, ever.
 	 */
-	void sendClogUnlock(String item) {
+	void sendClogUnlock(String item, Integer id) {
 		if (!syncOk()) return;
 		// Read on the client thread, where the kill line was recorded.
 		var recentKill = kcFresh();
@@ -10460,7 +10706,7 @@ public class AnvilPlugin extends Plugin {
 		var kc = recentKill ? kcLastN : null;
 		submit(() -> {
 			try {
-				api.submitClogUnlock(item, kcName, kc);
+				api.submitClogUnlock(item, id, kcName, kc);
 			} catch (Exception e) {
 				// Not retried: the next log sync still records the slot, just without the live KC.
 			}

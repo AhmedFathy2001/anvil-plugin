@@ -328,6 +328,8 @@ class PluginConfigResponse {
 		List<Watch> watch = new ArrayList<>();
 		/** Hook kinds that are on, with their floor: "ge" (gp), "ext". */
 		Map<String, Long> on;
+		/** Mark tracked drops on the floor (DropMarkOverlay); null on older sites = on. */
+		Boolean markDrops;
 	}
 
 	static class Watch {
