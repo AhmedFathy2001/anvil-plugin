@@ -6125,9 +6125,10 @@ public class AnvilPlugin extends Plugin {
 		var node = client.openInterface(at, InterfaceID.NOTIFICATION_DISPLAY, WidgetModalMode.MODAL_CLICKTHROUGH);
 		// The words are the site's (tile labels): escaped, so only our own <br>/<col> are markup.
 		var title = Text.escapeJagex(top);
+		// Before the game's script runs: from then on its own animation decides what shows.
+		popupShown();
 		client.runScript(3343 /* notification_display_init */, title, Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
 		var mine = client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE);
-		popupShown();
 		// Open until its box has shrunk back to nothing. The game's own popup (a log slot) takes the same
 		// box (a restyle plugin may then draw it its own way, never ours: it matches the "Collection log"
 		// title): then ours goes back to the front of the queue and plays once the game's is done.
@@ -6143,7 +6144,6 @@ public class AnvilPlugin extends Plugin {
 				return true;
 			}
 			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
-			popupShown();
 			if (w != null && w.getWidth() > 0 && now() - popupOpenedAt < POPUP_WAIT_MS) return false;
 			try {
 				client.closeInterface(node, true);
