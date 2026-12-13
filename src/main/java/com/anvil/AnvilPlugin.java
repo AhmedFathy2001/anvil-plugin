@@ -6193,11 +6193,14 @@ public class AnvilPlugin extends Plugin {
 				free[0] = -1;
 				return false;
 			}
-			if (client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1) != null) {
-				int since = tick() - free[0];
-				if (free[0] < 0 || since < 0) free[0] = tick();
-				if (free[0] < 0 || since < 0 || since < 5) return false;
+			// Then held 3 ticks more (5 for a shrunk box still open): the game closes the box again a couple of
+			// ticks after its popup (a closed one too), and ours, opened sooner, was closed and replayed.
+			int since = tick() - free[0];
+			if (free[0] < 0 || since < 0) {
+				free[0] = tick();
+				return false;
 			}
+			if (since < (client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1) != null ? 5 : 3)) return false;
 			var next = popups.poll();
 			if (next != null) openPopup(next);
 			return true;
