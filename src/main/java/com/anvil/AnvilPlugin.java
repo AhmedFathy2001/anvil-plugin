@@ -6237,6 +6237,9 @@ public class AnvilPlugin extends Plugin {
 			if (doneNow.contains(was) || at != null && cfg.asOf <= at) return false;
 			shownT.remove(was);
 			okAt.remove(was);
+			// Its count went with it: our own unconfirmed count (the floor the rules build on) said it was
+			// done, and the next credit would be skipped for minutes as already counted.
+			optimistic.clear(was);
 			return true;
 		})) refreshSoon();
 		for (var t : cfg.completedTiles) {
