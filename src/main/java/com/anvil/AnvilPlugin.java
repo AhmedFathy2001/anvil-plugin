@@ -6086,6 +6086,21 @@ public class AnvilPlugin extends Plugin {
 		return w != null && w.getWidth() > 0;
 	}
 
+	/**
+	 * Ours is in the box: its parts shown. A popup restyle plugin hides them for the game's collection log
+	 * popup (drawing its own instead) and never shows them again; the game keeps the box, so ours played
+	 * unseen. Its "Collection log" title is the trigger, and ours never carries it.
+	 */
+	void popupShown() {
+		for (int c = 3; c <= 8; c++) {
+			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, c);
+			if (w == null) continue;
+			w.setHidden(false);
+			var kids = w.getDynamicChildren();
+			if (kids != null) for (var k : kids) if (k != null) k.setHidden(false);
+		}
+	}
+
 	/** When ours opened: one still "open" past POPUP_WAIT_MS is let go, so the queue can never stick. */
 	long popupOpenedAt;
 
@@ -6104,6 +6119,7 @@ public class AnvilPlugin extends Plugin {
 		var title = Text.escapeJagex(top);
 		client.runScript(3343 /* notification_display_init */, title, Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
 		var mine = client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE);
+		popupShown();
 		// Open until its box has shrunk back to nothing. The game's own popup (a log slot) takes the same
 		// box (a restyle plugin may then draw it its own way, never ours: it matches the "Collection log"
 		// title): then ours goes back to the front of the queue and plays once the game's is done.
@@ -6119,6 +6135,7 @@ public class AnvilPlugin extends Plugin {
 				return true;
 			}
 			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
+			popupShown();
 			if (w != null && w.getWidth() > 0 && now() - popupOpenedAt < POPUP_WAIT_MS) return false;
 			try {
 				client.closeInterface(node, true);
