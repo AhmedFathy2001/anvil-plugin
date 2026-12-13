@@ -3846,13 +3846,14 @@ public class AnvilPlugin extends Plugin {
 			// finished tile plays the sound.
 			if (config.selfTileBanner()) {
 				var w = words(r.t);
-				var done = r.have >= r.of;
+				// of 0: a tile the site counts (a whole log page): never "complete" from here.
+				var done = r.of > 0 && r.have >= r.of;
 				if (popup(w[0], done ? w[1] : w[2], r.of > 1 ? r.label + " (" + r.have + "/" + r.of + ")" : r.label) && done) bannerSnd();
 			}
 			// Marked even when the popup is off — otherwise the TEAM banner would announce the same
 			// tile a poll later, which is the popup they just turned off arriving by another door.
 			// This drop completed the tile locally — suppress the duplicate team-completion banner.
-			if (r.have >= r.of) shownT.add(r.t);
+			if (r.of > 0 && r.have >= r.of) shownT.add(r.t);
 		});
 		// The same "My tile popups" switch covers an item hunt's drops.
 		o.banners.forEach(b -> { if (config.selfTileBanner() && popup(b[0], b[1], b[2])) bannerSnd(); });
