@@ -3842,8 +3842,9 @@ public class AnvilPlugin extends Plugin {
 		o.toasts.forEach(r -> {
 			// Opted out of popups for their own drops: the drop still counts, only the banner and its
 			// sound are skipped.
-			// Only a finished tile pops up; progress is the chat line and the panel.
-			if (r.have >= r.of && config.selfTileBanner() && bannerOv.show(words(r.t), r.label, (int) r.have, (int) r.of)) bannerSnd();
+			// Progress pops up too ("Progress: label (2/3)"), so a drop that counts is plain to see; only a
+			// finished tile plays the sound.
+			if (config.selfTileBanner() && bannerOv.show(words(r.t), r.label, (int) r.have, (int) r.of) && r.have >= r.of) bannerSnd();
 			// Marked even when the popup is off — otherwise the TEAM banner would announce the same
 			// tile a poll later, which is the popup they just turned off arriving by another door.
 			// This drop completed the tile locally — suppress the duplicate team-completion banner.
