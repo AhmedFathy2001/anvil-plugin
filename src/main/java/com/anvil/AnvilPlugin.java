@@ -6086,6 +6086,9 @@ public class AnvilPlugin extends Plugin {
 		return w != null && w.getWidth() > 0;
 	}
 
+	/** When ours opened: one still "open" past POPUP_WAIT_MS is let go, so the queue can never stick. */
+	long popupOpenedAt;
+
 	/** When the queue's head started waiting: past POPUP_WAIT_MS the queue goes to chat instead. */
 	long popupWaitFrom;
 	static final long POPUP_WAIT_MS = 20_000;
@@ -6095,6 +6098,7 @@ public class AnvilPlugin extends Plugin {
 				: id == InterfaceID.TOPLEVEL_PRE_EOC ? InterfaceID.ToplevelPreEoc.NOTIFICATIONS : id == InterfaceID.TOPLEVEL ? InterfaceID.Toplevel.NOTIFICATIONS : -1;
 		if (at < 0) return popupChat(top, middle, bottom);
 		popupOpen = true;
+		popupOpenedAt = now();
 		var node = client.openInterface(at, InterfaceID.NOTIFICATION_DISPLAY, WidgetModalMode.MODAL_CLICKTHROUGH);
 		// The words are the site's (tile labels): escaped, so only our own <br>/<col> are markup.
 		var title = Text.escapeJagex(top);
@@ -6106,16 +6110,21 @@ public class AnvilPlugin extends Plugin {
 		clientThread.invokeLater(() -> {
 			// The box's title as the game holds it (popup restyle plugins hide the widget but read this too).
 			var t = client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE);
-			// Only a change since ours opened is a takeover (an older popup's title may linger otherwise).
-			if (!Objects.equals(t, mine)) {
+			// A takeover: the title changed since ours opened (an older popup's title may linger otherwise), or
+			// the game opened its own popup in the box, which replaces ours (a log slot right after its line).
+			if (!Objects.equals(t, mine) || client.getComponentTable().get(at) != node) {
 				popups.addFirst(new String[]{top, middle, bottom});
 				popupOpen = false;
 				nextPopup();
 				return true;
 			}
 			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
-			if (w != null && w.getWidth() > 0) return false;
-			client.closeInterface(node, true);
+			if (w != null && w.getWidth() > 0 && now() - popupOpenedAt < POPUP_WAIT_MS) return false;
+			try {
+				client.closeInterface(node, true);
+			} catch (IllegalArgumentException gone) {
+				// Already closed by someone else: nothing to close.
+			}
 			popupOpen = false;
 			nextPopup();
 			return true;
@@ -6128,7 +6137,8 @@ public class AnvilPlugin extends Plugin {
 		if (popups.isEmpty()) return;
 		popupWaitFrom = now();
 		clientThread.invokeLater(() -> {
-			if (popupOpen) return true;
+			if (popupOpen && now() - popupOpenedAt < POPUP_WAIT_MS * 2) return true;
+			popupOpen = false;
 			// Never stuck: a box that stays busy this long sends what's waiting to chat.
 			if (now() - popupWaitFrom > POPUP_WAIT_MS) {
 				for (String[] p; (p = popups.poll()) != null; ) popupChat(p[0], p[1], p[2]);
