@@ -1409,8 +1409,9 @@ public class BingoApiClient {
 	 * fires, with the most recent kill line when there was one. The site resolves the name against
 	 * its catalogue and ignores a slot it already holds. Blocking; off the client thread.
 	 */
-	void submitClogUnlock(String itemName, String kcName, Integer kc) throws IOException {
-		var unlock = obj("name", itemName);
+	void submitClogUnlock(String itemName, Integer id, String kcName, Integer kc) throws IOException {
+		// id: the exact slot when the plugin could tell (a red decorative sword, not the white); the site checks it.
+		var unlock = put(obj("name", itemName), "id", id);
 		if (kcName != null && kc != null) put(unlock, "kcName", kcName, "kc", kc);
 		postJson(API + "clog", obj("unlocks", one(unlock)), "Collection log unlock push failed", false);
 	}

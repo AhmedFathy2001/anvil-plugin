@@ -409,6 +409,16 @@ class RuleEngine {
 		return o;
 	}
 
+	/** TEMP debug: the rules of kind {@code on}, as the matcher sees them. */
+	synchronized String debugRules(String on) {
+		var t = table;
+		if (t == null) return "no table";
+		var sb = new StringBuilder();
+		for (var r : t.events) if (on.equals(r.on)) sb.append(" [t=").append(r.t).append(" '").append(r.label).append("' have=").append(r.have).append(" of=").append(r.of)
+				.append(" floor=").append(floor.applyAsLong(r.t)).append(" site=").append(r.site).append(" keys=").append(r.keys == null ? "null" : r.keys.size() > 8 ? r.keys.size() + " incl " + String.join(",", new ArrayList<>(r.keys).subList(0, 8)) : String.join(",", r.keys)).append("]");
+		return sb.length() == 0 ? "none of kind " + on : sb.toString();
+	}
+
 	/** Every held gain, as count-only facts (the batch timer, logout, hop). */
 	synchronized Out flushGains() {
 		var o = peekGains();

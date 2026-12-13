@@ -2162,6 +2162,7 @@ public class AnvilPlugin extends Plugin {
 
 	@Subscribe void onGameTick(GameTick ev) {
 		streakTick();
+		clogSettle();
 		dropMark.tick(tick());
 		// Joined, left or changed friends chat: the relay's friends chat room follows (a new ticket).
 		if (!fcSeen.equals(fcOwner())) {
@@ -3560,7 +3561,8 @@ public class AnvilPlugin extends Plugin {
 		// Once per unlock, which is once per account per item, ever.
 		// The most recent kill line, while fresh, is the kill that produced this unlock.
 		if (statOk() && kcFresh()) kcPush.queue(kcLast, kcLastN);
-		sendClogUnlock(item);
+		// The unlock push and the tile credit wait a tick for the item to land (clogSettle), so they can name it.
+		clogWait.add(new Object[]{item, tick()});
 		var claimedPet = claimPet(item);
 		// Not a pet, so this is the ungated route to the clan's feed for an unlock that the
 		// loot path can't see: an untradeable with no GE price to clear a floor, or anything
@@ -3579,8 +3581,53 @@ public class AnvilPlugin extends Plugin {
 		// minigame rewards (Barbarian Assault torso/hats), gamble pets (Penance Queen), and any
 		// other collection-log-only unlock. Loot-fired items are deduped by takeLoot.
 		creditClog(item);
-		// Collection-log tiles: the line is a new slot (once per account per item); the site checks it.
-		if (!noTrack()) emit(rules.event("clog", named(key(item)), 0, null, null, "what", item));
+	}
+
+	/** Unlock lines waiting a tick: {item name, tick seen}. Client thread. */
+	final List<Object[]> clogWait = new ArrayList<>();
+	/** Item id → the tick its count last rose in the inventory or worn gear. Client thread. */
+	final Map<Integer, Integer> gainedAt = new HashMap<>();
+	final Map<Integer, Map<Integer, Integer>> lastCounts = new HashMap<>();
+
+	/** Notes which items just came into {@code c} (the inventory or worn gear), for clogItemId. */
+	void noteGains(int container, ItemContainer c) {
+		var now = new HashMap<Integer, Integer>();
+		if (c != null) for (var it : c.getItems()) if (it.getId() > 0 && it.getQuantity() > 0) now.merge(it.getId(), it.getQuantity(), Integer::sum);
+		var before = lastCounts.put(container, now);
+		if (before != null) now.forEach((id, n) -> { if (n > before.getOrDefault(id, 0)) gainedAt.put(id, tick()); });
+	}
+
+	/**
+	 * The exact item an unlock line names ("Decorative sword" is red, white or gold): the one of that name
+	 * that came into the inventory or worn gear in the last few ticks, when exactly one did; else null
+	 * (the site then goes by the name).
+	 */
+	Integer clogItemId(String name) {
+		var t = tick();
+		gainedAt.values().removeIf(at -> t - at > 5);
+		Integer found = null;
+		for (var id : gainedAt.keySet()) {
+			int base = itemMgr.canonicalize(id);
+			if (!name.equalsIgnoreCase(itemMgr.getItemComposition(base).getName())) continue;
+			if (found != null && found != base) return null;
+			found = base;
+		}
+		return found;
+	}
+
+	/** Each tick: unlock lines from a tick ago, sent with the item that came in (clogWait). */
+	void clogSettle() {
+		for (var it = clogWait.iterator(); it.hasNext(); ) {
+			var w = it.next();
+			var item = (String) w[0];
+			if (tick() - (int) w[1] < 1) continue;
+			it.remove();
+			var id = clogItemId(item);
+			sendClogUnlock(item, id);
+			log.info("TEMP clog unlock '{}' id={} key={} noTrack={} rules:{}", item, id, key(item), gateWhy(), rules.debugRules("clog"));
+			// Collection-log tiles: the line is a new slot (once per account per item); the site checks it.
+			if (!noTrack()) emit(rules.event("clog", named(key(item)), 0, null, null, "what", item, "item", id));
+		}
 	}
 
 
@@ -4202,7 +4249,10 @@ public class AnvilPlugin extends Plugin {
 		// both containers have settled. Equipping/unequipping touches both in the same tick, so
 		// diffing here per-container would read the unequip's inventory bump as a phantom gain.
 		int id = e.getContainerId();
-		if (id == INV || id == WORN) heldDirty = encDirty = true;
+		if (id == INV || id == WORN) {
+			heldDirty = encDirty = true;
+			noteGains(id, e.getItemContainer());
+		}
 		if (id == BANK && rules.banks()) bankWorth(e.getItemContainer());
 		if (id == LOOTING_BAG) {
 			var bag = e.getItemContainer();
@@ -10550,7 +10600,7 @@ public class AnvilPlugin extends Plugin {
 	 * log was next opened. The kill line is sent as-is and the site keeps it only when it belongs to
 	 * the item's page. One request per unlock, which is once per slot per account, ever.
 	 */
-	void sendClogUnlock(String item) {
+	void sendClogUnlock(String item, Integer id) {
 		if (!syncOk()) return;
 		// Read on the client thread, where the kill line was recorded.
 		var recentKill = kcFresh();
@@ -10558,7 +10608,7 @@ public class AnvilPlugin extends Plugin {
 		var kc = recentKill ? kcLastN : null;
 		submit(() -> {
 			try {
-				api.submitClogUnlock(item, kcName, kc);
+				api.submitClogUnlock(item, id, kcName, kc);
 			} catch (Exception e) {
 				// Not retried: the next log sync still records the slot, just without the live KC.
 			}
