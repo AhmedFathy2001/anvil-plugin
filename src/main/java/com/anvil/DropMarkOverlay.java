@@ -14,7 +14,7 @@ import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
  * (me.markDrops) turns it off. Client thread only: events and rendering.
  */
 class DropMarkOverlay extends Overlay {
-	static final Color GOLD = new Color(212, 160, 23);
+	static final Color GOLD = new Color(212, 160, 23), BRIGHT = new Color(255, 215, 0);
 	/** Ticks a fresh spawn waits to be named as a drop (loot is reported a tick after it lands), and a marked one stays. */
 	static final int WAIT = 5, KEEP = 100;
 
@@ -82,7 +82,7 @@ class DropMarkOverlay extends Overlay {
 		floor.forEach((item, m) -> {
 			if (m.name == null) return;
 			var layer = m.tile.getItemLayer();
-			if (layer != null) outline.drawOutline(layer, item, 2, GOLD, 4);
+			if (layer != null) outline.drawOutline(layer, item, 4, BRIGHT, 2);
 			// Below the item: other plugins' ground labels sit above it.
 			var at = Perspective.getCanvasTextLocation(client, g, m.tile.getLocalLocation(), m.name, 0);
 			if (at != null) OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(at.getX(), at.getY() + 18), m.name, GOLD);
