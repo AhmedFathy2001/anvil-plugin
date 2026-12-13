@@ -6036,13 +6036,15 @@ public class AnvilPlugin extends Plugin {
 		// The words are the site's (tile labels): escaped, so only our own <br>/<col> are markup.
 		var title = Text.escapeJagex(top);
 		client.runScript(3343 /* notification_display_init */, title, Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
+		var mine = client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE);
 		// Open until its box has shrunk back to nothing. The game's own popup (a log slot) takes the same
 		// box (a restyle plugin may then draw it its own way, never ours: it matches the "Collection log"
 		// title): then ours goes back to the front of the queue and plays once the game's is done.
 		clientThread.invokeLater(() -> {
 			// The box's title as the game holds it (popup restyle plugins hide the widget but read this too).
 			var t = client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE);
-			if (!empty(t) && !title.equals(t) && !top.equals(Text.removeTags(t))) {
+			// Only a change since ours opened is a takeover (an older popup's title may linger otherwise).
+			if (!Objects.equals(t, mine)) {
 				popups.addFirst(new String[]{top, middle, bottom});
 				popupOpen = false;
 				nextPopup();
