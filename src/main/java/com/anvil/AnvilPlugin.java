@@ -6128,7 +6128,9 @@ public class AnvilPlugin extends Plugin {
 		// Before the game's script runs: from then on its own animation decides what shows.
 		popupShown();
 		client.runScript(3343 /* notification_display_init */, title, Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
-		var mine = client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE);
+		// Our title once the box has shown it: only a change AFTER that is the game's popup taking over (the
+		// script may set it a tick late, and the previous popup's title reads as a change otherwise: ours replayed).
+		var ours = new boolean[1];
 		// Open until its box has shrunk back to nothing. The game's own popup (a log slot) takes the same
 		// box (a restyle plugin may then draw it its own way, never ours: it matches the "Collection log"
 		// title): then ours goes back to the front of the queue and plays once the game's is done.
@@ -6137,7 +6139,10 @@ public class AnvilPlugin extends Plugin {
 			var t = client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE);
 			// A takeover: the title changed since ours opened (an older popup's title may linger otherwise), or
 			// the game opened its own popup in the box, which replaces ours (a log slot right after its line).
-			if (!Objects.equals(t, mine) || client.getComponentTable().get(at) != node) {
+			if (Objects.equals(t, title)) ours[0] = true;
+			var replaced = client.getComponentTable().get(at) != node;
+			if (replaced || ours[0] && !Objects.equals(t, title)) {
+				log.debug("Anvil popup taken over (replaced={}, title={})", replaced, t);
 				popups.addFirst(new String[]{top, middle, bottom});
 				popupOpen = false;
 				nextPopup();
