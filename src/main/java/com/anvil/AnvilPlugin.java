@@ -6034,22 +6034,38 @@ public class AnvilPlugin extends Plugin {
 		popupOpen = true;
 		var node = client.openInterface(at, InterfaceID.NOTIFICATION_DISPLAY, WidgetModalMode.MODAL_CLICKTHROUGH);
 		// The words are the site's (tile labels): escaped, so only our own <br>/<col> are markup.
-		client.runScript(3343 /* notification_display_init */, Text.escapeJagex(top), Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
-		// Open until its box has shrunk back to nothing.
+		var title = Text.escapeJagex(top);
+		client.runScript(3343 /* notification_display_init */, title, Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
+		// Open until its box has shrunk back to nothing. The game's own popup (a log slot) takes the same
+		// box: then ours goes back to the front of the queue and plays once the game's is done.
 		clientThread.invokeLater(() -> {
+			var t = client.getWidget(InterfaceID.NotificationDisplay.TITLE_TEXT);
+			if (t != null && !t.isHidden() && !title.equals(t.getText()) && !top.equals(Text.removeTags(t.getText()))) {
+				popups.addFirst(new String[]{top, middle, bottom});
+				popupOpen = false;
+				nextPopup();
+				return true;
+			}
 			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
 			if (w != null && w.getWidth() > 0) return false;
 			client.closeInterface(node, true);
 			popupOpen = false;
-			var next = popups.poll();
-			if (next != null) clientThread.invokeLater(() -> {
-				if (popupBusy()) return false;
-				openPopup(next[0], next[1], next[2]);
-				return true;
-			});
+			nextPopup();
 			return true;
 		});
 		return true;
+	}
+
+	/** The next waiting popup, once the box is free. */
+	void nextPopup() {
+		if (popups.isEmpty()) return;
+		clientThread.invokeLater(() -> {
+			if (popupOpen) return true;
+			if (popupBusy()) return false;
+			var next = popups.poll();
+			if (next != null) openPopup(next[0], next[1], next[2]);
+			return true;
+		});
 	}
 
 	String[] words(int tile) {
