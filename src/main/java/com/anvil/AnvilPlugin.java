@@ -6138,12 +6138,11 @@ public class AnvilPlugin extends Plugin {
 		clientThread.invokeLater(() -> {
 			// The box's title as the game holds it (popup restyle plugins hide the widget but read this too).
 			var t = client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE);
-			// A takeover: the title changed since ours opened (an older popup's title may linger otherwise), or
-			// the game opened its own popup in the box, which replaces ours (a log slot right after its line).
+			// A takeover: the game's own popup (a log slot right after its line) put its title in the box.
 			if (Objects.equals(t, title)) ours[0] = true;
-			var replaced = client.getComponentTable().get(at) != node;
-			if (replaced || ours[0] && !Objects.equals(t, title)) {
-				log.info("TEMP popup taken over (replaced={}, title={}) tick={}", replaced, t, tick());
+			// (Not the box's node: the game's table answers with another node for the same box while ours plays.)
+			if (ours[0] && !Objects.equals(t, title)) {
+				log.info("TEMP popup taken over (title={}) tick={}", t, tick());
 				popups.addFirst(new String[]{top, middle, bottom});
 				popupOpen = false;
 				nextPopup();
