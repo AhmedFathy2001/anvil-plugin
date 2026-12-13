@@ -187,6 +187,7 @@ public class AnvilPlugin extends Plugin {
 	@Inject StartSpotMarker spotMarker;
 	@Inject StartProofOverlay proofOverlay;
 	@Inject TripWarnOverlay tripOverlay;
+	@Inject DropMarkOverlay dropMark;
 
 	@Inject BannerSoundService bannerSound;
 
@@ -1182,7 +1183,7 @@ public class AnvilPlugin extends Plugin {
 		// goes out unaddressed and the sidebar shows whichever clan the token happens to resolve to,
 		// then jumps to theirs a few seconds later.
 		api.setChosenClan(cfgGet(CFG_ACTIVE_CLAN));
-		List.of(overlay, bannerOv, proofOverlay, tripOverlay).forEach(overlayManager::add);
+		List.of(overlay, bannerOv, proofOverlay, tripOverlay, dropMark).forEach(overlayManager::add);
 		invokeLater(() -> watch(client.getCanvas() == null ? null : SwingUtilities.getWindowAncestor(client.getCanvas())));
 		// A count the site lowered (a deleted submission): the panel asks for its views again now,
 		// not at the 15s catch-up, so the old number doesn't sit on screen.
@@ -1525,7 +1526,7 @@ public class AnvilPlugin extends Plugin {
 			watch(null);
 			GifIcon.stopAll();
 		});
-		List.of(overlay, bannerOv, proofOverlay, tripOverlay).forEach(overlayManager::remove);
+		List.of(overlay, bannerOv, proofOverlay, tripOverlay, dropMark).forEach(overlayManager::remove);
 		if (toaBox != null) infoBoxes.removeInfoBox(toaBox);
 		toaBox = null;
 		if (flairTip != null) {
@@ -2161,6 +2162,7 @@ public class AnvilPlugin extends Plugin {
 
 	@Subscribe void onGameTick(GameTick ev) {
 		streakTick();
+		dropMark.tick(tick());
 		// Joined, left or changed friends chat: the relay's friends chat room follows (a new ticket).
 		if (!fcSeen.equals(fcOwner())) {
 			fcSeen = fcOwner();
@@ -4066,8 +4068,20 @@ public class AnvilPlugin extends Plugin {
 			pairs.add(new int[]{item.getId(), max(1, item.getQuantity())});
 		}
 		var raid = wasIn && raidParty > 0;
-		emit(rules.loot(source, kind, pairs, wasIn ? partySize() : null, inferFlag, now(),
-				"lvl", raid && raidLvl() > 0 ? raidLvl() : null, "deaths", raid ? instDied : null));
+		var out = rules.loot(source, kind, pairs, wasIn ? partySize() : null, inferFlag, now(),
+				"lvl", raid && raidLvl() > 0 ? raidLvl() : null, "deaths", raid ? instDied : null);
+		dropMark.loot(out, tick());
+		emit(out);
+	}
+
+	@Subscribe void onItemSpawned(ItemSpawned e) { dropMark.spawned(e.getItem(), e.getTile(), tick()); }
+
+	@Subscribe void onItemDespawned(ItemDespawned e) { dropMark.floor.remove(e.getItem()); }
+
+	/** The floor marker for tracked drops (DropMarkOverlay): the site's /settings switch, on unless it says off. */
+	boolean markDrops() {
+		var c = site;
+		return c == null || c.me == null || c.me.markDrops == null || c.me.markDrops;
 	}
 
 
