@@ -6131,7 +6131,7 @@ public class AnvilPlugin extends Plugin {
 		client.runScript(3343 /* notification_display_init */, title, Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
 		// Our title once the box has shown it: only a change AFTER that is the game's popup taking over (the
 		// script may set it a tick late, and the previous popup's title reads as a change otherwise: ours replayed).
-		var ours = new boolean[1];
+		var ours = new boolean[2]; // [0] our title seen, [1] the box has grown
 		// Open until its box has shrunk back to nothing. The game's own popup (a log slot) takes the same
 		// box (a restyle plugin may then draw it its own way, never ours: it matches the "Collection log"
 		// title): then ours goes back to the front of the queue and plays once the game's is done.
@@ -6149,7 +6149,10 @@ public class AnvilPlugin extends Plugin {
 				return true;
 			}
 			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
-			if (w != null && w.getWidth() > 0 && now() - popupOpenedAt < POPUP_WAIT_MS) return false;
+			// Done once the box has grown and shrunk back: it starts at nothing too, so before it has grown
+			// a narrow box is one still opening (closed then, only its first strip ever showed).
+			if (w != null && w.getWidth() > 0) ours[1] = true;
+			if ((!ours[1] || w != null && w.getWidth() > 0) && now() - popupOpenedAt < POPUP_WAIT_MS) return false;
 			log.info("TEMP popup done '{}' tick={} width={}", top, tick(), w == null ? -1 : w.getWidth());
 			try {
 				client.closeInterface(node, true);
