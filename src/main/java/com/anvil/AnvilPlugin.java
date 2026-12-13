@@ -1775,15 +1775,6 @@ public class AnvilPlugin extends Plugin {
 	@Subscribe void onConfigChanged(ConfigChanged e) {
 		if (!"osrsbingo".equals(e.getGroup())) return;
 		var key = e.getKey();
-		// TEMP (dev test, remove before the hub): one click plays a progress popup then a finished one.
-		if ("testPopup".equals(key) && "true".equals(e.getNewValue())) {
-			configManager.setConfiguration("osrsbingo", "testPopup", false);
-			clientThread.invokeLater(() -> {
-				popup("Anvil Bingo", "Progress:", "2x malicious ashes (1/2)");
-				if (popup("Anvil Bingo", "Tile complete!", "2x malicious ashes (2/2)")) bannerSnd();
-			});
-			return;
-		}
 		// The plugin's own bookkeeping (recap counters, sync state, nudges) is persisted from the
 		// client thread, often several keys at once — none of it changes what the site sends back.
 		// Colours off (or the plugin about to stop): show the game's own plain text at once, rather
@@ -6010,16 +6001,22 @@ public class AnvilPlugin extends Plugin {
 	/**
 	 * A popup in the game's own notification box (the collection log's: its art, font and animation),
 	 * opened on the top level's notification layer and closed once it has played out; the next waits its
-	 * turn (three at most, the rest in chat). False when it won't show (no sound): the queue is full, or
-	 * no game screen to show it on.
+	 * turn (three at most). Past that, or with no game screen to show it on, it is a chat line instead.
+	 * False when it went to chat (no sound).
 	 */
 	boolean popup(String top, String middle, String bottom) {
 		if (!client.isClientThread()) {
 			clientThread.invokeLater(() -> { popup(top, middle, bottom); });
 			return true;
 		}
-		if (popupOpen || popupBusy()) return popups.size() < 3 && popups.add(new String[]{top, middle, bottom});
+		if ((popupOpen || popupBusy()) && (popups.size() < 3 && popups.add(new String[]{top, middle, bottom}))) return true;
+		if (popupOpen || popupBusy()) return popupChat(top, middle, bottom);
 		return openPopup(top, middle, bottom);
+	}
+
+	boolean popupChat(String top, String middle, String bottom) {
+		tell(top + ": " + middle + " " + bottom);
+		return false;
 	}
 
 	final java.util.ArrayDeque<String[]> popups = new java.util.ArrayDeque<>();
@@ -6033,7 +6030,7 @@ public class AnvilPlugin extends Plugin {
 	boolean openPopup(String top, String middle, String bottom) {
 		int id = client.getTopLevelInterfaceId(), at = id == InterfaceID.TOPLEVEL_OSRS_STRETCH ? InterfaceID.ToplevelOsrsStretch.NOTIFICATIONS
 				: id == InterfaceID.TOPLEVEL_PRE_EOC ? InterfaceID.ToplevelPreEoc.NOTIFICATIONS : id == InterfaceID.TOPLEVEL ? InterfaceID.Toplevel.NOTIFICATIONS : -1;
-		if (at < 0) return false;
+		if (at < 0) return popupChat(top, middle, bottom);
 		popupOpen = true;
 		var node = client.openInterface(at, InterfaceID.NOTIFICATION_DISPLAY, WidgetModalMode.MODAL_CLICKTHROUGH);
 		// The words are the site's (tile labels): escaped, so only our own <br>/<col> are markup.
