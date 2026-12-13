@@ -7590,6 +7590,10 @@ public class AnvilPlugin extends Plugin {
 			refreshConfig();
 		}
 		if (ours && m.has("config")) {
+			// The site's fingerprint of our rule table: changed (a tile added, edited, reopened), fetch it now.
+			var rv = m.has("rv") ? m.get("rv").getAsString() : null;
+			if (rv != null && pushRv != null && !rv.equals(pushRv)) refreshSoon();
+			if (rv != null) pushRv = rv;
 			var members = m.has("members") ? m.getAsJsonObject("members") : new JsonObject();
 			var mine = members.has(meKey) ? members.getAsJsonObject(meKey) : null;
 			adoptPushed(cfg, m.getAsJsonObject("config"), mine);
@@ -7599,6 +7603,9 @@ public class AnvilPlugin extends Plugin {
 	}
 
 	/** A config built from a push (laid over the held one, PushMerge), taken up like a fetched one — unless a fetch landed meanwhile. */
+	/** The last pushed rule fingerprint (the team view's rv). */
+	volatile String pushRv;
+
 	void adoptPushed(PluginConfigResponse held, JsonObject view, JsonObject mine) {
 		var fresh = gson.fromJson(PushMerge.merge(gson.toJsonTree(held).getAsJsonObject(), view, mine), PluginConfigResponse.class);
 		// Built on the held config: its completions are as old as that fetch, whatever the push changed.
