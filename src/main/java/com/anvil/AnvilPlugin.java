@@ -6034,7 +6034,8 @@ public class AnvilPlugin extends Plugin {
 		if (at < 0) return bannerOv.show(top, middle, bottom);
 		popupOpen = true;
 		var node = client.openInterface(at, InterfaceID.NOTIFICATION_DISPLAY, WidgetModalMode.MODAL_CLICKTHROUGH);
-		client.runScript(3343 /* notification_display_init */, top, middle + "<br><br><col=ffffff>" + bottom + "</col>", -1);
+		// The words are the site's (tile labels): escaped, so only our own <br>/<col> are markup.
+		client.runScript(3343 /* notification_display_init */, Text.escapeJagex(top), Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
 		// Open until its box has shrunk back to nothing.
 		clientThread.invokeLater(() -> {
 			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
