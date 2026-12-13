@@ -6125,6 +6125,7 @@ public class AnvilPlugin extends Plugin {
 		var node = client.openInterface(at, InterfaceID.NOTIFICATION_DISPLAY, WidgetModalMode.MODAL_CLICKTHROUGH);
 		// The words are the site's (tile labels): escaped, so only our own <br>/<col> are markup.
 		var title = Text.escapeJagex(top);
+		log.info("TEMP popup open '{}' / '{}' / '{}' tick={} varc={} queue={}", top, middle, bottom, tick(), client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE), popups.size());
 		// Before the game's script runs: from then on its own animation decides what shows.
 		popupShown();
 		client.runScript(3343 /* notification_display_init */, title, Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
@@ -6142,7 +6143,7 @@ public class AnvilPlugin extends Plugin {
 			if (Objects.equals(t, title)) ours[0] = true;
 			var replaced = client.getComponentTable().get(at) != node;
 			if (replaced || ours[0] && !Objects.equals(t, title)) {
-				log.debug("Anvil popup taken over (replaced={}, title={})", replaced, t);
+				log.info("TEMP popup taken over (replaced={}, title={}) tick={}", replaced, t, tick());
 				popups.addFirst(new String[]{top, middle, bottom});
 				popupOpen = false;
 				nextPopup();
@@ -6150,6 +6151,7 @@ public class AnvilPlugin extends Plugin {
 			}
 			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
 			if (w != null && w.getWidth() > 0 && now() - popupOpenedAt < POPUP_WAIT_MS) return false;
+			log.info("TEMP popup done '{}' tick={} width={}", top, tick(), w == null ? -1 : w.getWidth());
 			try {
 				client.closeInterface(node, true);
 			} catch (IllegalArgumentException gone) {
