@@ -6,9 +6,10 @@ import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.*;
+import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 
 /**
- * Outlines a tracked tile drop on the floor (gold tile, its name above) from when it lands until it is
+ * Outlines a tracked tile drop's model on the floor in gold, its name just below, from when it lands until it is
  * picked up or a minute passes, so the proof screenshot points it out. The site's /settings switch
  * (me.markDrops) turns it off. Client thread only: events and rendering.
  */
@@ -31,12 +32,14 @@ class DropMarkOverlay extends Overlay {
 	final Client client;
 	final ItemManager items;
 	final AnvilPlugin plugin;
+	final ModelOutlineRenderer outline;
 
 	@Inject
-	DropMarkOverlay(Client client, ItemManager items, AnvilPlugin plugin) {
+	DropMarkOverlay(Client client, ItemManager items, AnvilPlugin plugin, ModelOutlineRenderer outline) {
 		this.client = client;
 		this.items = items;
 		this.plugin = plugin;
+		this.outline = outline;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 	}
@@ -76,14 +79,14 @@ class DropMarkOverlay extends Overlay {
 	@Override
 	public Dimension render(Graphics2D g) {
 		if (!plugin.markDrops()) return null;
-		for (var m : floor.values()) {
-			if (m.name == null) continue;
-			var lp = m.tile.getLocalLocation();
-			var poly = Perspective.getCanvasTilePoly(client, lp);
-			if (poly != null) OverlayUtil.renderPolygon(g, poly, GOLD);
-			var at = Perspective.getCanvasTextLocation(client, g, lp, m.name, 40);
-			if (at != null) OverlayUtil.renderTextLocation(g, at, m.name, GOLD);
-		}
+		floor.forEach((item, m) -> {
+			if (m.name == null) return;
+			var layer = m.tile.getItemLayer();
+			if (layer != null) outline.drawOutline(layer, item, 2, GOLD, 4);
+			// Below the item: other plugins' ground labels sit above it.
+			var at = Perspective.getCanvasTextLocation(client, g, m.tile.getLocalLocation(), m.name, 0);
+			if (at != null) OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(at.getX(), at.getY() + 18), m.name, GOLD);
+		});
 		return null;
 	}
 }
