@@ -6257,7 +6257,9 @@ public class AnvilPlugin extends Plugin {
 		boolean first;
 		synchronized (doneSoon) {
 			first = doneSoon.isEmpty();
-			doneSoon.computeIfAbsent(Objects.toString(who, ""), k -> new ArrayList<>()).addAll(lines);
+			// One tile once: the submit's answer and a push can both report the same completion in the wait.
+			var held = doneSoon.computeIfAbsent(Objects.toString(who, ""), k -> new ArrayList<>());
+			for (var l : lines) if (!held.contains(l)) held.add(l);
 		}
 		var ex = executor;
 		if (ex == null || ex.isShutdown()) flushDone();
