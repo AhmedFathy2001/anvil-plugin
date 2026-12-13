@@ -3626,7 +3626,6 @@ public class AnvilPlugin extends Plugin {
 			it.remove();
 			var id = clogItemId(item);
 			sendClogUnlock(item, id);
-			log.info("TEMP clog unlock '{}' id={} key={} noTrack={} rules:{}", item, id, key(item), gateWhy(), rules.debugRules("clog"));
 			// Collection-log tiles: the line is a new slot (once per account per item); the site checks it.
 			if (!noTrack()) emit(rules.event("clog", named(key(item)), 0, null, null, "what", item, "item", id));
 		}
@@ -6125,7 +6124,6 @@ public class AnvilPlugin extends Plugin {
 		var node = client.openInterface(at, InterfaceID.NOTIFICATION_DISPLAY, WidgetModalMode.MODAL_CLICKTHROUGH);
 		// The words are the site's (tile labels): escaped, so only our own <br>/<col> are markup.
 		var title = Text.escapeJagex(top);
-		log.info("TEMP popup open '{}' / '{}' / '{}' tick={} varc={} queue={}", top, middle, bottom, tick(), client.getVarcStrValue(VarClientID.NOTIFICATION_TITLE), popups.size());
 		// Before the game's script runs: from then on its own animation decides what shows.
 		popupShown();
 		client.runScript(3343 /* notification_display_init */, title, Text.escapeJagex(middle) + "<br><br><col=ffffff>" + Text.escapeJagex(bottom) + "</col>", -1);
@@ -6142,7 +6140,6 @@ public class AnvilPlugin extends Plugin {
 			if (Objects.equals(t, title)) ours[0] = true;
 			// (Not the box's node: the game's table answers with another node for the same box while ours plays.)
 			if (ours[0] && !Objects.equals(t, title)) {
-				log.info("TEMP popup taken over (title={}) tick={}", t, tick());
 				popups.addFirst(new String[]{top, middle, bottom});
 				popupOpen = false;
 				nextPopup();
@@ -6151,7 +6148,6 @@ public class AnvilPlugin extends Plugin {
 			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
 			// The box closed under ours early (the game tidying away its own popup): once more, from the front.
 			if (w == null && p.length == 3 && now() - popupOpenedAt < 4_000) {
-				log.info("TEMP popup box closed early, retrying '{}' tick={}", top, tick());
 				popups.addFirst(new String[]{top, middle, bottom, "retried"});
 				popupOpen = false;
 				nextPopup();
@@ -6161,7 +6157,6 @@ public class AnvilPlugin extends Plugin {
 			// a narrow box is one still opening (closed then, only its first strip ever showed).
 			if (w != null && w.getWidth() > 0) ours[1] = true;
 			if ((!ours[1] || w != null && w.getWidth() > 0) && now() - popupOpenedAt < POPUP_WAIT_MS) return false;
-			log.info("TEMP popup done '{}' tick={} width={}", top, tick(), w == null ? -1 : w.getWidth());
 			try {
 				client.closeInterface(node, true);
 			} catch (IllegalArgumentException gone) {
