@@ -151,7 +151,6 @@ public class AnvilPlugin extends Plugin {
 
 	@Inject AnvilOverlay overlay;
 
-	@Inject BingoClogBannerOverlay bannerOv;
 	@Inject TileTracker tileTracker;
 	/** The site's live channel; while it's up, the timed polls only back it up (PUSH_FALLBACK_MS). */
 	PushSocket sock;
@@ -1183,7 +1182,7 @@ public class AnvilPlugin extends Plugin {
 		// goes out unaddressed and the sidebar shows whichever clan the token happens to resolve to,
 		// then jumps to theirs a few seconds later.
 		api.setChosenClan(cfgGet(CFG_ACTIVE_CLAN));
-		List.of(overlay, bannerOv, proofOverlay, tripOverlay, dropMark).forEach(overlayManager::add);
+		List.of(overlay, proofOverlay, tripOverlay, dropMark).forEach(overlayManager::add);
 		invokeLater(() -> watch(client.getCanvas() == null ? null : SwingUtilities.getWindowAncestor(client.getCanvas())));
 		// A count the site lowered (a deleted submission): the panel asks for its views again now,
 		// not at the 15s catch-up, so the old number doesn't sit on screen.
@@ -1526,7 +1525,7 @@ public class AnvilPlugin extends Plugin {
 			watch(null);
 			GifIcon.stopAll();
 		});
-		List.of(overlay, bannerOv, proofOverlay, tripOverlay, dropMark).forEach(overlayManager::remove);
+		List.of(overlay, proofOverlay, tripOverlay, dropMark).forEach(overlayManager::remove);
 		clientThread.invoke(dropMark::clear);
 		if (toaBox != null) infoBoxes.removeInfoBox(toaBox);
 		toaBox = null;
@@ -4042,7 +4041,7 @@ public class AnvilPlugin extends Plugin {
 		// The site's popups (tile progress, a lead taken, Boss Rush kills), on the "My tile popups" switch.
 		if (reply.has("pops") && config.selfTileBanner()) for (var el : reply.getAsJsonArray("pops")) {
 			var p = el.getAsJsonArray();
-			if (bannerOv.show(p.get(0).getAsString(), p.get(1).getAsString(), p.get(2).getAsString())) bannerSnd();
+			if (popup(p.get(0).getAsString(), p.get(1).getAsString(), p.get(2).getAsString())) bannerSnd();
 		}
 		// A Boss Rush kill the hiscores cannot vouch for (the 1st at a target, every 25th after) asks for
 		// a picture: taken now, while the kill is still on screen, and sent under the reply's key.
@@ -6011,11 +6010,14 @@ public class AnvilPlugin extends Plugin {
 	/**
 	 * A popup in the game's own notification box (the collection log's: its art, font and animation),
 	 * opened on the top level's notification layer and closed once it has played out; the next waits its
-	 * turn (three at most, the rest in chat). Our drawn banner (BingoClogBannerOverlay) off the client
-	 * thread or on an unknown top level. False when it was not shown (no sound).
+	 * turn (three at most, the rest in chat). False when it won't show (no sound): the queue is full, or
+	 * no game screen to show it on.
 	 */
 	boolean popup(String top, String middle, String bottom) {
-		if (!client.isClientThread()) return bannerOv.show(top, middle, bottom);
+		if (!client.isClientThread()) {
+			clientThread.invokeLater(() -> { popup(top, middle, bottom); });
+			return true;
+		}
 		if (popupOpen || popupBusy()) return popups.size() < 3 && popups.add(new String[]{top, middle, bottom});
 		return openPopup(top, middle, bottom);
 	}
@@ -6031,7 +6033,7 @@ public class AnvilPlugin extends Plugin {
 	boolean openPopup(String top, String middle, String bottom) {
 		int id = client.getTopLevelInterfaceId(), at = id == InterfaceID.TOPLEVEL_OSRS_STRETCH ? InterfaceID.ToplevelOsrsStretch.NOTIFICATIONS
 				: id == InterfaceID.TOPLEVEL_PRE_EOC ? InterfaceID.ToplevelPreEoc.NOTIFICATIONS : id == InterfaceID.TOPLEVEL ? InterfaceID.Toplevel.NOTIFICATIONS : -1;
-		if (at < 0) return bannerOv.show(top, middle, bottom);
+		if (at < 0) return false;
 		popupOpen = true;
 		var node = client.openInterface(at, InterfaceID.NOTIFICATION_DISPLAY, WidgetModalMode.MODAL_CLICKTHROUGH);
 		// The words are the site's (tile labels): escaped, so only our own <br>/<col> are markup.
@@ -6080,7 +6082,7 @@ public class AnvilPlugin extends Plugin {
 		if (!config.teamCompletionBanner()) return false;
 		// A drop's own popup already showed it complete: no second popup, but the chat line still says so.
 		var w = words(tileId);
-		if (!shownT.contains(tileId) && bannerOv.show(w[0], w[1], label)) bannerSnd();
+		if (!shownT.contains(tileId) && popup(w[0], w[1], label)) bannerSnd();
 		return true;
 	}
 
@@ -6139,7 +6141,7 @@ public class AnvilPlugin extends Plugin {
 		var shown = new HashSet<Integer>();
 		for (var t : cfg.completedTiles) if (t.partOf != null && shownT.contains(t.tileId)) shown.add(t.partOf);
 		newlyDone.stream().filter(t -> !shown.contains(t.tileId)).max(Comparator.comparingInt(t -> t.points))
-			.ifPresent(t -> { var w = words(t.tileId); if (bannerOv.show(w[0], w[1], t.label)) bannerSnd(); });
+			.ifPresent(t -> { var w = words(t.tileId); if (popup(w[0], w[1], t.label)) bannerSnd(); });
 		// A persistent chat line for EVERY newly-completed tile (including the bannered one) — the
 		// banner is easy to miss, so leave a record naming who finished it. Stat/manual completions
 		// carry no crediting player, so those just say "Tile complete: <label>!".
@@ -6217,7 +6219,7 @@ public class AnvilPlugin extends Plugin {
 		if (cfg.event.missions != null) for (var m : cfg.event.missions) if (m != null && missionsSaid.add(m.tileId) && !seeding) fresh.add(m);
 		if (!fresh.isEmpty()) {
 			var top = max(fresh, Comparator.comparingInt(m -> m.points));
-			if (bannerOv.show(tag, "New mission!", top.label)) playMission(false);
+			if (popup(tag, "New mission!", top.label)) playMission(false);
 			for (var m : fresh) tell(NEAR, "New mission: " + m.label + " - " + m.points + " pts!");
 		}
 
@@ -6227,7 +6229,7 @@ public class AnvilPlugin extends Plugin {
 		if (cfg.event.recentClaims != null) for (var c : cfg.event.recentClaims) {
 			if (c == null || !claimsSaid.add(c.tileId) || seeding || c.rsn != null && !me.isEmpty() && me.equals(Rsn.normalize(c.rsn))) continue;
 			var by = c.rsn != null && !c.rsn.trim().isEmpty() ? c.rsn.trim() : "Someone";
-			if (first && bannerOv.show(tag, "Mission claimed", by + ": " + c.label)) playMission(true);
+			if (first && popup(tag, "Mission claimed", by + ": " + c.label)) playMission(true);
 			first = false;
 			tell(DONE, by + " claimed " + c.label + " - " + c.points + " pts!");
 		}
