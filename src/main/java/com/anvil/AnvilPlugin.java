@@ -6187,15 +6187,17 @@ public class AnvilPlugin extends Plugin {
 				for (String[] p; (p = popups.poll()) != null; ) popupChat(p[0], p[1], p[2]);
 				return true;
 			}
-			// Free for two game ticks first: the game's own popup winds down after its box shrinks, and
-			// closes the box as it goes (ours, opened in that gap, went with it).
+			// Free means the game has CLOSED its popup's box, not just shrunk it: it closes it a moment after,
+			// and ours, opened in that gap, went with it (played twice). A shrunk box left open: 5 ticks, then ours.
 			if (popupBusy()) {
 				free[0] = -1;
 				return false;
 			}
-			int since = tick() - free[0];
-			if (free[0] < 0 || since < 0) free[0] = tick();
-			if (free[0] < 0 || since < 0 || since < 2) return false;
+			if (client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1) != null) {
+				int since = tick() - free[0];
+				if (free[0] < 0 || since < 0) free[0] = tick();
+				if (free[0] < 0 || since < 0 || since < 5) return false;
+			}
 			var next = popups.poll();
 			if (next != null) openPopup(next);
 			return true;
