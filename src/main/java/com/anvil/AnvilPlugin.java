@@ -6060,7 +6060,11 @@ public class AnvilPlugin extends Plugin {
 			clientThread.invokeLater(() -> { popup(top, middle, bottom); });
 			return true;
 		}
-		if ((popupOpen || popupBusy()) && (popups.size() < 3 && popups.add(new String[]{top, middle, bottom}))) return true;
+		if ((popupOpen || popupBusy()) && (popups.size() < 3 && popups.add(new String[]{top, middle, bottom}))) {
+			// Busy with the game's own popup: wait for it (ours, when it closes, plays the next).
+			if (!popupOpen && popups.size() == 1) nextPopup();
+			return true;
+		}
 		if (popupOpen || popupBusy()) return popupChat(top, middle, bottom);
 		return openPopup(top, middle, bottom);
 	}
@@ -6073,10 +6077,18 @@ public class AnvilPlugin extends Plugin {
 	final java.util.ArrayDeque<String[]> popups = new java.util.ArrayDeque<>();
 	boolean popupOpen;
 
+	/**
+	 * The game's popup box is showing something: it has size. Done, it shrinks to nothing but may stay open,
+	 * and a restyle plugin hides its widgets while the box still plays (hidden widgets keep their size).
+	 */
 	boolean popupBusy() {
-		var w = client.getWidget(InterfaceID.NotificationDisplay.CONTENT);
-		return w != null && !w.isHidden();
+		var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
+		return w != null && w.getWidth() > 0;
 	}
+
+	/** When the queue's head started waiting: past POPUP_WAIT_MS the queue goes to chat instead. */
+	long popupWaitFrom;
+	static final long POPUP_WAIT_MS = 20_000;
 
 	boolean openPopup(String top, String middle, String bottom) {
 		int id = client.getTopLevelInterfaceId(), at = id == InterfaceID.TOPLEVEL_OSRS_STRETCH ? InterfaceID.ToplevelOsrsStretch.NOTIFICATIONS
@@ -6114,8 +6126,14 @@ public class AnvilPlugin extends Plugin {
 	/** The next waiting popup, once the box is free. */
 	void nextPopup() {
 		if (popups.isEmpty()) return;
+		popupWaitFrom = now();
 		clientThread.invokeLater(() -> {
 			if (popupOpen) return true;
+			// Never stuck: a box that stays busy this long sends what's waiting to chat.
+			if (now() - popupWaitFrom > POPUP_WAIT_MS) {
+				for (String[] p; (p = popups.poll()) != null; ) popupChat(p[0], p[1], p[2]);
+				return true;
+			}
 			if (popupBusy()) return false;
 			var next = popups.poll();
 			if (next != null) openPopup(next[0], next[1], next[2]);
