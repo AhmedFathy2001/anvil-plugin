@@ -6178,7 +6178,7 @@ public class AnvilPlugin extends Plugin {
 	void nextPopup() {
 		if (popups.isEmpty()) return;
 		popupWaitFrom = now();
-		int[] free = {-1};
+		int[] free = {-1, 0}; // [0] tick the box was first seen free, [1] a game popup was in the way
 		clientThread.invokeLater(() -> {
 			if (popupOpen && now() - popupOpenedAt < POPUP_WAIT_MS * 2) return true;
 			popupOpen = false;
@@ -6191,7 +6191,14 @@ public class AnvilPlugin extends Plugin {
 			// and ours, opened in that gap, went with it (played twice). A shrunk box left open: 5 ticks, then ours.
 			if (popupBusy()) {
 				free[0] = -1;
+				free[1] = 1;
 				return false;
+			}
+			// No game popup in the way at all (no box, none just shown): ours at once.
+			if (free[1] == 0 && client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1) == null) {
+				var next = popups.poll();
+				if (next != null) openPopup(next);
+				return true;
 			}
 			// Then held 3 ticks more (5 for a shrunk box still open): the game closes the box again a couple of
 			// ticks after its popup (a closed one too), and ours, opened sooner, was closed and replayed.
