@@ -6062,13 +6062,11 @@ public class AnvilPlugin extends Plugin {
 			clientThread.invokeLater(() -> { popup(top, middle, bottom); });
 			return true;
 		}
-		if ((popupOpen || popupBusy()) && (popups.size() < 3 && popups.add(new String[]{top, middle, bottom}))) {
-			// Busy with the game's own popup: wait for it (ours, when it closes, plays the next).
-			if (!popupOpen && popups.size() == 1) nextPopup();
-			return true;
-		}
-		if (popupOpen || popupBusy()) return popupChat(top, middle, bottom);
-		return openPopup(top, middle, bottom);
+		// Queued, and played once the box has been free a moment (nextPopup); ours, when it closes, plays the next.
+		if (popups.size() >= 3) return popupChat(top, middle, bottom);
+		popups.add(new String[]{top, middle, bottom});
+		if (!popupOpen && popups.size() == 1) nextPopup();
+		return true;
 	}
 
 	boolean popupChat(String top, String middle, String bottom) {
@@ -6116,7 +6114,9 @@ public class AnvilPlugin extends Plugin {
 	long popupWaitFrom;
 	static final long POPUP_WAIT_MS = 20_000;
 
-	boolean openPopup(String top, String middle, String bottom) {
+	/** {@code p}: top, middle, bottom, and a 4th entry once it has been retried. */
+	boolean openPopup(String[] p) {
+		String top = p[0], middle = p[1], bottom = p[2];
 		int id = client.getTopLevelInterfaceId(), at = id == InterfaceID.TOPLEVEL_OSRS_STRETCH ? InterfaceID.ToplevelOsrsStretch.NOTIFICATIONS
 				: id == InterfaceID.TOPLEVEL_PRE_EOC ? InterfaceID.ToplevelPreEoc.NOTIFICATIONS : id == InterfaceID.TOPLEVEL ? InterfaceID.Toplevel.NOTIFICATIONS : -1;
 		if (at < 0) return popupChat(top, middle, bottom);
@@ -6149,6 +6149,14 @@ public class AnvilPlugin extends Plugin {
 				return true;
 			}
 			var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
+			// The box closed under ours early (the game tidying away its own popup): once more, from the front.
+			if (w == null && p.length == 3 && now() - popupOpenedAt < 4_000) {
+				log.info("TEMP popup box closed early, retrying '{}' tick={}", top, tick());
+				popups.addFirst(new String[]{top, middle, bottom, "retried"});
+				popupOpen = false;
+				nextPopup();
+				return true;
+			}
 			// Done once the box has grown and shrunk back: it starts at nothing too, so before it has grown
 			// a narrow box is one still opening (closed then, only its first strip ever showed).
 			if (w != null && w.getWidth() > 0) ours[1] = true;
@@ -6170,6 +6178,7 @@ public class AnvilPlugin extends Plugin {
 	void nextPopup() {
 		if (popups.isEmpty()) return;
 		popupWaitFrom = now();
+		int[] free = {-1};
 		clientThread.invokeLater(() -> {
 			if (popupOpen && now() - popupOpenedAt < POPUP_WAIT_MS * 2) return true;
 			popupOpen = false;
@@ -6178,9 +6187,17 @@ public class AnvilPlugin extends Plugin {
 				for (String[] p; (p = popups.poll()) != null; ) popupChat(p[0], p[1], p[2]);
 				return true;
 			}
-			if (popupBusy()) return false;
+			// Free for two game ticks first: the game's own popup winds down after its box shrinks, and
+			// closes the box as it goes (ours, opened in that gap, went with it).
+			if (popupBusy()) {
+				free[0] = -1;
+				return false;
+			}
+			int since = tick() - free[0];
+			if (free[0] < 0 || since < 0) free[0] = tick();
+			if (free[0] < 0 || since < 0 || since < 2) return false;
 			var next = popups.poll();
-			if (next != null) openPopup(next[0], next[1], next[2]);
+			if (next != null) openPopup(next);
 			return true;
 		});
 	}
