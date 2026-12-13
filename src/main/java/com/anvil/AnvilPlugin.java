@@ -1527,6 +1527,7 @@ public class AnvilPlugin extends Plugin {
 			GifIcon.stopAll();
 		});
 		List.of(overlay, bannerOv, proofOverlay, tripOverlay, dropMark).forEach(overlayManager::remove);
+		clientThread.invoke(dropMark::clear);
 		if (toaBox != null) infoBoxes.removeInfoBox(toaBox);
 		toaBox = null;
 		if (flairTip != null) {
@@ -4077,7 +4078,7 @@ public class AnvilPlugin extends Plugin {
 
 	@Subscribe void onItemSpawned(ItemSpawned e) { dropMark.spawned(e.getItem(), e.getTile(), tick()); }
 
-	@Subscribe void onItemDespawned(ItemDespawned e) { dropMark.floor.remove(e.getItem()); }
+	@Subscribe void onItemDespawned(ItemDespawned e) { dropMark.despawned(e.getItem()); }
 
 	/** The floor marker for tracked drops (DropMarkOverlay): the site's /settings switch, on unless it says off. */
 	boolean markDrops() {

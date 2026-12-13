@@ -9,7 +9,8 @@ import net.runelite.client.ui.overlay.*;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 
 /**
- * Outlines a tracked tile drop's model on the floor in gold, its name just below, from when it lands until it is
+ * Marks a tracked tile drop on the floor: a gold light beam (the client's own beam model, as Ground
+ * Items uses), its model outlined and its name just below, from when it lands until it is
  * picked up or a minute passes, so the proof screenshot points it out. The site's /settings switch
  * (me.markDrops) turns it off. Client thread only: events and rendering.
  */
@@ -22,6 +23,7 @@ class DropMarkOverlay extends Overlay {
 		final Tile tile;
 		int at;
 		String name;
+		RuneLiteObject beam;
 		Mark(Tile tile, int at) { this.tile = tile; this.at = at; }
 	}
 
@@ -69,10 +71,27 @@ class DropMarkOverlay extends Overlay {
 	void mark(TileItem item, Mark m, int now) {
 		m.name = items.getItemComposition(item.getId()).getName();
 		m.at = now;
+		if (!plugin.markDrops()) return;
+		var b = m.beam = client.createRuneLiteObject();
+		b.setModel(client.loadModel(5809, new short[]{6371}, new short[]{JagexColor.rgbToHSL(BRIGHT.getRGB(), 1.0d)}));
+		b.setAnimation(client.loadAnimation(3101));
+		b.setShouldLoop(true);
+		b.setLocation(m.tile.getLocalLocation(), m.tile.getPlane());
+		b.setActive(true);
 	}
 
+	/** Picked up, expired or shut down: its beam goes too. */
+	static boolean gone(Mark m) {
+		if (m != null && m.beam != null) m.beam.setActive(false);
+		return true;
+	}
+
+	void despawned(TileItem item) { gone(floor.remove(item)); }
+
+	void clear() { floor.values().removeIf(DropMarkOverlay::gone); }
+
 	void tick(int now) {
-		floor.values().removeIf(m -> now - m.at > (m.name == null ? WAIT : KEEP));
+		floor.values().removeIf(m -> now - m.at > (m.name == null ? WAIT : KEEP) && gone(m));
 		armed.values().removeIf(until -> until < now);
 	}
 
