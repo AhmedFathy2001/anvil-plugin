@@ -3219,6 +3219,8 @@ public class AnvilPlugin extends Plugin {
 			if (k != null) flairCasts.add(k);
 		}
 		relayHeard(e);
+		// The game's own popup follows these lines a moment later: ours waits for it (popupBusy).
+		if (e.getType() == ChatMessageType.GAMEMESSAGE && (msg.contains("collection log:") || msg.contains("combat task:"))) gamePopupTick = tick();
 		var ct = e.getType();
 		var plain = untag(msg);
 
@@ -6082,9 +6084,15 @@ public class AnvilPlugin extends Plugin {
 	 * and a restyle plugin hides its widgets while the box still plays (hidden widgets keep their size).
 	 */
 	boolean popupBusy() {
+		// A line the game pops up for (a log slot, a combat task) just came: its popup is a few ticks out.
+		int since = tick() - gamePopupTick; // the tick count restarts on login: a negative gap is long past
+		if (since >= 0 && since <= 3) return true;
 		var w = client.getWidget(InterfaceID.NOTIFICATION_DISPLAY, 1);
 		return w != null && w.getWidth() > 0;
 	}
+
+	/** The tick of the last chat line the game shows its own popup for. */
+	int gamePopupTick = -100;
 
 	/**
 	 * Ours is in the box: its parts shown. A popup restyle plugin hides them for the game's collection log
