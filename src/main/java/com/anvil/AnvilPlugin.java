@@ -7549,6 +7549,10 @@ public class AnvilPlugin extends Plugin {
 				// left it, so fetch it again or the next drop for that tile is never seen.
 				if (held.tiles != null && held.tiles.stream().anyMatch(r -> have.getOrDefault(r.t, r.have) < r.have))
 					refreshSoon();
+				// A tile added (or reopened) since the fetch: the panel shows it at once, but the rule table
+				// that counts it only comes with a fetch, so fetch now rather than at the slow while-live poll.
+				else if (fresh.tiles != null && fresh.tiles.stream().anyMatch(r -> held.tiles == null || held.tiles.stream().noneMatch(h -> h.t == r.t)))
+					refreshSoon();
 				if (curRsn() != null) {
 					tilesDone(fresh);
 					missionAlerts(fresh);
