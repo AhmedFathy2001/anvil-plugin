@@ -93,7 +93,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	 * time for nothing — opening it refreshes anyway.
 	 * pickBusy: guards against ActionEvents fired while we rebuild the combo model.
 	 */
-	boolean tabsOn, clansOn, guidesOn, clanShown, pickWant, onScreen, signingIn, acctBusy, pickBusy;
+	boolean tabsOn, clansOn, guidesOn, hinted, picked, clanShown, pickWant, onScreen, signingIn, acctBusy, pickBusy;
 	/** youRsn: whose card You holds. */
 	String modesOn, youRsn;
 	/** The site-built views: the Clan tab, the You tab, and what Lookup found. */
@@ -337,6 +337,8 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 			label.setToolTipText(space ? msg("spaceTip") : null);
 		}
 		styleModes();
+		// Signed in since the plain hint went up: ask the site for its lists.
+		if (hinted && !guidesOn && findBox.getText().isEmpty() && from(p -> p.siteHas("lookup-home"), false)) sayHint();
 		var on = cardsOk();
 		// Signed out the strip still shows, greyed: there is more here once you sign in.
 		tabStrip.setVisible(on || api.signInDue());
@@ -402,7 +404,15 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 
 	// UiView.Host: where the site-built views ({@link UiView}) fetch, post and send their clicks: the interactive
 	// executor for the calls, the browser for the site's own pages, Lookup for a name or a clan.
-	public void load(String view, Map<String, String> args, Consumer<JsonObject> done) {
+	public void load(String view, Map<String, String> args, Consumer<JsonObject> then) {
+		// lookup-home with no mode: the site picked one (Clans for a clanless player), so the tab follows.
+		Consumer<JsonObject> done = !"lookup-home".equals(view) || args.containsKey("mode") ? then : v -> {
+			if (v != null && v.has("mode") && !picked) {
+				clansOn = "clans".equals(v.get("mode").getAsString());
+				styleModes();
+			}
+			then.accept(v);
+		};
 		var clan = api.getActiveClan();
 		var sent = withPins(args);
 		// Where the player stands, for the guide search's "You're at …".
@@ -629,6 +639,7 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 	void lookupMd(String mode) { lookupMd(mode, null); }
 
 	void lookupMd(String mode, Map<String, String> trip) {
+		picked = true;
 		clansOn = "Clans".equals(mode);
 		guidesOn = "Guides".equals(mode);
 		for (var c : new JComponent[] {lookupBox, recentRow}) c.setVisible(!guidesOn);
@@ -638,7 +649,13 @@ public class AnvilSidebarPanel extends PluginPanel implements UiView.Host {
 		else sayHint();
 	}
 
-	void sayHint() { findView.say(msg(clansOn ? "clanSearchHint" : "lookupHint")); }
+	/** Before typing: the site's lists (lookup-home; no mode until a tab is picked, the site chooses), else the plain hint. */
+	void sayHint() {
+		var hint = msg(clansOn ? "clanSearchHint" : "lookupHint");
+		hinted = !from(p -> p.siteHas("lookup-home"), false);
+		if (hinted) findView.say(hint);
+		else findView.show("lookup-home", picked ? singletonMap("mode", clansOn ? "clans" : "players") : emptyMap(), hint);
+	}
 
 	void styleModes() {
 		var guides = from(p -> p.siteHas("guides-panel"), false);
