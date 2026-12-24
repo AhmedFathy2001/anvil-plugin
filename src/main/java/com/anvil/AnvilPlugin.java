@@ -618,7 +618,21 @@ public class AnvilPlugin extends Plugin {
 		return RAIDS.stream().anyMatch(n::startsWith);
 	}
 
+	/**
+	 * What each raid's reward chest (Doom's too) showed since that raid's last count line: shown again
+	 * (claimed later from the chest outside), it is not a new drop.
+	 */
+	final Map<String, Map<Integer, Integer>> chestSeen = new HashMap<>();
+
+	static String chestOf(String name) {
+		if (name == null) return null;
+		var n = name.toLowerCase(ROOT);
+		for (var c : new String[] {"chambers of xeric", "theatre of blood", "tombs of amascut", "doom of mokhaiotl"}) if (n.contains(c)) return c;
+		return null;
+	}
+
 	void kcLine(String name, int kc) {
+		chestSeen.remove(String.valueOf(chestOf(name)));
 		kcLast = name;
 		kcLastN = kc;
 		kcLastAt = now();
@@ -2900,6 +2914,13 @@ public class AnvilPlugin extends Plugin {
 		// Minigame loot isn't real — an LMS kill "drops" the victim's throwaway loadout — so never
 		// post it to the drops channel or feed it to any bingo tile (drop/value/rare-drop).
 		if (lmsOn) return;
+		List<ItemStack> items = new ArrayList<>(e.getItems());
+		var chest = chestOf(e.getName());
+		if (chest != null) {
+			var seen = chestSeen.computeIfAbsent(chest, k -> new HashMap<>());
+			items.removeIf(i -> seen.merge(i.getId(), i.getQuantity(), Integer::sum) > i.getQuantity());
+			if (items.isEmpty()) return;
+		}
 		// The ToA chest: by now the raid level has taken any failed timer's cut.
 		if (!toaHeld.isEmpty() && e.getName() != null && isToa(e.getName())) judgeToa(raidLvl());
 		// Covers raid chests, clue caskets, barrows, implings, AND opened loot keys.
@@ -2920,7 +2941,6 @@ public class AnvilPlugin extends Plugin {
 		// landing in the inventory was reported as "loot from Tarnished longsword", credited an
 		// "any Nightmare unique" tile and posted a 94m rare drop. Nothing worn a tick ago is loot.
 		// Same for a searched bird nest: a Lightbearer taken off as the nest opened posted as a 3m drop.
-		List<ItemStack> items = new ArrayList<>(e.getItems());
 		// Chests, keys and the like reach the bag later: not gathered when they land (NPC drops: onNpcLootReceived).
 		if (type != LootRecordType.PICKPOCKET && type != LootRecordType.NPC) owe(items);
 		if (isInventoryDiffLoot(source, type)) {
@@ -4917,6 +4937,8 @@ public class AnvilPlugin extends Plugin {
 		var m = find("counter.doom_delve", plain);
 		if (m != null) {
 			var sec = durationSecs(plain);
+			// A delve done: its chest is a new one (delves 1-8 print no count line).
+			chestSeen.remove("doom of mokhaiotl");
 			runStep("doom of mokhaiotl", parseInt(m.group("deep") != null ? m.group("deep") : m.group("level")), runSec + (sec == null ? 0 : sec));
 			return;
 		}
