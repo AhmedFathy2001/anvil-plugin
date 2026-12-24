@@ -206,6 +206,29 @@ public class RuleEngineTest
 		assertTrue(RuleEngine.milestone(1, 5, 10, p));
 	}
 
+	@Test
+	public void comboPartsShootOnTheFurthestPartsSteps()
+	{
+		RuleEngine.Table t = table();
+		RuleEngine.KillRule a = kill(6, 0, 100, "Sarachnis");
+		RuleEngine.KillRule b = kill(7, 0, 10, "Kalphite Queen");
+		a.g = b.g = 9;
+		addKill(t, a, "sarachnis");
+		addKill(t, b, "kalphite queen");
+		RuleEngine e = engine(t);
+		// b to 30%: the furthest part crosses 25%.
+		assertTrue(e.kill(Collections.singletonMap("kalphite queen", 3), null, null).shot);
+		// a moves but b is still furthest: no step crossed.
+		assertFalse(e.kill(Collections.singletonMap("sarachnis", 1), null, null).shot);
+		assertFalse(e.kill(Collections.singletonMap("kalphite queen", 1), null, null).shot);
+		// b to 50%.
+		assertTrue(e.kill(Collections.singletonMap("kalphite queen", 1), null, null).shot);
+		// Alone, a would shoot at 25; in the combo it trails b, so it does not.
+		assertFalse(e.kill(Collections.singletonMap("sarachnis", 24), null, null).shot);
+		// A part finishing still shoots.
+		assertTrue(e.kill(Collections.singletonMap("kalphite queen", 5), null, null).shot);
+	}
+
 	// ---- loot() -----------------------------------------------------------------------------
 
 	private static RuleEngine.Table simpleZulrahDrop()

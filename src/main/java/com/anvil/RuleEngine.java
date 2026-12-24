@@ -66,6 +66,8 @@ class RuleEngine {
 		String unit;
 		/** {@code st}: kills in a row, broken by leaving the boss. */
 		boolean quiet, coop, st;
+		/** {@code g}: its combo's tile; the parts screenshot on the furthest part's proof steps. */
+		int g;
 	}
 
 	static class ValueRule extends Rule {
@@ -200,10 +202,11 @@ class RuleEngine {
 			if (r.have >= r.of) continue;
 			any = true;
 			var n = min(e.getValue(), r.of - r.have);
+			var was = far(t, r.g);
 			r.have += n;
 			out.raised.put(r.t, r.have);
 			out.coop |= r.coop;
-			out.shot |= r.have >= r.of || milestone(n, r.have, r.of, t.proof);
+			out.shot |= r.have >= r.of || (r.g == 0 ? milestone(n, r.have, r.of, t.proof) : floor(far(t, r.g) / t.proof.frac) > floor(was / t.proof.frac));
 			if (!r.quiet) out.say.add(fill(t, "kill", r, "{unit}", r.unit == null ? "kill" : r.unit));
 		}
 		if (!any) return out;
@@ -554,6 +557,13 @@ class RuleEngine {
 		t.kills.values().forEach(out::addAll);
 		out.addAll(t.events);
 		return out;
+	}
+
+	/** How far a combo's furthest part is, 0 to 1. */
+	static double far(Table t, int g) {
+		var m = 0.0;
+		if (g != 0) for (var l : t.kills.values()) for (var k : l) if (k.g == g && k.of > 0) m = max(m, (double) k.have / k.of);
+		return m;
 	}
 
 	/** A grindy kill tile screenshots only on proof steps (and completion); a small one on every credit. */
