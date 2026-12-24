@@ -3004,7 +3004,16 @@ public class AnvilPlugin extends Plugin {
 		if (source != null && source.startsWith("Clue Scroll (")) return;
 		var gp = haulValue(items);
 		// One kill reaches us twice (ServerNpcLoot / NpcLootReceived, then LootReceived): one haul.
-		if (claim(sentAt, "value:" + source + ":" + gp, now(), DEDUP_WIN_MS)) emit(rules.value(source, kind, gp));
+		if (!claim(sentAt, "value:" + source + ":" + gp, now(), DEDUP_WIN_MS)) return;
+		var ids = new JsonArray();
+		for (var it : items) {
+			if (it == null || it.getId() <= 0) continue;
+			var p = new JsonArray();
+			p.add(it.getId());
+			p.add(max(1, it.getQuantity()));
+			ids.add(p);
+		}
+		emit(rules.value(source, kind, gp, ids));
 	}
 
 
@@ -3015,7 +3024,7 @@ public class AnvilPlugin extends Plugin {
 		long gp = 0;
 		for (var c : new ItemContainer[] {bank, client.getItemContainer(INV), client.getItemContainer(WORN)})
 			if (c != null) for (var it : c.getItems()) if (it.getId() > 0 && it.getQuantity() > 0) gp += (long) max(0, itemMgr.getItemPrice(it.getId())) * it.getQuantity();
-		if (gp > 0 && claim(sentAt, "bank:" + gp, now(), DEDUP_WIN_MS)) emit(rules.value("Bank", "bank", gp));
+		if (gp > 0 && claim(sentAt, "bank:" + gp, now(), DEDUP_WIN_MS)) emit(rules.value("Bank", "bank", gp, null));
 	}
 
 	/** GE value of a whole haul. Client thread only (itemMgr.getItemPrice). */
@@ -3411,7 +3420,7 @@ public class AnvilPlugin extends Plugin {
 			var source = clueSource("clue scroll " + clueTier);
 			long gp = parseCount(worth.group("gp"));
 			clueTier = null;
-			if (gateWhy() == null && claim(sentAt, "value:" + source + ":" + gp, now(), DEDUP_WIN_MS)) emit(rules.value(source, "event", gp));
+			if (gateWhy() == null && claim(sentAt, "value:" + source + ":" + gp, now(), DEDUP_WIN_MS)) emit(rules.value(source, "event", gp, null));
 		}
 		var pc = find("counter.pest_control_win", plain);
 		if (pc != null && !noTrack()) emit(rules.kill(Map.of("Pest Control games won" /* PC_WINS */, 1, "Pest Control points" /* PC_POINTS */, parseCount(pc.group("points"))), null, null));

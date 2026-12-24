@@ -346,7 +346,7 @@ public class RuleEngineTest
 	{
 		RuleEngine.Table t = table();
 		t.values.add(value(30, 1_000_000, 0, 5_000_000, null));
-		RuleEngine.Out out = engine(t).value("Zulrah", "npc", 999_999);
+		RuleEngine.Out out = engine(t).value("Zulrah", "npc", 999_999, null);
 		assertTrue(out.facts.isEmpty());
 		assertTrue(out.say.isEmpty());
 	}
@@ -357,11 +357,32 @@ public class RuleEngineTest
 		RuleEngine.Table t = table();
 		RuleEngine.ValueRule r = value(30, 1_000_000, 0, 5_000_000, null);
 		t.values.add(r);
-		RuleEngine.Out out = engine(t).value("Zulrah", "npc", 2_000_000);
+		RuleEngine.Out out = engine(t).value("Zulrah", "npc", 2_000_000, null);
 		assertFalse(out.facts.isEmpty());
 		assertEquals(2_000_000L, out.facts.get(0).get("gp").getAsLong());
 		assertTrue(out.shot);
 		assertEquals(r.of, r.have);
+	}
+
+	@Test
+	public void quietRushLootSendsItemsWithoutLineOrShot()
+	{
+		RuleEngine.Table t = table();
+		RuleEngine.ValueRule r = value(-7, 0, 0, Long.MAX_VALUE, null);
+		r.q = true;
+		r.it = true;
+		t.values.add(r);
+		JsonArray items = new JsonArray();
+		JsonArray pair = new JsonArray();
+		pair.add(22006);
+		pair.add(1);
+		items.add(pair);
+		RuleEngine.Out out = engine(t).value("Vorkath", "npc", 4_000_000, items);
+		assertEquals(1, out.facts.size());
+		assertEquals(items, out.facts.get(0).get("items"));
+		assertTrue(out.say.isEmpty());
+		assertFalse(out.shot);
+		assertEquals(0, r.have);
 	}
 
 	@Test
@@ -371,8 +392,8 @@ public class RuleEngineTest
 		RuleEngine.ValueRule r = value(31, 0, 0, 1_000_000, null);
 		t.values.add(r);
 		RuleEngine e = engine(t);
-		e.value("Zulrah", "npc", 400_000);
-		RuleEngine.Out out = e.value("Zulrah", "npc", 400_000);
+		e.value("Zulrah", "npc", 400_000, null);
+		RuleEngine.Out out = e.value("Zulrah", "npc", 400_000, null);
 		assertEquals(800_000, r.have);
 		assertEquals(Long.valueOf(800_000), out.raised.get(31));
 	}
@@ -403,14 +424,14 @@ public class RuleEngineTest
 		t.values.add(bank);
 		RuleEngine e = engine(t);
 		assertTrue(e.banks());
-		assertTrue(e.value("Bank", "bank", 900_000_000L).facts.isEmpty());
-		RuleEngine.Out out = e.value("Bank", "bank", 1_200_000_000L);
+		assertTrue(e.value("Bank", "bank", 900_000_000L, null).facts.isEmpty());
+		RuleEngine.Out out = e.value("Bank", "bank", 1_200_000_000L, null);
 		assertEquals(1, out.raised.size());
 		assertEquals(bank.of, bank.have);
 		assertEquals(0, any.have);
 		assertEquals(0, sum.have);
 		// Met: reopening the bank says nothing more.
-		assertTrue(e.value("Bank", "bank", 1_300_000_000L).facts.isEmpty());
+		assertTrue(e.value("Bank", "bank", 1_300_000_000L, null).facts.isEmpty());
 	}
 
 	@Test

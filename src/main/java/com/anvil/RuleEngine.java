@@ -70,6 +70,8 @@ class RuleEngine {
 
 	static class ValueRule extends Rule {
 		long min;
+		/** {@code q}: no line, no screenshot (a Boss Rush's loot). {@code it}: send the items. */
+		boolean q, it;
 	}
 
 	static class StatRule extends Rule {
@@ -278,23 +280,28 @@ class RuleEngine {
 	}
 
 	/** A priced haul, for loot-value tiles. */
-	synchronized Out value(String source, String kind, long gp) {
+	synchronized Out value(String source, String kind, long gp, JsonArray items) {
 		var out = new Out();
 		var t = table;
 		if (t == null || gp <= 0) return out;
 		var bank = "bank".equals(kind);
+		boolean hit = false, its = false;
 		for (var r : t.values) {
 			var total = r.min <= 0;
 			// A bank is a reading, not a haul: never summed, and judged until its tile is met.
 			if ((total ? bank || r.have >= r.of : gp < r.min || bank && r.have >= r.of) || !valueSourceOk(r.src, source, kind)) continue;
+			hit = true;
+			its |= r.it;
+			if (r.q) continue;
 			r.have = total ? min(r.of, r.have + gp) : r.of;
 			out.raised.put(r.t, r.have);
 			out.say.add(fill(t, "value", r, "{gp}", gp(gp)));
 		}
-		if (out.say.isEmpty()) return out;
-		out.shot = true;
+		if (!hit) return out;
+		out.shot = !out.say.isEmpty();
 		var f = fact("value", source, kind);
 		f.addProperty("gp", gp);
+		if (its && items != null) f.add("items", items);
 		out.facts.add(f);
 		return out;
 	}
