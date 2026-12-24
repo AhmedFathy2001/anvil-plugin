@@ -206,6 +206,29 @@ public class RuleEngineTest
 		assertTrue(RuleEngine.milestone(1, 5, 10, p));
 	}
 
+	@Test
+	public void comboPartsShootOnTheFurthestPartsSteps()
+	{
+		RuleEngine.Table t = table();
+		RuleEngine.KillRule a = kill(6, 0, 100, "Sarachnis");
+		RuleEngine.KillRule b = kill(7, 0, 10, "Kalphite Queen");
+		a.g = b.g = 9;
+		addKill(t, a, "sarachnis");
+		addKill(t, b, "kalphite queen");
+		RuleEngine e = engine(t);
+		// b to 30%: the furthest part crosses 25%.
+		assertTrue(e.kill(Collections.singletonMap("kalphite queen", 3), null, null).shot);
+		// a moves but b is still furthest: no step crossed.
+		assertFalse(e.kill(Collections.singletonMap("sarachnis", 1), null, null).shot);
+		assertFalse(e.kill(Collections.singletonMap("kalphite queen", 1), null, null).shot);
+		// b to 50%.
+		assertTrue(e.kill(Collections.singletonMap("kalphite queen", 1), null, null).shot);
+		// Alone, a would shoot at 25; in the combo it trails b, so it does not.
+		assertFalse(e.kill(Collections.singletonMap("sarachnis", 24), null, null).shot);
+		// A part finishing still shoots.
+		assertTrue(e.kill(Collections.singletonMap("kalphite queen", 5), null, null).shot);
+	}
+
 	// ---- loot() -----------------------------------------------------------------------------
 
 	private static RuleEngine.Table simpleZulrahDrop()
@@ -346,7 +369,7 @@ public class RuleEngineTest
 	{
 		RuleEngine.Table t = table();
 		t.values.add(value(30, 1_000_000, 0, 5_000_000, null));
-		RuleEngine.Out out = engine(t).value("Zulrah", "npc", 999_999);
+		RuleEngine.Out out = engine(t).value("Zulrah", "npc", 999_999, null);
 		assertTrue(out.facts.isEmpty());
 		assertTrue(out.say.isEmpty());
 	}
@@ -357,11 +380,32 @@ public class RuleEngineTest
 		RuleEngine.Table t = table();
 		RuleEngine.ValueRule r = value(30, 1_000_000, 0, 5_000_000, null);
 		t.values.add(r);
-		RuleEngine.Out out = engine(t).value("Zulrah", "npc", 2_000_000);
+		RuleEngine.Out out = engine(t).value("Zulrah", "npc", 2_000_000, null);
 		assertFalse(out.facts.isEmpty());
 		assertEquals(2_000_000L, out.facts.get(0).get("gp").getAsLong());
 		assertTrue(out.shot);
 		assertEquals(r.of, r.have);
+	}
+
+	@Test
+	public void quietRushLootSendsItemsWithoutLineOrShot()
+	{
+		RuleEngine.Table t = table();
+		RuleEngine.ValueRule r = value(-7, 0, 0, Long.MAX_VALUE, null);
+		r.q = true;
+		r.it = true;
+		t.values.add(r);
+		JsonArray items = new JsonArray();
+		JsonArray pair = new JsonArray();
+		pair.add(22006);
+		pair.add(1);
+		items.add(pair);
+		RuleEngine.Out out = engine(t).value("Vorkath", "npc", 4_000_000, items);
+		assertEquals(1, out.facts.size());
+		assertEquals(items, out.facts.get(0).get("items"));
+		assertTrue(out.say.isEmpty());
+		assertFalse(out.shot);
+		assertEquals(0, r.have);
 	}
 
 	@Test
@@ -371,8 +415,8 @@ public class RuleEngineTest
 		RuleEngine.ValueRule r = value(31, 0, 0, 1_000_000, null);
 		t.values.add(r);
 		RuleEngine e = engine(t);
-		e.value("Zulrah", "npc", 400_000);
-		RuleEngine.Out out = e.value("Zulrah", "npc", 400_000);
+		e.value("Zulrah", "npc", 400_000, null);
+		RuleEngine.Out out = e.value("Zulrah", "npc", 400_000, null);
 		assertEquals(800_000, r.have);
 		assertEquals(Long.valueOf(800_000), out.raised.get(31));
 	}
@@ -403,14 +447,14 @@ public class RuleEngineTest
 		t.values.add(bank);
 		RuleEngine e = engine(t);
 		assertTrue(e.banks());
-		assertTrue(e.value("Bank", "bank", 900_000_000L).facts.isEmpty());
-		RuleEngine.Out out = e.value("Bank", "bank", 1_200_000_000L);
+		assertTrue(e.value("Bank", "bank", 900_000_000L, null).facts.isEmpty());
+		RuleEngine.Out out = e.value("Bank", "bank", 1_200_000_000L, null);
 		assertEquals(1, out.raised.size());
 		assertEquals(bank.of, bank.have);
 		assertEquals(0, any.have);
 		assertEquals(0, sum.have);
 		// Met: reopening the bank says nothing more.
-		assertTrue(e.value("Bank", "bank", 1_300_000_000L).facts.isEmpty());
+		assertTrue(e.value("Bank", "bank", 1_300_000_000L, null).facts.isEmpty());
 	}
 
 	@Test
