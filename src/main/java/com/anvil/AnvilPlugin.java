@@ -837,6 +837,20 @@ public class AnvilPlugin extends Plugin {
 	QUEST_PATTERN_2 = compile("'?(?<quest>.+?)'?(?: [Qq]uest)? (?<verb>[a-z]\\w+?ed)?(?: f.*?)?[!.]?$");
 
 	/** A chat line with its styling removed, ready to parse. Null-safe: an absent line is "". */
+	/**
+	 * A clan broadcast carries its numbers and names as tokens: "&lt;int_0=2604&gt;... at &lt;int_0:spacer&gt; levels".
+	 * The client fills them in as it draws the line; the event has them raw, so untagging alone loses the value.
+	 */
+	static final Pattern CHAT_TOKEN = compile("<(\\w+)=([^<>]*)>");
+
+	static String fillTokens(String msg) {
+		var m = CHAT_TOKEN.matcher(msg);
+		var out = msg;
+		while (m.find()) if (m.group(1).startsWith("int_") || m.group(1).startsWith("str_"))
+			out = out.replace(m.group(), "").replaceAll("<" + m.group(1) + "(?::\\w+)?>", Matcher.quoteReplacement(m.group(2)));
+		return out;
+	}
+
 	static String untag(String msg) { return msg == null ? "" : CHAT_TAG.matcher(msg).replaceAll(""); }
 
 	// Skill level-up, e.g. "Congratulations, you just advanced your Mining level. You are now
@@ -3328,7 +3342,7 @@ public class AnvilPlugin extends Plugin {
 			// Only ever acted on for the LOCAL player: a clanmate's unlock is their own client's to
 			// report, and posting it from here would file their slot under this account.
 			if (msg.contains("funny feeling like") || msg.contains("sneaking into") || msg.contains("acquired something special")) {
-				var petCast = PET_BROADCAST.matcher(plain);
+				var petCast = PET_BROADCAST.matcher(untag(fillTokens(msg)).replace('\u00a0', ' '));
 				if (petCast.matches() && Rsn.same(petCast.group(1), ownName())) {
 					var pet = claimPet(petCast.group(2).trim());
 					// "Orion at 80 completions": a pet with no loot source to count (an activity, not a
@@ -3825,6 +3839,10 @@ public class AnvilPlugin extends Plugin {
 	/** Which pet a duplicate line was: from the fresh kill/loot, else from the skill just trained. */
 	String guessDupPet() {
 		var pet = petForSource(dropFacts(), freshSrc());
+		// The pet line often beats the kill's loot: then it's the boss the pet post itself was placed by.
+		if (pet == null) synchronized (petLock) {
+			if (petDue != null) pet = petForSource(dropFacts(), petDue.source);
+		}
 		if (pet == null && lastXpSkill != null && now() - lastXpAt <= 10_000 /* INFER_SKILL_WINDOW_MS */) pet = petForSkill(dropFacts(), lastXpSkill);
 		// Drop facts key pets lowercased; the game writes them in sentence case ("Rock golem").
 		return empty(pet) ? null : Character.toUpperCase(pet.charAt(0)) + pet.substring(1);

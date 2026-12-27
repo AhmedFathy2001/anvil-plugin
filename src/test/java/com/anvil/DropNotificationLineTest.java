@@ -150,6 +150,18 @@ public class DropNotificationLineTest
 		assertEquals("Kayle", orphan.group(1));
 		assertEquals("Abyssal orphan", orphan.group(2));
 
+		// As the event carries it: the count (and maybe the pet) a token the client fills in when drawing.
+		for (var raw : new String[]{
+			"<int_0=2604>Taurak has a funny feeling like they would have been followed: Dom at <int_0:spacer> levels from Doom of Mokhaiotl.",
+			"<str_pet_0=Dom><int_0=2604>Taurak has a funny feeling like they would have been followed: <str_pet_0> at <int_0:spacer> levels from Doom of Mokhaiotl."})
+		{
+			Matcher dom = AnvilPlugin.PET_BROADCAST.matcher(AnvilPlugin.untag(AnvilPlugin.fillTokens(raw)));
+			assertTrue(raw, dom.matches());
+			assertEquals("Taurak", dom.group(1));
+			assertEquals("Dom", dom.group(2));
+		}
+		assertEquals("<col=ff0000>Hi</col>", AnvilPlugin.fillTokens("<col=ff0000>Hi</col>"));
+
 		// A drop line is not a pet line.
 		assertFalse(AnvilPlugin.PET_BROADCAST.matcher("Zezima received a drop: Dragon claws").matches());
 	}

@@ -16,11 +16,13 @@ import com.anvil.PluginConfigResponse.DropFacts;
  * pick: a wrong credit costs a reviewer more than a manual proof does.
  */
 class DuplicateInference {
-	/** The one pet {@code source} drops, or null when it drops none or several. */
+	/** The one pet {@code source} drops, or null when it drops none or several. A boss hit in one of its forms ("Doom of Mokhaiotl (Burrowed)") is that boss. */
 	static String petForSource(DropFacts facts, String source) {
 		var want = source == null ? "" : source.trim().toLowerCase(Locale.ROOT);
-		return onlyPet(facts, want, pet -> pet.sources != null
+		var found = onlyPet(facts, want, pet -> pet.sources != null
 			&& pet.sources.stream().anyMatch(s -> s != null && s.trim().toLowerCase(Locale.ROOT).equals(want)));
+		var plain = DropSource.inGameNpcName(want);
+		return found != null || plain.equals(want) ? found : petForSource(facts, plain);
 	}
 
 	/** The one skilling pet {@code skill} gives, or null. */
