@@ -40,6 +40,9 @@ public class DuplicateInferenceTest
 	{
 		assertEquals("vorki", DuplicateInference.petForSource(facts(), "vorkath"));
 		assertEquals("olmlet", DuplicateInference.petForSource(facts(), "Chambers of Xeric Challenge Mode"));
+		// Hit last in one of its forms, a boss is still that boss.
+		assertEquals("vorki", DuplicateInference.petForSource(facts(), "Vorkath (Burrowed)"));
+		assertNull(DuplicateInference.petForSource(facts(), "Goblin (Burrowed)"));
 	}
 
 	@Test
