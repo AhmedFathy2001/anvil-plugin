@@ -5866,9 +5866,10 @@ public class AnvilPlugin extends Plugin {
 				if (joined != null) out.joinedDays = (int) (LocalDate.now().toEpochDay() - joined.toEpochDay());
 				members.add(out);
 			}
+			var ranks = clanRanks(n -> settings.titleForRank(new ClanRank(n)));
 			executor.submit(() -> {
 				try {
-					var r = api.syncClan(config.playerToken(), clanName, members);
+					var r = api.syncClan(config.playerToken(), clanName, members, ranks);
 					rosterBo.onSuccess();
 					rosterPushAt = now() + 60_000L /* ROSTER_PUSH_COOLDOWN_MS */;
 					syncSummary = "+" + r.added + " added · " + r.updated + " updated · " + r.markedLeft + " left";

@@ -14,6 +14,7 @@ import javax.inject.*;
 import lombok.extern.slf4j.*;
 import okhttp3.*;
 
+import net.runelite.api.clan.*;
 import java.awt.RenderingHints;
 import java.awt.image.*;
 import java.io.*;
@@ -1050,11 +1051,11 @@ public class BingoApiClient {
 	 * POST /api/plugin/clan-sync — upload the scraped clan roster. Authenticated with the
 	 * caller's per-user account token (must belong to a site admin).
 	 */
-	ClanSyncResponse syncClan(String token, String clanName, List<ClanMember> members) throws IOException, ClanMismatchException, AdminUnauthorizedException {
+	ClanSyncResponse syncClan(String token, String clanName, List<ClanMember> members, List<ClanMember> ranks) throws IOException, ClanMismatchException, AdminUnauthorizedException {
 		if (getApiUrl().isEmpty()) throw new IOException("Not signed in to Anvil");
 		// The checked refusals can't leave the lambda, so it hands back the status and they're thrown here.
 		int[] status = new int[1];
-		var res = execute(httpClient, tokenRequest(API + "clan-sync", token).post(json(obj("clanName", clanName, "members", gson.toJsonTree(members)))),
+		var res = execute(httpClient, tokenRequest(API + "clan-sync", token).post(json(obj("clanName", clanName, "members", gson.toJsonTree(members), "ranks", gson.toJsonTree(ranks)))),
 			(r, body) -> {
 				status[0] = r.code();
 				return body;
@@ -1072,6 +1073,24 @@ public class BingoApiClient {
 	/** A clan-scoped request carrying an explicit account token (the admin probe and roster sync). */
 	Request.Builder tokenRequest(String path, String token) { return plain(clanUrl(path)).header("Authorization", "Bearer " + token); }
 
+
+	/**
+	 * Every rank the clan has set up, held or not, lowest first. A position with no title answers null;
+	 * one the game doesn't use answers with the lowest rank's title, so repeats of that are skipped.
+	 */
+	static List<ClanMember> clanRanks(IntFunction<ClanTitle> titleAt) {
+		var out = new ArrayList<ClanMember>();
+		var lowest = titleAt.apply(0);
+		for (int n = 0; n <= ClanRank.OWNER.getRank(); n++) {
+			var title = titleAt.apply(n);
+			if (title == null || n > 0 && title.equals(lowest)) continue;
+			var rank = new ClanMember();
+			rank.rank = title.getName();
+			rank.rankNum = n;
+			out.add(rank);
+		}
+		return out;
+	}
 
 	static class ClanMember {
 		String rsn, rank;
