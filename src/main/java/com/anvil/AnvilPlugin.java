@@ -10188,7 +10188,8 @@ public class AnvilPlugin extends Plugin {
 		}
 	};
 
-	static String relayKey(String name, String text) { return standardize(name).replaceAll("[ _-]+", " ") + "\n" + standardize(text).replaceAll("\\s+", " "); }
+	// Without < > @: plugins up to 1.18 dropped them from what they sent (the game writes them as tags).
+	static String relayKey(String name, String text) { return standardize(name).replaceAll("[ _-]+", " ") + "\n" + standardize(text).replaceAll("[<>@]", "").replaceAll("\\s+", " ").trim(); }
 
 	/** The friends chat owner and guest clan we sit in ("owner~clan", either may be empty): their relay rooms. */
 	String fcOwner() {
@@ -10269,7 +10270,7 @@ public class AnvilPlugin extends Plugin {
 		var c = RELAYED.get(ct);
 		if (c == null || e.getName() == null || injecting) return;
 		var name = removeTags(e.getName());
-		var text = removeTags(e.getMessage());
+		var text = unescapeJagex(e.getMessage());
 		var out = ct == PRIVATECHATOUT;
 		// Our own line (a PM we sent names its recipient instead).
 		if (out || standardize(name).equals(standardize("" + ownName()))) {
@@ -10441,7 +10442,7 @@ public class AnvilPlugin extends Plugin {
 		var f = client.getWidget(Chatbox.CHAT_PUBLIC_FILTER);
 		var mode = f == null ? "" : removeTags(f.getText());
 		if (near == null || mode.contains("Hide") || mode.contains("Off") || mode.contains("Friends") && !client.isFriended(n, false)) return;
-		near.setOverheadText(removeTags(x));
+		near.setOverheadText(x);
 		near.setOverheadCycle(150);
 	}
 
