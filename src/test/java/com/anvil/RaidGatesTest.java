@@ -6,6 +6,8 @@ import java.util.HashSet;
 import java.util.Set;
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
@@ -34,5 +36,21 @@ public class RaidGatesTest
 		// Party of 3 but only two ever rendered: can't vouch for the third.
 		assertNotNull(RaidGates.partyFromTeam(Arrays.asList("Drenvox", "Fried Silver"), team, 3));
 		assertNotNull(RaidGates.partyFromTeam(Arrays.asList("Drenvox"), Collections.emptySet(), 1));
+	}
+
+	@Test
+	public void theGamesPartyListGivesTheSizeAndEverybodysName()
+	{
+		// Slots: 0 empty, 1-27 health, 30 dead. The last two are empty, one with the last party's name still in it.
+		int[] slots = {27, 30, 4, 0, 0};
+		String[] names = {"Drenvox", "Fried\u00a0Silver", "Minjoll", "Zezima", null};
+		Set<String> mates = new HashSet<>(Arrays.asList("drenvox", "fried silver"));
+		assertEquals(3, RaidGates.party(5, i -> slots[i], i -> names[i], mates));
+		assertEquals(new HashSet<>(Arrays.asList("drenvox", "fried silver", "minjoll")), mates);
+		assertNull(RaidGates.partyFromTeam(mates, new HashSet<>(mates), 3));
+		// A name not loaded yet still counts toward the size.
+		mates.clear();
+		assertEquals(3, RaidGates.party(5, i -> slots[i], i -> null, mates));
+		assertTrue(mates.isEmpty());
 	}
 }

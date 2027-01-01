@@ -2,6 +2,7 @@ package com.anvil;
 
 import static com.anvil.AnvilPlugin.*;
 import java.util.*;
+import java.util.function.*;
 
 /**
  * The raid-run gates a timed or deathless tile can add on top of "the raid was completed": the ToA
@@ -37,5 +38,20 @@ class RaidGates {
 			named++;
 		}
 		return partySize > named ? msg("raidSawFew", named, partySize) : null;
+	}
+
+	/**
+	 * The raid party from the game's own list: how many slots are taken (a dead raider's still is), and
+	 * their names into {@code mates}, whichever room they are in. An empty slot can keep the last
+	 * party's name, so only a taken one's is read.
+	 */
+	static int party(int slots, IntUnaryOperator slot, IntFunction<String> name, Set<String> mates) {
+		int n = 0;
+		for (int i = 0; i < slots; i++) if (slot.applyAsInt(i) > 0) {
+			n++;
+			var who = Rsn.normalize(name.apply(i));
+			if (!who.isEmpty()) mates.add(who);
+		}
+		return n;
 	}
 }
