@@ -1912,20 +1912,6 @@ public class AnvilPlugin extends Plugin {
 	static final int[] MOVE_INTERFACES = {
 		BANKMAIN, BANK_DEPOSITBOX, GE_OFFERS, GE_COLLECT,
 		TRADEMAIN, TRADECONFIRM, InterfaceID.SEED_VAULT,
-	},
-	// Raids expose the real party roster in client varbits, which we read for party-size tile gates.
-	// The scene headcount (instMates) is unreliable inside raids: raiders split across
-	// separate rooms — and even when the whole team is co-located (e.g. the CoX Olm room),
-	// client.getPlayers() may not return them — so it reads solo even in a group. ToA and ToB track
-	// each occupied party slot in a run of per-slot varbits (count the non-empty ones); CoX exposes
-	// the count directly.
-	TOA_PARTY_SLOTS = {
-			TOA_CLIENT_P0, TOA_CLIENT_P1, TOA_CLIENT_P2, TOA_CLIENT_P3,
-			TOA_CLIENT_P4, TOA_CLIENT_P5, TOA_CLIENT_P6, TOA_CLIENT_P7,
-	},
-	TOB_PARTY_SLOTS = {
-			TOB_CLIENT_P0, TOB_CLIENT_P1, TOB_CLIENT_P2,
-			TOB_CLIENT_P3, TOB_CLIENT_P4,
 	};
 
 	/** The coffer was opened or closed (or the setting flipped): start again from a fresh baseline. */
@@ -2365,9 +2351,12 @@ public class AnvilPlugin extends Plugin {
 		// Left the raid without looting (or never did): judge on the last level it showed.
 		if (!toaHeld.isEmpty() && (toaLevel == 0 || now() - toaSince > (15 * 60_000) /* HELD_RUN_MAX_MS */)) judgeToa(toaLevel > 0 ? toaLevel : toaLast);
 		if (toaLevel > 0) toaLast = toaLevel;
-		// ToA: scoped by a non-zero raid level, occupied party slots. CoX: the client exposes the party
-		// size directly while inside the dungeon. ToB: scoped by an active party status, occupied slots.
-		int partyNow = toaIn ? occupied(TOA_PARTY_SLOTS) : varbit(RAIDS_CLIENT_INDUNGEON) == 1 ? varbit(RAIDS_CLIENT_PARTYSIZE) : varbit(TOB_CLIENT_PARTYSTATUS) > 0 ? occupied(TOB_PARTY_SLOTS) : 0;
+		// ToA is scoped by its lobby party, ToB and the Fractured Archive by an active party status: each
+		// has a slot and a name per raider. CoX only gives the size.
+		int partyNow = toaIn ? raiders(TOA_CLIENT_P0, VarClientID.TOA_CLIENT_NAME0, 8)
+				: varbit(RAIDS_CLIENT_INDUNGEON) == 1 ? varbit(RAIDS_CLIENT_PARTYSIZE)
+				: varbit(TOB_CLIENT_PARTYSTATUS) > 0 ? raiders(TOB_CLIENT_P0, VarClientID.TOB_CLIENT_NAME0, 5)
+				: inInstance && varbit(TFA_CLIENT_PARTYSTATUS) > 0 ? raiders(TFA_CLIENT_P0, VarClientID.TFA_CLIENT_NAME0, 8) : 0;
 		// The party seen, or a new size: a tile's party size broken is said straight away.
 		if (partyNow != raidParty && (raidParty = partyNow) > 0) limCheck();
 		// Baseline CA points once after login (before any completion) so we can tell first
@@ -2440,13 +2429,11 @@ public class AnvilPlugin extends Plugin {
 		if (wasIn) notePlayer(e.getPlayer());
 	}
 
-	void notePlayer(Player p) { if (p != null && p.getName() != null) instMates.add(p.getName().toLowerCase()); }
+	void notePlayer(Player p) { if (p != null && p.getName() != null) instMates.add(Rsn.normalize(p.getName())); }
 
-	/** How many of a raid's per-slot party varbits are filled. */
-	int occupied(int[] slots) {
-		int n = 0;
-		for (int slot : slots) if (varbit(slot) > 0) n++;
-		return n;
+	/** Raiders in the game's party list; inside, their names join the ones seen, which the rooms keep apart. */
+	int raiders(int slot0, int name0, int slots) {
+		return party(slots, i -> varbit(slot0 + i), i -> client.getVarcStrValue(name0 + i), wasIn ? instMates : new HashSet<>());
 	}
 
 	/* ------------------------- LMS placement tracking ------------------------- */
@@ -5288,7 +5275,7 @@ public class AnvilPlugin extends Plugin {
 		if (key == null || !claim(timedSentAt, Integer.MIN_VALUE /* RAID_CLAIM */, now, TIMED_DEDUP_MS)) return key != null;
 		var seen = new HashSet<>(instMates);
 		var me = ownName();
-		if (me != null) seen.add(me.toLowerCase());
+		if (me != null) seen.add(Rsn.normalize(me));
 		var team = teamRoster();
 		int mates = 0, party = partySize();
 		for (var n : seen) if (team.contains(Rsn.normalize(n))) mates++;
